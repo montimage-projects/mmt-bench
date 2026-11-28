@@ -1960,6 +1960,7 @@
         "vllm_stopped",
         "containers_running",
         "containers",
+        "stack_probe",
         "memory",
         "thermal",
         "cpu_frequency",
@@ -2714,16 +2715,63 @@
         "containers": {
           "anyOf": [
             {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "type": "object",
+              "required": [
+                "names",
+                "others"
+              ],
+              "properties": {
+                "names": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The running containers the record may name: the bench's own (mbench-*) and the stack's (mmt-*), sorted."
+                },
+                "others": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "How many other containers ran; their names are not recorded (review decision 2)."
+                }
+              },
+              "additionalProperties": false
             },
             {
               "$ref": "#/$defs/unavailable"
             }
           ],
-          "description": "The running container names (#57): which background containers shared the host during the window."
+          "description": "The running containers during the window (#57): the publishable names plus a count of the rest."
+        },
+        "stack_probe": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "container",
+                "state"
+              ],
+              "properties": {
+                "container": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "paused",
+                    "already_paused",
+                    "not_paused"
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "$ref": "#/$defs/unavailable"
+            }
+          ],
+          "description": "How the stack's probe stood during the measured window (review L2): paused by the campaign, already paused, or not paused — a not_applicable marker when no quiet-host campaign owns the record."
         }
       },
       "description": "Background noise during the collection. Not covered by sut_hash.",

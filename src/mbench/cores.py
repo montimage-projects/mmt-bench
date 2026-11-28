@@ -25,7 +25,9 @@ from mbench import hostsrc, sut
 #: ``core:x925@3`` selects the first 3 of them, in cpu-number order — the
 #: form a cell uses when the question is literally "on n cores of a type".
 #: On a hybrid host ``core:p``/``core:e`` name the sysfs cpu classes, and
-#: ``core:p1t``/``core:e1t`` keep one hardware thread per physical core.
+#: ``core:p1t``/``core:e1t`` keep one hardware thread per physical core —
+#: reserved names that resolve from the class files only and never fall
+#: through to the model-name match (review M1).
 SELECTOR = re.compile(r"^core:([a-z0-9][a-z0-9._-]*)(?:@([0-9]+))?$")
 
 #: Where the kernel publishes the hybrid cpu classes (Intel). Neither file
@@ -100,10 +102,16 @@ def selector(item: str) -> str | None:
 def resolve(item: str, topology: Topology | Mapping[str, tuple[int, ...]]) -> tuple[int, ...]:
     """The cpus a ``core:<fragment>[@<n>]`` cpuset selects.
 
-    On a host whose sysfs cpu classes are known, the reserved names select
-    them: ``core:p``/``core:e`` the class's cpus, ``core:p1t``/``core:e1t``
-    one hardware thread per physical core (the first cpu of each sibling
-    group; without sibling data a ``1t`` select keeps the whole class).
+    The class names are reserved: ``core:p``/``core:e`` select a sysfs cpu
+    class's cpus, ``core:p1t``/``core:e1t`` one hardware thread per
+    physical core (the first cpu of each sibling group). They resolve from
+    the class files only — when the files are absent, or the named class
+    is, they raise :class:`LookupError` and never fall through to the
+    model-name match, so they can never silently select every cpu of a
+    uniform host (review M1). A ``1t`` select also needs the whole class's
+    sibling data: a cpu without a recorded sibling group is a topology the
+    selector cannot prove, and raises rather than risk two threads of one
+    physical core (review L4).
     Otherwise the fragment matches a core type as a case-insensitive
     substring of its model name (``x925`` → ``Cortex-X925``). ``@<n>``
     keeps only the first ``n`` of the selection — deterministic (the
@@ -122,9 +130,16 @@ def resolve(item: str, topology: Topology | Mapping[str, tuple[int, ...]]) -> tu
     name, one_thread = fragment, False
     if fragment.endswith("1t") and fragment[:-2] in KIND_FILES:
         name, one_thread = fragment[:-2], True
-    if name in kinds:
+    if name in KIND_FILES:
+        # A reserved class name answers from the sysfs cpu classes alone.
+        if name not in kinds:
+            raise LookupError(
+                f"cpusets: {item!r}: the {name} class is not known on this host "
+                f"({KIND_FILES[name]} absent or empty); the class names are "
+                "reserved and never match a model name"
+            )
         label = fragment
-        cpus = _one_thread(kinds[name], siblings) if one_thread else kinds[name]
+        cpus = _one_thread(item, kinds[name], siblings) if one_thread else kinds[name]
     else:
         matches = [(n, c) for n, c in models.items() if fragment.lower() in n.lower()]
         if not matches:
@@ -147,12 +162,28 @@ def resolve(item: str, topology: Topology | Mapping[str, tuple[int, ...]]) -> tu
     return cpus[:n]
 
 
-def _one_thread(cpus: tuple[int, ...], siblings: Mapping[int, tuple[int, ...]]) -> tuple[int, ...]:
-    """The first cpu of each sibling group: one hardware thread per physical core."""
+def _one_thread(
+    item: str, cpus: tuple[int, ...], siblings: Mapping[int, tuple[int, ...]]
+) -> tuple[int, ...]:
+    """The first cpu of each sibling group: one hardware thread per physical core.
+
+    Every cpu of the class must have a recorded sibling group: a host's
+    topology files are all-or-nothing, so a cpu without one is a topology
+    the selector cannot prove. It raises :class:`LookupError` naming the
+    cpus, rather than risk keeping two threads of one physical core
+    (review L4).
+    """
+    missing = [n for n in cpus if n not in siblings]
+    if missing:
+        raise LookupError(
+            f"cpusets: {item!r}: no thread_siblings_list for "
+            f"{sut.format_cpulist(missing)}: cannot prove one thread per "
+            "physical core"
+        )
     picked: list[int] = []
     seen: set[int] = set()
     for n in cpus:
-        group = siblings.get(n, (n,))
+        group = siblings[n]
         if any(m in seen for m in group):
             continue
         picked.append(n)

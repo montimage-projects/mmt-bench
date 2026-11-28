@@ -186,6 +186,8 @@ class RecordingSource:
         key = command_key(argv)
         try:
             result = self.inner.run(argv)
+        except NotInSnapshot:
+            raise  # a snapshot's silence is not an answer to record
         except OSError as exc:
             self.commands.setdefault(key, []).append(_error_entry(exc))
             raise
@@ -217,6 +219,16 @@ class RecordingSource:
 def command_key(argv: Sequence[str]) -> str:
     """The snapshot key of a command: its arguments, JSON-encoded."""
     return json.dumps(list(argv))
+
+
+class NotInSnapshot(FileNotFoundError):
+    """A replayed snapshot has no answer for this command.
+
+    It means the recording predates the field — the collector did not
+    read it then — not that the tool was absent on the captured host: a
+    real absence is *recorded*, as an errno answer. Raised only by
+    :class:`SnapshotSource`.
+    """
 
 
 class SnapshotSource:
@@ -268,7 +280,7 @@ class SnapshotSource:
         key = command_key(argv)
         entry = self._next("commands", key)
         if entry is None:
-            raise FileNotFoundError(errno_mod.ENOENT, f"command not found: {argv[0]}", argv[0])
+            raise NotInSnapshot(errno_mod.ENOENT, f"command not in snapshot: {argv[0]}", argv[0])
         if "errno" in entry:
             _raise_entry(entry, argv[0])
         return CommandResult(int(entry["returncode"]), entry["stdout"], entry["stderr"])
@@ -403,6 +415,31 @@ def _trim_docker_info(stdout: str) -> str:
     return json.dumps(kept, sort_keys=True)
 
 
+#: The container names a record or a recorded snapshot may publish: the
+#: bench's own (``mbench-``, the prefix every harness container takes)
+#: and the central mmt-stack's (``mmt-``). Any other container is only
+#: counted — its name is the host's business, not the record's (review
+#: decision 2).
+CONTAINER_NAME_PREFIXES = ("mbench-", "mmt-")
+
+
+def _trim_docker_ps(stdout: str) -> str:
+    """``docker ps --format '{{.Names}}'``: keep the publishable names,
+    placeholder the rest so the count survives."""
+    kept: list[str] = []
+    others = 0
+    for line in stdout.splitlines():
+        name = line.strip()
+        if not name:
+            continue
+        if name.startswith(CONTAINER_NAME_PREFIXES):
+            kept.append(name)
+        else:
+            others += 1
+            kept.append(f"other-{others}")
+    return "".join(f"{name}\n" for name in kept)
+
+
 #: ``dmidecode -t 17`` fields :func:`mbench.sut.parse_dmidecode_memory` reads.
 #: A recorded answer keeps only these and the ``Memory Device`` headers: the
 #: serial number, asset tag, part number and locator of each DIMM are dropped.
@@ -460,7 +497,9 @@ def sanitise_snapshot(
     lists) and interface files only for ``keep_nics`` (the NICs it records);
     the ``/proc`` and ``/sys/class/net`` listings are cut down to match, so a
     replay gives the same record without naming other processes, bridges or
-    tunnels. ``docker info`` is cut to :data:`DOCKER_INFO_KEYS`, ``dmidecode``
+    tunnels. ``docker info`` is cut to :data:`DOCKER_INFO_KEYS`, ``docker ps``
+    keeps only the :data:`CONTAINER_NAME_PREFIXES` names — the rest become
+    ``other-N`` placeholders so the count survives — ``dmidecode``
     to :data:`DMIDECODE_MEMORY_KEYS`, and ``/proc/cpuinfo`` loses its
     ``Serial`` line. ``git`` answers, and every path outside
     :data:`_SYSTEM_TREES`, are dropped: they hold the path of the mbench
@@ -505,6 +544,8 @@ def sanitise_snapshot(
         trim: Callable[[str], str] | None = None
         if argv[:2] == ["docker", "info"]:
             trim = _trim_docker_info
+        elif argv[:2] == ["docker", "ps"]:
+            trim = _trim_docker_ps
         elif argv[0] == "dmidecode":
             trim = reduce_dmidecode_memory
         if trim is None:

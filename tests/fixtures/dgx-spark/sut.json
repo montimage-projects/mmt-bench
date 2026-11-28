@@ -2518,7 +2518,11 @@
     "containers_running": 23,
     "containers": {
       "unavailable": "missing_tool",
-      "reason": "docker is not installed"
+      "reason": "docker ps --format {{.Names}}: the recorded snapshot predates this command"
+    },
+    "stack_probe": {
+      "unavailable": "not_applicable",
+      "reason": "no campaign owns this record; the runner fills it for a quiet-host window"
     },
     "memory": {
       "available_kib": 19820740,

@@ -272,7 +272,36 @@ def test_the_running_containers_are_recorded() -> None:
         },
     }
     noise = _collector(data).noise([{"model_name": "M", "cpus": "0"}], {}, {})
-    assert noise["containers"] == ["mmt-grafana", "mmt-loki", "mmt-probe"]
+    assert noise["containers"] == {
+        "names": ["mmt-grafana", "mmt-loki", "mmt-probe"],
+        "others": 0,
+    }
+
+
+def test_only_the_bench_and_stack_container_names_are_recorded() -> None:
+    # review decision 2: mbench-* and mmt-* names publish; every other
+    # container is only counted, its name is not recorded.
+    data = {
+        "snapshot_version": 1,
+        "constants": {"euid": 1000, "page_size": 4096, "clock_ticks": 100},
+        "files": {"/proc/meminfo": ["MemTotal: 1 kB\nMemAvailable: 1 kB\n"]},
+        "dirs": {},
+        "links": {},
+        "commands": {
+            '["docker", "ps", "--format", "{{.Names}}"]': [
+                {
+                    "returncode": 0,
+                    "stdout": "mmt-probe\nmbench-run-1\nollama\nother-app\nmbench-capture-1\n",
+                    "stderr": "",
+                }
+            ]
+        },
+    }
+    noise = _collector(data).noise([{"model_name": "M", "cpus": "0"}], {}, {})
+    assert noise["containers"] == {
+        "names": ["mbench-capture-1", "mbench-run-1", "mmt-probe"],
+        "others": 2,
+    }
 
 
 def test_the_containers_list_without_docker_is_a_marker() -> None:
@@ -495,7 +524,11 @@ def test_the_lgram_fixture_records_the_intel_hybrid_fields(
     noise = lgram_record["noise"]
     names = {s["name"] for s in noise["power"]["supplies"]}
     assert "BAT0" in names and noise["power"]["source"] == "ac"
-    assert noise["containers"] == sorted(noise["containers"])
-    assert "mmt-probe" in noise["containers"]
+    # only the stack's names publish; every other container is counted.
+    containers = noise["containers"]
+    assert containers["names"] == sorted(containers["names"])
+    assert "mmt-probe" in containers["names"]
+    assert all(n.startswith(("mbench-", "mmt-")) for n in containers["names"])
+    assert containers["others"] == 6
     for entry in noise["thermal_throttle"]:
         assert set(entry) >= {"cpus", "core_throttle_count"}

@@ -135,7 +135,7 @@ never an empty list.
 | `nics` | Per NIC: whether it is under test (`--nic`), PCI ids and description, driver, driver version, firmware, link state and speed, MTU, queues and RPS, channels, ring sizes, offloads (GRO, LRO, TSO, GSO, every `ethtool -k` feature), RSS, IRQs with their affinity | `/sys/class/net`, `ethtool`, `lspci`, `/proc/irq` |
 | `container_runtime` | Docker client, server, API, containerd and runc versions, storage and cgroup drivers, runtimes, limit support; cgroup version and controllers; the harness's own cgroup limits; per-run limits (filled by the runner) | `docker version`, `docker info`, `/sys/fs/cgroup`, `/proc/self/cgroup` |
 | `tools` | Tools under test: image digest, version strings, build flags, rule-set id and hash, config hash and content. Filled from the adapter at run time (#5) | the adapter |
-| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units and whether vLLM was stopped, running container count and names, power supplies and the derived power source, thermal zones and cooling devices, thermal-throttle counters per core type, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `systemctl show`, `docker info`, `docker ps`, `/sys/class/power_supply`, `/sys/class/thermal`, `cpufreq` |
+| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units and whether vLLM was stopped, running container count and publishable names (the `mbench-*`/`mmt-*` ones; the rest counted), the stack probe's pause state for a quiet-host window, power supplies and the derived power source, thermal zones and cooling devices, thermal-throttle counters per core type, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `systemctl show`, `docker info`, `docker ps`, `/sys/class/power_supply`, `/sys/class/thermal`, `cpufreq` |
 | `harness` | mbench version, commit and dirty flag, Python version, collection start and end; run start and end and pcap sha256s (filled by the runner, #8) | the running mbench, `git` |
 
 A CPU field that differs between CPUs of one core type keeps the first CPU's
@@ -214,11 +214,14 @@ added by #8.
 Never recorded: MAC addresses, IP addresses, DMI and DIMM serial numbers,
 asset tags and part numbers, the product UUID, the board serial number of
 `/proc/cpuinfo`, the RSS hash key, process arguments (only the command name),
-the names of interfaces that are not recorded, and the path
-of the mbench checkout. Running container *names* are the exception:
-`noise.containers` lists them, since a measured window must show which
-background load shared the host (#57) — they are software names, not host
-identifiers, and are never hashed (`noise` is outside `sut_hash`).
+the names of interfaces that are not recorded, the names of containers that
+are not the bench's or the stack's, and the path
+of the mbench checkout. `noise.containers` names only the bench's own
+(`mbench-*`) and the stack's (`mmt-*`) containers — a measured window must
+show which background load shared the host — and counts the rest
+(`others`); their names are not recorded (review decision 2). Container
+names are software names, not host identifiers, and `noise` is never
+hashed (it is outside `sut_hash`).
 
 In the kernel command line (`os.cmdline`), filesystem UUIDs become `<uuid>`;
 the values of `ip=`, `nfsroot=`, `nfsaddrs=`, `BOOTIF=`, `netconsole=`,
@@ -260,7 +263,9 @@ label, that bare label itself (a standalone `10` next to `10.0.0.9`).
 MAC addresses (colon- or dash-separated) become `02:00:00:00:00:01`, IPv4
 addresses `192.0.2.1`, IPv6 addresses `2001:db8::1`, UUIDs the nil UUID, long
 colon- or dash-hex strings (RSS keys, `BOOTIF=01-...`) become zeros,
-`docker info` is cut to the fields the collector reads, `dmidecode -t 17` to
+`docker info` is cut to the fields the collector reads, `docker ps` keeps
+only the `mbench-*`/`mmt-*` names — the rest become `other-N` placeholders
+so the count survives — `dmidecode -t 17` to
 the `Memory Device` headers and the `Size`, `Type`, `Speed` and
 `Configured Memory Speed` lines (no serial number, asset tag, part number or
 locator), `/proc/cpuinfo` loses its `Serial` line, the `git` answers (which

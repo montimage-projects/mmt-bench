@@ -843,20 +843,21 @@
     ],
     "vllm_stopped": true,
     "containers_running": 12,
-    "containers": [
-      "firecrawl-api-1",
-      "firecrawl-nuq-postgres-1",
-      "firecrawl-playwright-service-1",
-      "firecrawl-rabbitmq-1",
-      "firecrawl-redis-1",
-      "mmt-alloy",
-      "mmt-grafana",
-      "mmt-loki",
-      "mmt-probe",
-      "mmt-remote-bind",
-      "mmt-telegram",
-      "ollama"
-    ],
+    "containers": {
+      "names": [
+        "mmt-alloy",
+        "mmt-grafana",
+        "mmt-loki",
+        "mmt-probe",
+        "mmt-remote-bind",
+        "mmt-telegram"
+      ],
+      "others": 6
+    },
+    "stack_probe": {
+      "unavailable": "not_applicable",
+      "reason": "no campaign owns this record; the runner fills it for a quiet-host window"
+    },
     "memory": {
       "available_kib": 27431904,
       "swap_used_kib": 2168064

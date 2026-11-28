@@ -11,7 +11,7 @@
    {
     "returncode": 0,
     "stderr": "",
-    "stdout": "mmt-remote-bind\nmmt-telegram\nmmt-alloy\nmmt-grafana\nmmt-loki\nmmt-probe\nollama\nfirecrawl-api-1\nfirecrawl-redis-1\nfirecrawl-rabbitmq-1\nfirecrawl-nuq-postgres-1\nfirecrawl-playwright-service-1\n"
+    "stdout": "mmt-remote-bind\nmmt-telegram\nmmt-alloy\nmmt-grafana\nmmt-loki\nmmt-probe\nother-1\nother-2\nother-3\nother-4\nother-5\nother-6\n"
    }
   ],
   "[\"docker\", \"version\", \"--format\", \"{{json .}}\"]": [

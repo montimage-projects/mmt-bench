@@ -30,7 +30,14 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from mbench import __version__
-from mbench.hostsrc import DMIDECODE_MEMORY_KEYS, CommandResult, LiveSource, Source
+from mbench.hostsrc import (
+    CONTAINER_NAME_PREFIXES,
+    DMIDECODE_MEMORY_KEYS,
+    CommandResult,
+    LiveSource,
+    NotInSnapshot,
+    Source,
+)
 
 SCHEMA_VERSION = 1
 
@@ -380,6 +387,30 @@ def parse_docker_version(text: str) -> dict[str, Json]:
     }
 
 
+def parse_docker_ps_names(text: str) -> dict[str, Json]:
+    """``docker ps --format '{{.Names}}'`` -> the publishable names and a
+    count of the rest.
+
+    ``names`` lists the bench's own (``mbench-*``) and the stack's
+    (``mmt-*``) containers — the :data:`~mbench.hostsrc.CONTAINER_NAME_PREFIXES`
+    prefixes — sorted; every other running container adds only to
+    ``others`` — a record must show which background load shared
+    the host without publishing every container name of it (#57, review
+    decision 2).
+    """
+    names: list[str] = []
+    others = 0
+    for line in text.splitlines():
+        name = line.strip()
+        if not name:
+            continue
+        if name.startswith(CONTAINER_NAME_PREFIXES):
+            names.append(name)
+        else:
+            others += 1
+    return {"names": sorted(names), "others": others}
+
+
 def parse_docker_info(text: str) -> dict[str, Json]:
     """``docker info --format '{{json .}}'`` -> the runtime's configuration."""
     data = json.loads(text)
@@ -612,6 +643,11 @@ class Collector:
     def _command(self, argv: Sequence[str]) -> CommandResult | Marker:
         try:
             result = self.src.run(argv)
+        except NotInSnapshot:
+            return unavailable(
+                "missing_tool",
+                f"{' '.join(argv)}: the recorded snapshot predates this command",
+            )
         except FileNotFoundError:
             return unavailable("missing_tool", f"{argv[0]} is not installed")
         except OSError as exc:
@@ -1478,8 +1514,14 @@ class Collector:
             "vllm_stopped": vllm_stopped,
             "containers_running": info if is_unavailable(info) else info["containers_running"],
             "containers": self.parsed(
-                ["docker", "ps", "--format", "{{.Names}}"],
-                lambda out: sorted(line.strip() for line in out.splitlines() if line.strip()),
+                ["docker", "ps", "--format", "{{.Names}}"], parse_docker_ps_names
+            ),
+            # The collector does not run a campaign window: the runner
+            # replaces this marker with the quiet-host pause of the
+            # stack's probe (review L2).
+            "stack_probe": unavailable(
+                "not_applicable",
+                "no campaign owns this record; the runner fills it for a quiet-host window",
             ),
             "memory": {
                 "available_kib": meminfo.get("MemAvailable", 0),

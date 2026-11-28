@@ -110,10 +110,14 @@ pinned and recorded.
   and `/sys/devices/cpu_atom/cpus` is `e` (`core:p` / `core:e`), and
   `core:p1t` / `core:e1t` keep one hardware thread per physical core
   (the first CPU of each `thread_siblings_list` group) — the form a cell
-  uses when two workers must not share a core's execution units. Where
-  the class files do not exist the names fall through to the model-name
-  match, so `core:p`/`core:e` on a uniform host are ordinary fragments
-  and error as usual (#57).
+  uses when two workers must not share a core's execution units. The
+  class names are reserved: where the class files do not exist, or the
+  named class is absent, the selector raises — `core:p`/`core:e` and
+  their `1t` forms never fall through to the model-name match, so they
+  can never silently select every CPU of a uniform host (#57, review
+  M1). A `1t` selector likewise raises when a CPU's
+  `thread_siblings_list` has no recorded group rather than risk two
+  threads of one physical core (review L4).
 - At `@1` the whole probe — reader, worker and output — shares the
   verdict core; the re-review measured about 25 % contention against the
   same cell on the 10-CPU cpuset, a cost the headline number carries by
@@ -349,12 +353,15 @@ measured window:
   same model name.
 - **A measured window pauses the stack's probe.** The central mmt-stack
   runs on this host; its `mmt-probe` container is `docker pause`-d before
-  the cells run and `docker unpause`-d in the campaign's `finally` —
-  interrupt paths included — so its processing adds no noise. It is
-  paused, never stopped; a probe that was already paused belongs to
-  someone else and stays. The other containers are untouched, and the
-  run's SUT record lists them (`noise.containers`) beside the usual
-  `containers_running` count.
+  the cells run — inside the campaign's `try`, under signal deferral —
+  and `docker unpause`-d in the campaign's `finally`, interrupt paths
+  included, so no signal or exception can leave it frozen (review B1).
+  It is paused, never stopped; a probe that was already paused belongs to
+  someone else and stays. The run's SUT record says how the probe stood
+  (`noise.stack_probe`: `paused`, `already_paused` or `not_paused`,
+  review L2), and `noise.containers` names the bench's and the stack's
+  containers and counts the rest (review decision 2). The other
+  containers are untouched.
 - **Measured runs go on AC power.** The kernel caps a laptop's
   frequencies differently on battery; `noise.power` records every
   `/sys/class/power_supply` entry and the derived `source`, so a run that

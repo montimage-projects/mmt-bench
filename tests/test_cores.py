@@ -139,23 +139,71 @@ def test_at_n_applies_to_kind_selectors() -> None:
 
 
 def test_a_kind_selector_needs_the_class_files() -> None:
-    # dgx-spark has no cpu_core/cpu_atom: p and e fall through to the
-    # fragment match, where they name no single core type.
-    with pytest.raises(LookupError):
+    # dgx-spark has no cpu_core/cpu_atom: the reserved names raise, they
+    # never fall through to the fragment match (review M1).
+    with pytest.raises(LookupError, match="p class is not known"):
         cores.resolve("core:p", TOPOLOGY)
-    with pytest.raises(LookupError, match="ambiguous"):
+    with pytest.raises(LookupError, match="e class is not known"):
         cores.resolve("core:e", TOPOLOGY)
+    with pytest.raises(LookupError, match="e class is not known"):
+        cores.resolve("core:e1t", TOPOLOGY)
+
+
+def test_a_uniform_intel_host_never_widens_a_class_selector() -> None:
+    # A uniform Intel host ("e" and "p" are substrings of the model name):
+    # the class names are reserved and raise instead of selecting all cpus.
+    uniform = cores.Topology(
+        models={"Intel(R) Core(TM) i7-9700K": tuple(range(8))}, kinds={}, siblings={}
+    )
+    for item in ("core:p", "core:e", "core:p1t", "core:e1t"):
+        with pytest.raises(LookupError, match="class is not known"):
+            cores.resolve(item, uniform)
+    # while the model fragment still resolves the whole uniform host.
+    assert cores.resolve("core:9700k", uniform) == tuple(range(8))
+
+
+def test_a_class_absent_from_partial_class_data_raises() -> None:
+    # kinds known for p but not e: core:e raises like core:e1t — the same
+    # question answered one way (review M1).
+    partial = cores.Topology(
+        models={"M": tuple(range(16))},
+        kinds={"p": tuple(range(8))},
+        siblings={n: (n - n % 2, n - n % 2 + 1) for n in range(8)},
+    )
+    assert cores.resolve("core:p", partial) == tuple(range(8))
+    with pytest.raises(LookupError, match="e class is not known"):
+        cores.resolve("core:e", partial)
+    with pytest.raises(LookupError, match="e class is not known"):
+        cores.resolve("core:e1t", partial)
 
 
 def test_a_model_fragment_still_resolves_on_a_hybrid_host() -> None:
     assert cores.resolve("core:1360p", LGRAM) == tuple(range(16))
 
 
-def test_a_topology_without_sibling_lists_still_resolves() -> None:
-    # kinds known, siblings not recorded: 1t degrades to the plain class.
+def test_a_1t_select_needs_the_whole_class_sibling_data() -> None:
+    # kinds known, siblings not recorded: a 1t select cannot prove one
+    # thread per physical core and raises rather than risk two threads of
+    # one physical core (review L4).
     topology = cores.Topology(
         models={"M": tuple(range(16))},
         kinds={"p": tuple(range(8))},
         siblings={},
     )
-    assert cores.resolve("core:p1t", topology) == tuple(range(8))
+    with pytest.raises(LookupError, match="thread_siblings_list"):
+        cores.resolve("core:p1t", topology)
+    # the plain class select does not need sibling data.
+    assert cores.resolve("core:p", topology) == tuple(range(8))
+
+
+def test_a_1t_select_raises_on_a_partial_sibling_list() -> None:
+    # cpu2 and cpu3 lost their topology files — they are one physical core,
+    # and a silent (n,) fallback would pin both of its threads (review L4).
+    siblings = {n: (n - n % 2, n - n % 2 + 1) for n in (0, 1, 4, 5, 6, 7)}
+    topology = cores.Topology(
+        models={"M": tuple(range(16))},
+        kinds={"p": tuple(range(8))},
+        siblings=siblings,
+    )
+    with pytest.raises(LookupError, match="2-3"):
+        cores.resolve("core:p1t", topology)
