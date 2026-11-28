@@ -55,6 +55,13 @@ HASHED_SECTIONS = ("host", "os", "nics")
 #: Units recorded by default, to say whether vLLM was stopped for the run.
 VLLM_UNITS = ("vllm-qwen.service", "vllm-health-watchdog.timer")
 
+#: The sysfs files that split one model name into hardware classes on a
+#: hybrid Intel host (#57): ``cpu_core`` lists the P-class CPUs,
+#: ``cpu_atom`` the E-class. Neither exists on a uniform host, whose CPUs
+#: then group by model name alone. ``mbench.cores`` reads the same files
+#: so a ``core:p``/``core:e`` selector names the class the record shows.
+CPU_CLASS_FILES = {"p": "/sys/devices/cpu_core/cpus", "e": "/sys/devices/cpu_atom/cpus"}
+
 DEFAULT_SAMPLE_SECONDS = 1.0
 DEFAULT_TOP_N = 10
 
@@ -71,6 +78,19 @@ def unavailable(kind: str, reason: str) -> Marker:
 
 def is_unavailable(value: Json) -> TypeGuard[Marker]:
     return isinstance(value, dict) and set(value) == {"unavailable", "reason"}
+
+
+def _uniform_marker(value: Json, what: str) -> Json:
+    """``value`` or a marker whose reason names no cpu.
+
+    A per-cpu file's read marker carries the cpu's own path; recorded on a
+    core type it would differ between the type's cpus and land in
+    ``nonuniform_fields`` — so a marker here keeps its kind but takes a
+    cpu-free reason, like ``midr``'s.
+    """
+    if not is_unavailable(value):
+        return value
+    return unavailable(value["unavailable"], f"{what} could not be read")
 
 
 # --- Parsers: text from one source -> data -----------------------------------
@@ -716,6 +736,7 @@ class Collector:
         models = self.parsed(["lscpu", "-p=CPU,MODELNAME"], parse_lscpu_models)
         cpuinfo_text = self.text("/proc/cpuinfo")
         cpuinfo = {} if isinstance(cpuinfo_text, dict) else parse_cpuinfo(cpuinfo_text)
+        kinds = self.cpu_kinds()
 
         per_cpu: dict[int, dict[str, Json]] = {}
         all_caches: dict[int, list[dict[str, Json]] | Marker] = {}
@@ -734,22 +755,35 @@ class Collector:
             midr = self.text(f"{d}/regs/identification/midr_el1")
             if is_unavailable(midr) and midr["unavailable"] == "not_supported":
                 midr = unavailable("not_applicable", "MIDR_EL1 exists on Arm CPUs only")
+            epp = self.text(f"{d}/cpufreq/energy_performance_preference")
+            epp_set = self.text(f"{d}/cpufreq/energy_performance_available_preferences")
             per_cpu[n] = {
                 "model_name": model,
                 "midr": midr,
+                **({"kind": kinds[n]} if n in kinds else {}),
                 "cpuinfo_max_mhz": self.number(f"{d}/cpufreq/cpuinfo_max_freq", 1e-3),
                 "cpuinfo_min_mhz": self.number(f"{d}/cpufreq/cpuinfo_min_freq", 1e-3),
                 "scaling_max_mhz": self.number(f"{d}/cpufreq/scaling_max_freq", 1e-3),
                 "scaling_min_mhz": self.number(f"{d}/cpufreq/scaling_min_freq", 1e-3),
                 "scaling_driver": self.text(f"{d}/cpufreq/scaling_driver"),
                 "governor": self.text(f"{d}/cpufreq/scaling_governor"),
+                "energy_performance_preference": _uniform_marker(
+                    epp, "cpufreq/energy_performance_preference"
+                ),
+                "energy_performance_available_preferences": (
+                    _uniform_marker(epp_set, "cpufreq/energy_performance_available_preferences")
+                    if isinstance(epp_set, dict)
+                    else epp_set.split()
+                ),
                 "caches": self.per_core_caches(all_caches.setdefault(n, self.read_caches(d))),
                 "package": self.number(f"{d}/topology/physical_package_id"),
             }
 
         groups: dict[str, list[int]] = {}
         for n, info in per_cpu.items():
-            key = json.dumps([info["model_name"], info["midr"]], sort_keys=True)
+            # The sysfs class joins the grouping key: on a hybrid host every
+            # CPU reports the same model name, and P/E is what differs (#57).
+            key = json.dumps([info["model_name"], info["midr"], info.get("kind")], sort_keys=True)
             groups.setdefault(key, []).append(n)
         core_types = []
         for members in sorted(groups.values(), key=lambda m: m[0]):
@@ -794,6 +828,7 @@ class Collector:
                 "active": smt_active if isinstance(smt_active, dict) else smt_active == "1",
             },
             "boost": self.boost(),
+            "intel_pstate": self.intel_pstate(),
             "isolated": self._cpumask(f"{base}/isolated"),
             "nohz_full": self._cpumask(f"{base}/nohz_full"),
             "core_types": core_types,
@@ -870,6 +905,48 @@ class Collector:
         if not isinstance(no_turbo, dict):
             return no_turbo == "0"
         return unavailable("not_supported", "no cpufreq boost or intel_pstate no_turbo control")
+
+    def intel_pstate(self) -> Json:
+        """The intel_pstate driver's own settings (#57).
+
+        The laptop's frequency control is intel_pstate's, not cpufreq's:
+        the driver mode (``status``), the turbo and HWP-boost switches and
+        the perf range it may pick are what a comparison needs to see — a
+        host without the driver records the marker of the missing
+        ``status`` file, the same as every absent source.
+        """
+        base = "/sys/devices/system/cpu/intel_pstate"
+        status = self.text(f"{base}/status")
+        if isinstance(status, dict):
+            return status
+
+        def flag(name: str) -> Json:
+            value = self.text(f"{base}/{name}")
+            return value if isinstance(value, dict) else value == "1"
+
+        return {
+            "status": status,
+            "no_turbo": flag("no_turbo"),
+            "hwp_dynamic_boost": flag("hwp_dynamic_boost"),
+            "max_perf_pct": self.number(f"{base}/max_perf_pct"),
+            "min_perf_pct": self.number(f"{base}/min_perf_pct"),
+        }
+
+    def cpu_kinds(self) -> dict[int, str]:
+        """``{cpu: "p"|"e"}`` from the sysfs cpu classes (#57).
+
+        A hybrid Intel host reports one model name for every CPU; the
+        class files split it. A host without them maps nothing — its CPUs
+        group by model name alone.
+        """
+        kinds: dict[int, str] = {}
+        for kind, path in CPU_CLASS_FILES.items():
+            text = self.text(path)
+            if isinstance(text, dict):
+                continue
+            for n in parse_cpulist(text):
+                kinds[n] = kind
+        return kinds
 
     def numa(self) -> Json:
         base = "/sys/devices/system/node"
@@ -1400,12 +1477,18 @@ class Collector:
             "services": services,
             "vllm_stopped": vllm_stopped,
             "containers_running": info if is_unavailable(info) else info["containers_running"],
+            "containers": self.parsed(
+                ["docker", "ps", "--format", "{{.Names}}"],
+                lambda out: sorted(line.strip() for line in out.splitlines() if line.strip()),
+            ),
             "memory": {
                 "available_kib": meminfo.get("MemAvailable", 0),
                 "swap_used_kib": meminfo.get("SwapTotal", 0) - meminfo.get("SwapFree", 0),
             },
             "thermal": self.thermal(),
             "cpu_frequency": self.cpu_frequency(core_types),
+            "power": self.power(),
+            "thermal_throttle": self.thermal_throttle(core_types),
         }
 
     def thermal(self) -> Json:
@@ -1469,6 +1552,88 @@ class Collector:
             entry["perf_limited_cpus"] = (
                 markers[0] if markers else format_cpulist(n for n, v in limited.items() if v)
             )
+            out.append(entry)
+        return out
+
+    def power(self) -> Json:
+        """What powered the host during the collection (#57).
+
+        A laptop run on battery is not the same SUT as one on AC — the
+        kernel caps frequencies and boost budgets differently — so every
+        supply in ``/sys/class/power_supply`` is listed, and ``source``
+        says what the set means: ``ac`` when a supply is online (Mains or
+        a USB-C source), ``battery`` when only a battery remains,
+        ``unknown`` when neither says.
+        """
+        base = "/sys/class/power_supply"
+        entries = self.listdir(base)
+        if isinstance(entries, dict):
+            return entries
+        supplies = []
+        for name in entries:
+            d = f"{base}/{name}"
+            online = self.text(f"{d}/online")
+            supplies.append(
+                {
+                    "name": name,
+                    "type": self.text(f"{d}/type"),
+                    "online": online if isinstance(online, dict) else online == "1",
+                    "status": self.text(f"{d}/status"),
+                }
+            )
+        source: Json
+        if not supplies:
+            source = unavailable("not_supported", "no supplies in /sys/class/power_supply")
+        elif any(s["online"] is True for s in supplies):
+            source = "ac"
+        elif any(s["type"] == "Battery" for s in supplies):
+            source = "battery"
+        else:
+            source = "unknown"
+        return {"source": source, "supplies": supplies}
+
+    THROTTLE_COUNTERS = (
+        "core_throttle_count",
+        "core_throttle_max_time_ms",
+        "core_throttle_total_time_ms",
+        "package_throttle_count",
+        "package_throttle_max_time_ms",
+        "package_throttle_total_time_ms",
+    )
+
+    def thermal_throttle(self, core_types: Json) -> Json:
+        """The kernel's thermal-throttle counters, per core type (#57).
+
+        A thin laptop throttling during a measured window is a different
+        SUT than one that did not: the counters are cumulative since boot,
+        ``min``/``max``/``mean`` across the type's CPUs, so two records
+        (before and after the window) give the window's own throttling. A
+        host without the directory records the marker, never a zero.
+        """
+        if is_unavailable(core_types):
+            return core_types
+        out = []
+        for core_type in core_types:
+            cpus = parse_cpulist(core_type["cpus"])
+            entry: dict[str, Json] = {
+                "model_name": core_type["model_name"],
+                "cpus": core_type["cpus"],
+            }
+            for name in self.THROTTLE_COUNTERS:
+                values = [
+                    self.number(f"/sys/devices/system/cpu/cpu{n}/thermal_throttle/{name}")
+                    for n in cpus
+                ]
+                markers = [v for v in values if is_unavailable(v)]
+                entry[name] = (
+                    markers[0]
+                    if markers
+                    else {
+                        "min": min(values),
+                        "max": max(values),
+                        "mean": round(sum(values) / len(values), 1),
+                    }
+                )
             out.append(entry)
         return out
 

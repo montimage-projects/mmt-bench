@@ -2,7 +2,7 @@
   "schema_version": 1,
   "scope": "host",
   "collected_at": "2026-11-20T22:00:00Z",
-  "sut_hash": "sha256:6d2c04924bfe539d637cf774852428fb4127d69a9d60d962c75a70390e1d39bb",
+  "sut_hash": "sha256:00ad9c6501f81359a8b6ef9d5202d99da777b7403fdb4e89319938569c62e771",
   "host": {
     "hostname": "dgx-spark",
     "hostname_anonymised": true,
@@ -32,6 +32,10 @@
         "active": false
       },
       "boost": false,
+      "intel_pstate": {
+        "unavailable": "not_supported",
+        "reason": "/sys/devices/system/cpu/intel_pstate/status does not exist on this host"
+      },
       "isolated": "",
       "nohz_full": "",
       "core_types": [
@@ -44,6 +48,14 @@
           "scaling_min_mhz": 338,
           "scaling_driver": "cppc_cpufreq",
           "governor": "performance",
+          "energy_performance_preference": {
+            "unavailable": "not_supported",
+            "reason": "cpufreq/energy_performance_preference could not be read"
+          },
+          "energy_performance_available_preferences": {
+            "unavailable": "not_supported",
+            "reason": "cpufreq/energy_performance_available_preferences could not be read"
+          },
           "caches": [
             {
               "level": 1,
@@ -171,6 +183,14 @@
           "scaling_min_mhz": 1378,
           "scaling_driver": "cppc_cpufreq",
           "governor": "performance",
+          "energy_performance_preference": {
+            "unavailable": "not_supported",
+            "reason": "cpufreq/energy_performance_preference could not be read"
+          },
+          "energy_performance_available_preferences": {
+            "unavailable": "not_supported",
+            "reason": "cpufreq/energy_performance_available_preferences could not be read"
+          },
           "caches": [
             {
               "level": 1,
@@ -2496,6 +2516,10 @@
     ],
     "vllm_stopped": false,
     "containers_running": 23,
+    "containers": {
+      "unavailable": "missing_tool",
+      "reason": "docker is not installed"
+    },
     "memory": {
       "available_kib": 19820740,
       "swap_used_kib": 12881256
@@ -2601,6 +2625,68 @@
           "reason": "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_cur_freq is readable by root only"
         },
         "perf_limited_cpus": ""
+      }
+    ],
+    "power": {
+      "unavailable": "not_supported",
+      "reason": "/sys/class/power_supply does not exist on this host"
+    },
+    "thermal_throttle": [
+      {
+        "model_name": "Cortex-A725",
+        "cpus": "0-4,10-14",
+        "core_throttle_count": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count does not exist on this host"
+        },
+        "core_throttle_max_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_max_time_ms does not exist on this host"
+        },
+        "core_throttle_total_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_total_time_ms does not exist on this host"
+        },
+        "package_throttle_count": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count does not exist on this host"
+        },
+        "package_throttle_max_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_max_time_ms does not exist on this host"
+        },
+        "package_throttle_total_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_total_time_ms does not exist on this host"
+        }
+      },
+      {
+        "model_name": "Cortex-X925",
+        "cpus": "5-9,15-19",
+        "core_throttle_count": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_count does not exist on this host"
+        },
+        "core_throttle_max_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_max_time_ms does not exist on this host"
+        },
+        "core_throttle_total_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_total_time_ms does not exist on this host"
+        },
+        "package_throttle_count": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_count does not exist on this host"
+        },
+        "package_throttle_max_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_max_time_ms does not exist on this host"
+        },
+        "package_throttle_total_time_ms": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_total_time_ms does not exist on this host"
+        }
       }
     ]
   },

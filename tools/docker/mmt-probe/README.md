@@ -10,8 +10,8 @@ the production mmt-stack image.
 |-------|-----|
 | base image | `ubuntu:24.04@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8` |
 | mmt-dpi | v1.10.3 release `.deb`, build `6a0afb46`; the release `SHA256SUMS` is itself pinned by `f7f7a809…ea6ed5`, and the `.deb` is verified against it |
-| mmt-security | fork `main` = commit `19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9` from `SECURITY_REPO` (default `montimage-projects/mmt-security`; no tag names it, so `SECURITY_TAG` is empty) |
-| mmt-probe | fork `intact-new-features` = commit `7f4710d9846c1654ca3555479394ed720556f340` from `PROBE_REPO` (default `montimage-projects/mmt-probe`; fixes the upstream `snap-len = 0` worker-ring overflow and the exit-0 crash masking the P1 review found — fork PRs #3 and #4) |
+| mmt-security | fork `main` = commit `1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4` from `SECURITY_REPO` (default `montimage-projects/mmt-security`; no tag names it, so `SECURITY_TAG` is empty) |
+| mmt-probe | fork `main` = commit `5e6ca033febc535c9eecb2c3b7985dfa0b88b281` from `PROBE_REPO` (default `montimage-projects/mmt-probe`; fixes the upstream `snap-len = 0` worker-ring overflow and the exit-0 crash masking the P1 review found — fork PRs #3 and #4) |
 
 The probe is built with `SECURITY_MODULE` and `STIX_FORMAT`; security alerts
 come out as STIX bundles, other reports as JSON.

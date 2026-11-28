@@ -19,7 +19,7 @@ threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
 repeats: 5                        # measured passes per cell, after one warm-up
 timeout_s: 30                     # a longer pass is killed, recorded timeout
-quiet_host: false                 # true: print the vLLM stop/start commands
+quiet_host: false                 # true: print the vLLM stop/start + pause the stack probe
 verdict_cell:                     # optional: which cell the verdict answers on
   ruleset: default                #   (default: the fastest measured cell)
   corpus: c-small
@@ -48,6 +48,11 @@ never uses sudo:
 systemctl --user stop vllm-qwen.service vllm-health-watchdog.timer
 systemctl --user start vllm-qwen.service vllm-health-watchdog.timer
 ```
+
+It also `docker pause`s the central stack's `mmt-probe` container before the
+cells run — the one production container the harness may touch — and unpauses
+it in the campaign's `finally`, interrupt paths included (#57); a probe that
+was already paused is left as it was.
 
 `mbench report <results-dir>` re-renders `REPORT.md` (append-only, or `-o -`
 to stdout).

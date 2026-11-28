@@ -1,0 +1,88 @@
+# P1 — the benchmark's headline number on LGram (issue #57).
+#
+#     How many Gbit/s can mmt-probe with all 95 rules process on one
+#     P-core on a benign mix?
+#
+# ("all 95 rules" is the 94 rules the pinned image ships — rules 206 and
+# 212 are disabled in the mmt-security fork, see rulesets/r-all.yaml.)
+#
+# The x86 counterpart of campaigns/p1-headline.yaml (dgx-spark, kept as
+# the record of the old host): the same matrix over the Intel hybrid's
+# two classes instead of the Arm types. The verdict names the cell the
+# question asks about (r-all, c-benign, 1 thread, one P hardware thread —
+# `verdict_cell`); the scaling cells give it its context.
+#
+# Core sets: `core:p`/`core:e` resolve the sysfs classes
+# (/sys/devices/cpu_core 0-7, /sys/devices/cpu_atom 8-15) at load time.
+# `core:p@1` is one hardware thread of one physical P-core — the verdict
+# cell, the whole probe on it like dgx-spark's @1. `core:p1t` keeps one
+# hardware thread per physical P-core (0,2,4,6): the t2 counterpart of
+# "4 X925 cores", since p@4 would be two physical cores' four threads.
+# Past t2 the P class has no room to grow — 8 hyperthreads over 4
+# physical cores — so t4 takes `core:p@6` and t8 the whole class
+# (oversubscribed on purpose: the laptop's maximum load, not a core
+# count), and the E series mirrors it on its 8 single-thread cores.
+# `security.thread-nb` is 0 in the generated config: rules are verified
+# in the probe threads, so thread-nb sweeps the processing capacity, not
+# a separate security pool. The harness pins itself to the cores the
+# cell does not use.
+#
+# This campaign needs Luong's root-only steps first — the runner prints
+# them (quiet_host: vLLM stop/start; perf access for cycles/pkt —
+# perf_event_paranoid is 4 on this host, see docs/methodology.md — and
+# the C-benign capture runbook, tools/capture/c-benign.sh). The runner
+# also pauses the central stack's mmt-probe for the measured window.
+# `mbench validate` reports `c-benign` as an unresolved label until the
+# runbook's `mbench corpus add` has registered it — that is the pending
+# state.
+schema_version: 1
+name: p1-headline-x86
+question: >-
+  How many Gbit/s can mmt-probe with all 95 rules process on one P-core
+  on a benign mix?
+description: >-
+  The P1 headline on LGram (#57), the x86 counterpart of
+  campaigns/p1-headline.yaml. mmt-probe over R0 (security off), R0b
+  (engine on, zero rules) and R-all (the pinned image's 94 rules);
+  C-benign is the anonymised 1-h local-only capture of the SUT's own
+  traffic, C-small and C-large the synthetic corpora. R0/R0b run only at
+  thread-nb 0 — the main-thread pipeline baselines. Thread counts pin
+  the sysfs classes: @1 for t0 and t1 (the headline's one P hardware
+  thread), core:p1t for t2 (one hardware thread per physical P-core),
+  core:p@6 / core:e@6 for t4 and the whole class for t8 — the P class is
+  8 hyperthreads over 4 physical cores, so the top cells oversubscribe
+  on purpose. `security.thread-nb` is 0 in the generated config; the
+  harness runs on the cores the cell does not pin.
+mode: offline
+quiet_host: true
+perf: true
+tools: [mmt-probe]
+rulesets:
+  - {id: r0, threads: [0]}
+  - {id: r0b, threads: [0]}
+  - {id: r-all, threads: [1, 2, 4, 8]}
+corpus:
+  - {label: c-benign}
+  - {label: c-small}
+  - {label: c-large}
+threads: [0, 1, 2, 4, 8]
+cpusets:
+  # t0's main-thread pipeline and the t1 headline cell run on exactly one
+  # hardware thread of the class; t2 keeps one thread per physical core
+  # (the 4 X925 cores' counterpart); t4 and t8 fill the class — 8
+  # hyperthreads over 4 physical P-cores, oversubscribed at t8.
+  - {cpuset: "core:p@1", threads: [0, 1]}
+  - {cpuset: "core:p1t", threads: [2]}
+  - {cpuset: "core:p@6", threads: [4]}
+  - {cpuset: "core:p", threads: [8]}
+  - {cpuset: "core:e@1", threads: [0, 1]}
+  - {cpuset: "core:e@4", threads: [2]}
+  - {cpuset: "core:e@6", threads: [4]}
+  - {cpuset: "core:e", threads: [8]}
+repeats: 5
+timeout_s: 2400  # 94-rule verify is ~12 min on a loaded host; the cap catches hangs, not real passes
+verdict_cell:
+  ruleset: r-all
+  corpus: c-benign
+  threads: 1
+  cpuset: "core:p@1"

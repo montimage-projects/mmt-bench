@@ -105,6 +105,15 @@ pinned and recorded.
   `worker_index % (online_cpus - 1) + 1`, host-numbered ordinals with no
   config option — so the `sched_setaffinity` calls fail inside the
   container's `--cpuset-cpus` set and the workers float within it).
+- On an Intel hybrid host every CPU reports the same model name, so the
+  classes come from sysfs instead: `/sys/devices/cpu_core/cpus` is `p`
+  and `/sys/devices/cpu_atom/cpus` is `e` (`core:p` / `core:e`), and
+  `core:p1t` / `core:e1t` keep one hardware thread per physical core
+  (the first CPU of each `thread_siblings_list` group) — the form a cell
+  uses when two workers must not share a core's execution units. Where
+  the class files do not exist the names fall through to the model-name
+  match, so `core:p`/`core:e` on a uniform host are ordinary fragments
+  and error as usual (#57).
 - At `@1` the whole probe — reader, worker and output — shares the
   verdict core; the re-review measured about 25 % contention against the
   same cell on the 10-CPU cpuset, a cost the headline number carries by
@@ -248,7 +257,7 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
 `rulesets/` and its decisions are these:
 
 - **R-all is 94 rules, not 95.** Upstream mmt-security has 95 XML rules, but
-  the pinned image builds the fork at commit `19be37cbcbe7ab71…`, which
+  the pinned image builds the fork at commit `1efc1493ea1f8ad2…`, which
   disabled DICOM rules 206 and 212 (`aeacbe0428`, false positives on benign
   traffic). "All 95 rules" in the question means the 94 `.so` files the
   image loads; `expect_rules: 94` in `rulesets/r-all.yaml` makes the harness
@@ -262,7 +271,7 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   `security.enable = false`, and with the engine on but zero verified
   rules (empty rules dir; the same crash surfaced mid-packet when all
   rules were `exclude-rules`-ed or `rules-mask`-ed) — the snap-len
-  upstream bug the fork's `intact-new-features` @ `7f4710d9` fixes
+  upstream bug the fork's `main` @ `5e6ca033` fixes
   (#42), so the r0/r0b cells run; r-all runs.
 - **C-benign** is a 1-h capture of the host's own traffic, taken by
   `tcpdump` inside the pinned `mmt-bench/tcpreplay:local` container —
@@ -321,6 +330,47 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
 - **Dry-run output is not a result.** The PR's dry run ran on a noisy host
   (vLLM active, `quiet_host` off) purely to prove the pipeline.
 
+## The LGram move (issue #57)
+
+dgx-spark went offline on 2026-11-28; the bench host is now LGram, a
+13th-gen Intel laptop (x86_64, i7-1360P: 4 P-cores with 2 threads each —
+CPUs 0-7 in `/sys/devices/cpu_core` — and 8 E-cores, CPUs 8-15 in
+`cpu_atom`; one NUMA node; `perf_event_paranoid` = 4). What changes for a
+measured window:
+
+- **LGram results are a new baseline.** An Arm big.LITTLE vs an Intel
+  hybrid is a different SUT: nothing from LGram is ever compared with
+  dgx-spark numbers. The dgx-spark campaigns, results and records stay as
+  the old host's history, and the x86 counterparts
+  (`campaigns/p1-headline-x86.yaml`, `p1-synthetic-x86.yaml`) are the
+  campaigns this host runs.
+- **The core classes come from sysfs** — the selectors of [Pinning](#pinning)
+  (`core:p`, `core:e`, `core:p1t`, `core:e1t`), since every CPU reports the
+  same model name.
+- **A measured window pauses the stack's probe.** The central mmt-stack
+  runs on this host; its `mmt-probe` container is `docker pause`-d before
+  the cells run and `docker unpause`-d in the campaign's `finally` —
+  interrupt paths included — so its processing adds no noise. It is
+  paused, never stopped; a probe that was already paused belongs to
+  someone else and stays. The other containers are untouched, and the
+  run's SUT record lists them (`noise.containers`) beside the usual
+  `containers_running` count.
+- **Measured runs go on AC power.** The kernel caps a laptop's
+  frequencies differently on battery; `noise.power` records every
+  `/sys/class/power_supply` entry and the derived `source`, so a run that
+  slipped onto battery is visible in the record, not hidden in the
+  numbers. The intel_pstate mode and per-class
+  `energy_performance_preference` are recorded under `host.cpu`, and the
+  thermal-throttle counters under `noise.thermal_throttle` — cumulative
+  since boot, so two records bracket the window's own throttling. On
+  this host `cpuinfo_cur_freq` and `perf_limited` do not exist and
+  `perf stat` is refused unprivileged: each stays an `unavailable`
+  marker with its reason, never a 0.
+- **The root-only steps on this host are Luong's**: perf access (the
+  `cap_perfmon` runbook of [Perf access](#the-p1-headline-issue-10)) and
+  the governor, exactly as on dgx-spark — the harness prints them and
+  never runs them.
+
 ## Duration and safety
 
 - Each run is capped by a timeout. A run that exceeds it is killed and
@@ -341,8 +391,11 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   status, so the stage removal, the report and the run records always
   complete. SIGKILL cannot be caught: a `kill -9` can still leave the
   tool running and the stage dir behind.
-- The harness never touches the production mmt-stack containers. It uses its
-  own container names and data dirs.
+- The harness never stops or restarts the production mmt-stack containers,
+  and uses its own container names and data dirs. The one exception is the
+  quiet-host pause of `mmt-probe` for a measured window
+  ([The LGram move](#the-lgram-move-issue-57)), undone in the campaign's
+  `finally`.
 - Results are append-only: `results/<date>-<campaign>/` is never overwritten.
 - A tool-comparison report (mmt vs Suricata vs Snort, P5) is not committed
   to `results/`. It stays local, under the git-ignored `local/`, until it
