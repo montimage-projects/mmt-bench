@@ -13,6 +13,9 @@ without sudo, and `dmidecode-t17-root.txt` on 2026-11-21, as root.
   the `Memory Device` header and the `Size`, `Type`, `Speed` and
   `Configured Memory Speed` lines).
 - `sut.json`: the record the collector builds when it replays `sources.json`
-  (`tests/sutfixtures.py`).
+  (`tests/sutfixtures.py`). Its `noise.containers` is a `missing_tool`
+  marker whose reason says the snapshot predates the `docker ps` command —
+  honest: the snapshot was captured before the field existed and dgx-spark
+  is offline, so it cannot be re-recorded; dgx-spark does run Docker.
 
 How to recapture and regenerate: `docs/sut-fingerprint.md`, "Test fixtures".

@@ -38,7 +38,13 @@ then re-raised, so the cleanup always completes (review N3).
 For a ``quiet_host`` campaign the runner only **prints** the commands that
 stop and restart ``vllm-qwen.service`` and ``vllm-health-watchdog.timer``
 (``systemctl --user``, user units — the decision of 2026-11-21); it never
-runs them and never uses sudo.
+runs them and never uses sudo. What the harness may do itself it does:
+the central stack's ``mmt-probe`` container is ``docker pause``-d for the
+measured window — inside the campaign's ``try``, under signal deferral,
+so no signal or exception can leave the production container frozen
+(review B1) — and unpaused in the ``finally`` on every exit path (#57).
+The run's SUT record says how the probe stood under
+``noise.stack_probe`` (review L2).
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -75,6 +82,112 @@ DEFAULT_RESULTS = Path("results")
 #: commands printed for Luong (user units: `systemctl --user`, never sudo).
 QUIET_STOP = "systemctl --user stop vllm-qwen.service vllm-health-watchdog.timer"
 QUIET_START = "systemctl --user start vllm-qwen.service vllm-health-watchdog.timer"
+
+#: The central mmt-stack's probe container on the bench host (#57). A
+#: quiet-host campaign pauses it for the measured window — ``docker
+#: pause`` only, never stop — so its processing adds no noise, and
+#: unpauses it in the campaign's ``finally``, interrupt paths included.
+#: A pause that was already there belongs to someone else and stays.
+PROBE_CONTAINER = "mmt-probe"
+
+#: The ``noise.stack_probe`` states a quiet-host campaign records (review
+#: L2): the probe was running and unpaused, so this campaign paused it
+#: (``paused``, unpaused in the ``finally``); it was already paused — a
+#: pause that belongs to someone else, left alone (``already_paused``);
+#: or it could not be paused — absent, not running or a failed ``docker
+#: pause`` (``not_paused``, with ``detail`` saying why).
+STACK_PROBE_STATES = ("paused", "already_paused", "not_paused")
+
+
+@dataclass
+class _StackProbePause:
+    """What the quiet-host window did to the stack's ``mmt-probe``.
+
+    ``paused`` flips inside :func:`_pause_stack_probe` the moment
+    ``docker pause`` reports success — before the log line — so no path
+    that took the pause can miss the flag the ``finally``'s unpause
+    checks (review B1). ``state`` and ``detail`` are what the campaign's
+    SUT record reports under ``noise.stack_probe``.
+    """
+
+    state: str = "not_paused"
+    paused: bool = False
+    detail: str = ""
+
+    def record(self) -> dict[str, Json]:
+        """The ``noise.stack_probe`` value of the campaign's SUT record."""
+        value: dict[str, Json] = {"container": PROBE_CONTAINER, "state": self.state}
+        if self.detail:
+            value["detail"] = self.detail
+        return value
+
+
+def _docker_cli(argv: Sequence[str]) -> subprocess.CompletedProcess[bytes]:
+    """``docker <argv>`` with output captured; a missing binary is rc 127."""
+    try:
+        return subprocess.run(["docker", *argv], capture_output=True, check=False)
+    except OSError as exc:
+        return subprocess.CompletedProcess(list(argv), 127, b"", str(exc).encode())
+
+
+def _pause_stack_probe(
+    docker: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]],
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+    pause: _StackProbePause,
+) -> None:
+    """``docker pause mmt-probe`` when the stack's probe is running unpaused.
+
+    Fills ``pause``: ``state``/``detail`` for the record, and ``paused``
+    only when *this* campaign took the pause — only then does the
+    ``finally`` unpause. ``paused`` is set before the success message,
+    so nothing between ``docker pause`` and the flag can lose it (review
+    B1). No docker, no such container, an already-paused probe or a
+    failed pause all leave it ``False``: nothing was changed, so nothing
+    is reverted.
+    """
+    state = docker(["inspect", "-f", "{{.State.Running}} {{.State.Paused}}", PROBE_CONTAINER])
+    if state.returncode != 0:
+        pause.detail = (
+            "docker inspect failed: "
+            f"{state.stderr.decode(errors='replace').strip() or state.returncode}"
+        )
+        return
+    parts = state.stdout.decode().split()
+    if len(parts) < 2 or parts[0] != "true":
+        pause.detail = f"{PROBE_CONTAINER} is not running"
+        return
+    if parts[1] == "true":
+        pause.state = "already_paused"
+        return
+    result = docker(["pause", PROBE_CONTAINER])
+    if result.returncode != 0:
+        pause.detail = (
+            "docker pause failed: "
+            f"{result.stderr.decode(errors='replace').strip() or result.returncode}"
+        )
+        err(f"mbench run: docker pause {PROBE_CONTAINER} failed ({pause.detail})")
+        return
+    pause.state = "paused"
+    pause.paused = True
+    out(f"mbench run: paused {PROBE_CONTAINER} for the measured window")
+
+
+def _unpause_stack_probe(
+    docker: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]],
+    out: Callable[[str], None],
+    err: Callable[[str], None],
+) -> None:
+    """Undo :func:`_pause_stack_probe` — always in the campaign's ``finally``."""
+    result = docker(["unpause", PROBE_CONTAINER])
+    if result.returncode == 0:
+        out(f"mbench run: unpaused {PROBE_CONTAINER}")
+    else:
+        err(
+            f"mbench run: docker unpause {PROBE_CONTAINER} failed: "
+            f"{result.stderr.decode(errors='replace').strip() or result.returncode}"
+            " — unpause it manually"
+        )
 
 
 def utcnow() -> datetime:
@@ -149,11 +262,12 @@ def _free_batch(directory: Path, batch: str) -> str:
 
 
 def core_type(record: dict[str, Json], cpuset: Sequence[int]) -> Json:
-    """The model name of the core type covering ``cpuset``, from the SUT record.
+    """The core type covering ``cpuset``, labelled from the SUT record.
 
-    ``"unpinned"`` when the run was not pinned, the model name when every cpu
-    is of one type, ``"mixed: A+B"`` across types, and an unavailable marker
-    when the record cannot say.
+    ``"unpinned"`` when the run was not pinned, the model name — prefixed
+    by the sysfs kind on a hybrid host, where one name covers both classes
+    (#57) — when every cpu is of one type, ``"mixed: A+B"`` across types,
+    and an unavailable marker when the record cannot say.
     """
     if not cpuset:
         return "unpinned"
@@ -161,20 +275,26 @@ def core_type(record: dict[str, Json], cpuset: Sequence[int]) -> Json:
     core_types = cpu.get("core_types") if isinstance(cpu, dict) else None
     if not isinstance(core_types, list) or not core_types:
         return sut.unavailable("error", "the SUT record has no cpu.core_types")
+
+    def label(ct: Json, cpu_id: int) -> str | None:
+        # A hybrid host's two classes share one model name: the sysfs kind
+        # is what tells the recorded cpus apart ("p (i7-1360P)", #57).
+        if not isinstance(ct, dict):
+            return None
+        cpus, model = ct.get("cpus"), ct.get("model_name")
+        if (
+            not isinstance(cpus, str)
+            or not isinstance(model, str)
+            or cpu_id not in sut.parse_cpulist(cpus)
+        ):
+            return None
+        kind = ct.get("kind")
+        return f"{kind} ({model})" if isinstance(kind, str) else model
+
     types: dict[str, list[int]] = {}
     unknown: list[int] = []
     for cpu_id in cpuset:
-        name = next(
-            (
-                ct["model_name"]
-                for ct in core_types
-                if isinstance(ct, dict)
-                and isinstance(ct.get("cpus"), str)
-                and cpu_id in sut.parse_cpulist(ct["cpus"])
-                and isinstance(ct.get("model_name"), str)
-            ),
-            None,
-        )
+        name = next((n for ct in core_types if (n := label(ct, cpu_id)) is not None), None)
         if name is None:
             unknown.append(cpu_id)
         else:
@@ -620,6 +740,7 @@ def run_campaign(
     work_root: Path | None = None,
     perf_probe: perf.Probe | None = None,
     pin_harness: bool = False,
+    docker_run: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]] | None = None,
     out: Callable[[str], None] = print,
     err: Callable[[str], None] = lambda line: print(line, file=sys.stderr),
 ) -> CampaignOutcome:
@@ -637,7 +758,9 @@ def run_campaign(
     in ``perf stat`` (the default probes this host once when the campaign
     asks ``perf: true``; nothing is recorded otherwise). ``pin_harness``
     pins the harness process to the cpus the cell's tool does not use,
-    restored when the campaign ends.
+    restored when the campaign ends. ``docker_run`` runs docker commands —
+    the real CLI by default — for the quiet-host ``mmt-probe`` pause
+    (tests inject a fake).
 
     For the campaign's duration the harness owns SIGINT, SIGTERM and
     SIGHUP: a caller's own handler — ``SIG_IGN`` included — is overridden
@@ -656,33 +779,11 @@ def run_campaign(
     runs_dir.mkdir(parents=True, exist_ok=True)
 
     outcome = CampaignOutcome(directory, None)
-
-    if campaign.quiet_host:
-        out("mbench run: this campaign asks for a quiet host — run this first:")
-        out(f"    {QUIET_STOP}")
-        out("mbench run: and when it finishes:")
-        out(f"    {QUIET_START}")
-        err("mbench run: the harness does not run these itself (no sudo).")
-
-    probe = perf_probe or (perf.Probe() if campaign.perf else None)
-    if campaign.perf and probe is not None and probe.unavailable is not None:
-        for line in perf.enable_note(probe.unavailable, probe.paranoid):
-            out(line)
-
-    if tmpfs is None or tmpfs is True:
-        stage_dir_root = offline.tmpfs_dir()
-    elif tmpfs is False:
-        stage_dir_root = None
-    else:
-        stage_dir_root = tmpfs
-    if stage_dir_root is None:
-        err("mbench run: no tmpfs mount found: captures are staged on the regular filesystem")
-
+    docker = _docker_cli if docker_run is None else docker_run
+    probe_pause = _StackProbePause()
+    stage_dir_root: Path | None = None
     online: set[int] = set()
     saved_affinity: set[int] | None = None
-    if pin_harness and _getaffinity is not None and _setaffinity is not None:
-        saved_affinity = set(_getaffinity(0))
-        online = set(_getaffinity(0))
 
     # From here on SIGTERM and SIGHUP raise SignalExit, so the default
     # kill signal takes the same interrupted path as a Ctrl-C (review N1):
@@ -691,7 +792,53 @@ def run_campaign(
     with _signal_handlers() as sigstate:
         propagating: BaseException | None = None
         try:
+            if campaign.quiet_host:
+                out("mbench run: this campaign asks for a quiet host — run this first:")
+                out(f"    {QUIET_STOP}")
+                out("mbench run: and when it finishes:")
+                out(f"    {QUIET_START}")
+                err("mbench run: the harness does not run these itself (no sudo).")
+                # The stack's probe the harness may manage itself: paused
+                # for the measured window, unpaused in the finally below
+                # on every path (#57). It runs inside the try, under
+                # signal deferral — a signal between ``docker pause`` and
+                # the flag is recorded, not raised, and still resolves to
+                # the unpause (review B1).
+                pause_pending: list[BaseException] = []
+                with _defer_signals(sigstate, pause_pending):
+                    _pause_stack_probe(docker, out, err, probe_pause)
+                if pause_pending:
+                    raise pause_pending[0]
+
+            probe = perf_probe or (perf.Probe() if campaign.perf else None)
+            if campaign.perf and probe is not None and probe.unavailable is not None:
+                for line in perf.enable_note(probe.unavailable, probe.paranoid):
+                    out(line)
+
+            if tmpfs is None or tmpfs is True:
+                stage_dir_root = offline.tmpfs_dir()
+            elif tmpfs is False:
+                stage_dir_root = None
+            else:
+                stage_dir_root = tmpfs
+            if stage_dir_root is None:
+                err(
+                    "mbench run: no tmpfs mount found: captures are staged on "
+                    "the regular filesystem"
+                )
+
+            if pin_harness and _getaffinity is not None and _setaffinity is not None:
+                saved_affinity = set(_getaffinity(0))
+                online = set(_getaffinity(0))
+
             host_record = collect_sut()
+            if campaign.quiet_host:
+                # The measured window says how the stack's probe stood
+                # (review L2): paused by this campaign, already paused, or
+                # not paused — so a run's record proves the window's state.
+                noise = host_record.get("noise")
+                if isinstance(noise, dict):
+                    noise["stack_probe"] = probe_pause.record()
             sut_file = _unique(directory / "sut.json", batch_id, ".json")
             write(sut_file, json.dumps(host_record, indent=2, ensure_ascii=False) + "\n")
             outcome.sut_file = sut_file
@@ -814,6 +961,11 @@ def run_campaign(
             # propagating.
             pending = []
             with _defer_signals(sigstate, pending):
+                # The stack's probe is unpaused first: a production
+                # container must not stay frozen a moment longer than the
+                # measured window (#57).
+                if probe_pause.paused:
+                    _retry_on_interrupt(partial(_unpause_stack_probe, docker, out, err), pending)
                 # The harness's own affinity is restored on every exit path.
                 if saved_affinity is not None:
 

@@ -26,17 +26,18 @@ ARG DPI_SHA256SUMS_SHA256=f7f7a80990bdb3c98f48978ff2bf00fa649a5c70633c906bd66654
 # /opt/mmt/VERSIONS either way).
 ARG SECURITY_REPO=https://github.com/montimage-projects/mmt-security.git
 ARG SECURITY_TAG=
-ARG SECURITY_COMMIT=19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9
-# mmt-probe's source repo and commit: the fork's intact-new-features by
-# default, which fixes the two bugs the P1 review (#10) found upstream —
-# the pcap worker ring overflowing at snap-len = 0 (fork #1) and offline
-# crash signals exiting 0 (fork #2, now a real signal death). The upstream
-# commit stays selectable:
+ARG SECURITY_COMMIT=1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4   # branch main
+# mmt-probe's source repo and commit: the fork's main by default.
+# intact-new-features fixed the two bugs the P1 review (#10) found
+# upstream — the pcap worker ring overflowing at snap-len = 0 (fork #1)
+# and offline crash signals exiting 0 (fork #2, now a real signal death) —
+# and was merged into main and retired; the pinned main adds fork #54-#57.
+# The upstream commit stays selectable:
 #   --build-arg PROBE_REPO=https://github.com/Montimage/mmt-probe.git \
 #               PROBE_COMMIT=1e00441a00bba1d064ede2ef95b851428c2b0183
 # (the repo lands in /opt/mmt/VERSIONS either way).
 ARG PROBE_REPO=https://github.com/montimage-projects/mmt-probe.git
-ARG PROBE_COMMIT=7f4710d9846c1654ca3555479394ed720556f340   # branch intact-new-features
+ARG PROBE_COMMIT=5e6ca033febc535c9eecb2c3b7985dfa0b88b281   # branch main
 # Ubuntu packages (noble-updates/-security, 2026-11-19). Ubuntu removes a
 # version from the archive when it publishes the next update, and has no
 # archive snapshot for arm64 (snapshot.ubuntu.com serves amd64 only). When a

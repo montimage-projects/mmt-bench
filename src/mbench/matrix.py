@@ -33,6 +33,11 @@ class CampaignError(ValueError):
         super().__init__(message)
 
 
+#: What a ``core:`` cpuset resolves against: a live or recorded Topology,
+#: or the plain ``{model name: cpus}`` mapping the pre-#57 tests pass.
+TopologyArg = cores.Topology | Mapping[str, tuple[int, ...]]
+
+
 @dataclass(frozen=True)
 class CorpusRef:
     """A corpus entry resolved to its file, hash and display name.
@@ -255,7 +260,7 @@ def _resolve_pcap(item: dict[str, Any], base: Path) -> CorpusRef:
     return CorpusRef(label, path, st.sha256, gt, corpus.result_ref(entry), packets=st.packets)
 
 
-def _cpuset(item: str, topology: dict[str, tuple[int, ...]] | None) -> tuple[int, ...]:
+def _cpuset(item: str, topology: TopologyArg | None) -> tuple[int, ...]:
     """One cpuset string as its cpu tuple, ``core:`` items resolved."""
     if cores.selector(item) is not None:
         if topology is None:
@@ -265,7 +270,7 @@ def _cpuset(item: str, topology: dict[str, tuple[int, ...]] | None) -> tuple[int
 
 
 def _resolve_cpusets(
-    items: Sequence[str | dict[str, Any]], topology: dict[str, tuple[int, ...]] | None
+    items: Sequence[str | dict[str, Any]], topology: TopologyArg | None
 ) -> list[tuple[tuple[int, ...], str, frozenset[int]]]:
     """Each ``cpusets`` item as ``(cpus, canonical cpulist, thread counts)``.
 
@@ -308,7 +313,7 @@ def load(
     path: str | Path,
     *,
     manifest_path: Path = corpus.DEFAULT_MANIFEST,
-    topology: dict[str, tuple[int, ...]] | None = None,
+    topology: TopologyArg | None = None,
 ) -> Campaign:
     """Read, validate and resolve a campaign file.
 
@@ -335,7 +340,7 @@ def expand(
     *,
     base: Path,
     manifest_path: Path = corpus.DEFAULT_MANIFEST,
-    topology: dict[str, tuple[int, ...]] | None = None,
+    topology: TopologyArg | None = None,
     name: str | None = None,
     path: Path | None = None,
 ) -> Campaign:
@@ -434,7 +439,7 @@ def expand(
 def _resolve_verdict(
     declared: dict[str, Any] | None,
     cells: Sequence[Cell],
-    topology: dict[str, tuple[int, ...]] | None,
+    topology: TopologyArg | None,
 ) -> dict[str, Any] | None:
     """The campaign's ``verdict_cell``, resolved and checked against the matrix.
 

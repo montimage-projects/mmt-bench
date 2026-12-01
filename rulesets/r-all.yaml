@@ -2,7 +2,7 @@
 #
 # Why 94 and not the plan's 95: upstream mmt-security has 95 XML rules, but
 # the pinned fork (montimage/mmt-security @
-# 19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9, via commit aeacbe0428
+# 1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4, via commit aeacbe0428
 # "fix(rules): disable DICOM rules 206 and 212, false positives on benign
 # traffic (#27) (#37)") ships 94 — rules 206 and 212 are disabled and not
 # built. "All 95 rules" in the P1 question therefore means the 94 rules the
@@ -23,10 +23,10 @@ security:
 provenance:
   source: >-
     mmt-bench/mmt-probe:local image (sha256
-    4c35d774a7d5c4cb2ec19039510ddc5c90f9afef983c002a14a54aa85035677e) —
-    mmt-probe fork intact-new-features @
-    7f4710d9846c1654ca3555479394ed720556f340 and mmt-security fork commit
-    19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9; upstream 95 rules minus
+    2538981a230e177e15581d27e2d6554e87ed7ba5405422cc3c07761011dbe35a) —
+    mmt-probe fork main @
+    5e6ca033febc535c9eecb2c3b7985dfa0b88b281 and mmt-security fork commit
+    1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4; upstream 95 rules minus
     DICOM rules 206 and 212, disabled in aeacbe0428
   expect_rules: 94
   extract: tools/docker/mmt-probe/extract-rules.sh

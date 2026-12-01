@@ -45,7 +45,8 @@ inspection commands, none of which changes host state:
 
 `lscpu -p=CPU,MODELNAME`, `lscpu -J -C`, `uname -m`, `ethtool -i/-k/-l/-g/-x IFACE`,
 `lspci -s ADDR -nn`, `docker version --format '{{json .}}'`,
-`docker info --format '{{json .}}'`, `systemctl [--user] show UNIT --property=...`,
+`docker info --format '{{json .}}'`, `docker ps --format '{{.Names}}'`,
+`systemctl [--user] show UNIT --property=...`,
 `dmidecode -t 17` only when the SMBIOS table is readable (that is, as root),
 and, for `harness.mbench_commit` and `harness.mbench_dirty`,
 `git --no-optional-locks -C DIR rev-parse --show-toplevel`,
@@ -61,9 +62,10 @@ the git work tree around the mbench package is mbench's own source tree
 repository (a project's `.venv`, a `$HOME` kept in git) records a
 `not_applicable` marker, not that repository's HEAD.
 
-It never starts, stops or inspects a container, and never changes a unit,
-a governor or a sysctl. It writes nothing but its output file (and the
-`--record-sources` file).
+It never starts, stops, pauses or inspects a container — `docker ps` lists
+the running names for `noise.containers` without touching them — and never
+changes a unit, a governor or a sysctl. It writes nothing but its output
+file (and the `--record-sources` file).
 
 ## Unavailable fields
 
@@ -90,6 +92,13 @@ On dgx-spark without sudo, these fields need root:
 - `os.sysctl_net_core.bpf_jit_harden`, `bpf_jit_kallsyms`, `bpf_jit_limit`.
 - `noise.cpu_frequency[*].cpuinfo_cur_mhz`: `cpuinfo_cur_freq` is root only;
   `scaling_cur_mhz` is recorded next to it.
+
+On LGram (x86, Intel hybrid) without sudo the picture differs: the same
+SMBIOS and BPF sysctls need root, while `cpuinfo_cur_freq` and
+`perf_limited` do not exist at all — `cpuinfo_cur_mhz` and
+`perf_limited_cpus` hold `not_supported` markers, and `scaling_cur_mhz`
+still carries the live frequency. `energy_performance_preference` is
+readable unprivileged.
 
 A host with no physical NIC (a container whose only interface is a veth) and
 no `--nic` records `nics` as a `not_supported` marker that points to `--nic`;
@@ -121,12 +130,12 @@ never an empty list.
 
 | Section | §B4 content | Main sources |
 | --- | --- | --- |
-| `host` | Hostname (or alias), architecture, DMI vendor and model; CPU per core type (model, MIDR, count, CPUs, max and min frequency, governor, scaling driver, caches), boost, SMT, `isolated`, `nohz_full`, cache totals; NUMA nodes; memory size, speed and type, hugepages, transparent hugepages, swap | `/sys/devices/system/cpu`, `lscpu`, `/proc/cpuinfo`, `/sys/class/dmi/id`, `/sys/devices/system/node`, `/proc/meminfo`, `/sys/kernel/mm`, `/proc/swaps`, `dmidecode` (root) |
+| `host` | Hostname (or alias), architecture, DMI vendor and model; CPU per core type (model, MIDR, count, CPUs, max and min frequency, governor, scaling driver, caches, core class `kind`, energy-performance preference), boost, SMT, `isolated`, `nohz_full`, cache totals, `intel_pstate` mode and limits; NUMA nodes; memory size, speed and type, hugepages, transparent hugepages, swap | `/sys/devices/system/cpu`, `/sys/devices/cpu_core`/`cpu_atom`, `lscpu`, `/proc/cpuinfo`, `/sys/class/dmi/id`, `/sys/devices/system/node`, `/proc/meminfo`, `/sys/kernel/mm`, `/proc/swaps`, `/sys/devices/system/cpu/intel_pstate`, `cpufreq`, `dmidecode` (root) |
 | `os` | Distro and version, kernel release and version, kernel command line, mitigations, every `net.core.*` sysctl | `/etc/os-release`, `/proc/sys/kernel`, `/proc/cmdline`, `/sys/devices/system/cpu/vulnerabilities`, `/proc/sys/net/core` |
 | `nics` | Per NIC: whether it is under test (`--nic`), PCI ids and description, driver, driver version, firmware, link state and speed, MTU, queues and RPS, channels, ring sizes, offloads (GRO, LRO, TSO, GSO, every `ethtool -k` feature), RSS, IRQs with their affinity | `/sys/class/net`, `ethtool`, `lspci`, `/proc/irq` |
 | `container_runtime` | Docker client, server, API, containerd and runc versions, storage and cgroup drivers, runtimes, limit support; cgroup version and controllers; the harness's own cgroup limits; per-run limits (filled by the runner) | `docker version`, `docker info`, `/sys/fs/cgroup`, `/proc/self/cgroup` |
 | `tools` | Tools under test: image digest, version strings, build flags, rule-set id and hash, config hash and content. Filled from the adapter at run time (#5) | the adapter |
-| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units and whether vLLM was stopped, running container count, available memory and swap used, thermal zones and cooling devices, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `systemctl show`, `docker info`, `/sys/class/thermal`, `cpufreq` |
+| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units and whether vLLM was stopped, running container count and publishable names (the `mbench-*`/`mmt-*` ones; the rest counted), the stack probe's pause state for a quiet-host window, power supplies and the derived power source, thermal zones and cooling devices, thermal-throttle counters per core type, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `systemctl show`, `docker info`, `docker ps`, `/sys/class/power_supply`, `/sys/class/thermal`, `cpufreq` |
 | `harness` | mbench version, commit and dirty flag, Python version, collection start and end; run start and end and pcap sha256s (filled by the runner, #8) | the running mbench, `git` |
 
 A CPU field that differs between CPUs of one core type keeps the first CPU's
@@ -205,8 +214,14 @@ added by #8.
 Never recorded: MAC addresses, IP addresses, DMI and DIMM serial numbers,
 asset tags and part numbers, the product UUID, the board serial number of
 `/proc/cpuinfo`, the RSS hash key, process arguments (only the command name),
-container names, the names of interfaces that are not recorded, and the path
-of the mbench checkout.
+the names of interfaces that are not recorded, the names of containers that
+are not the bench's or the stack's, and the path
+of the mbench checkout. `noise.containers` names only the bench's own
+(`mbench-*`) and the stack's (`mmt-*`) containers — a measured window must
+show which background load shared the host — and counts the rest
+(`others`); their names are not recorded (review decision 2). Container
+names are software names, not host identifiers, and `noise` is never
+hashed (it is outside `sut_hash`).
 
 In the kernel command line (`os.cmdline`), filesystem UUIDs become `<uuid>`;
 the values of `ip=`, `nfsroot=`, `nfsaddrs=`, `BOOTIF=`, `netconsole=`,
@@ -248,7 +263,9 @@ label, that bare label itself (a standalone `10` next to `10.0.0.9`).
 MAC addresses (colon- or dash-separated) become `02:00:00:00:00:01`, IPv4
 addresses `192.0.2.1`, IPv6 addresses `2001:db8::1`, UUIDs the nil UUID, long
 colon- or dash-hex strings (RSS keys, `BOOTIF=01-...`) become zeros,
-`docker info` is cut to the fields the collector reads, `dmidecode -t 17` to
+`docker info` is cut to the fields the collector reads, `docker ps` keeps
+only the `mbench-*`/`mmt-*` names — the rest become `other-N` placeholders
+so the count survives — `dmidecode -t 17` to
 the `Memory Device` headers and the `Size`, `Type`, `Speed` and
 `Configured Memory Speed` lines (no serial number, asset tag, part number or
 locator), `/proc/cpuinfo` loses its `Serial` line, the `git` answers (which
@@ -270,6 +287,12 @@ one memory device, 128 GB of LPDDR5 at 8533 MT/s. The `dmidecode` parser is
 tested on it, and on synthetic samples with an empty slot and with every
 identifying field.
 
+`tests/fixtures/lgram/` is the same pair from the LGram bench host
+(x86_64, i7-1360P), captured with `--anonymise lgram`; its core types carry
+`kind` and `energy_performance_preference`, its `intel_pstate` block is
+real, and its `noise` shows the power supplies and the mmt-stack container
+names — the values documentation may quote.
+
 ## dgx-spark notes
 
 - `vllm-qwen.service` and `vllm-health-watchdog.timer` are **user** units
@@ -278,3 +301,22 @@ identifying field.
 - The four ConnectX-7 ports have no cable, so their `link.speed_mbps` is a
   `not_applicable` marker; enP7s7 (r8127) reports no firmware version and does
   not support `ethtool -x`.
+
+## LGram notes
+
+- Core types are sorted by first CPU, so `core_types[0]` is the P class
+  (`kind: "p"`, CPUs 0-7 — 4 physical cores with SMT on, sibling pairs
+  (0,1)…(6,7)) and `core_types[1]` the E class (`kind: "e"`, CPUs 8-15) —
+  `kind` is what the campaign selectors `core:p` / `core:e` resolve, and
+  `core:p1t` keeps the first CPU of each `thread_siblings_list` group
+  (0,2,4,6).
+- `host.cpu.intel_pstate` is `active` (`no_turbo` 0, `hwp_dynamic_boost`
+  0, `max_perf_pct` 100, `min_perf_pct` 9); each core type records
+  `energy_performance_preference` (`balance_performance`) and the list it
+  was chosen from.
+- `noise.power` lists `ADP0` (Mains), `BAT0` and the two USB-C supplies
+  (`ucsi-source-psy-USBC000:001`/`:002`) — `source` is `ac` while ADP0 is
+  online — and `noise.thermal_throttle` the cumulative core/package
+  throttle counters, so two records bracket a window's throttling.
+- `perf_event_paranoid` is 4, so `perf stat` in a run is a marker until
+  the `cap_perfmon` runbook of the methodology is applied by Luong.

@@ -1,13 +1,13 @@
 dpi=1.10.3
-security=19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9
+security=1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4
 security_repo=https://github.com/montimage-projects/mmt-security.git
-probe=7f4710d9846c1654ca3555479394ed720556f340
+probe=5e6ca033febc535c9eecb2c3b7985dfa0b88b281
 probe_repo=https://github.com/montimage-projects/mmt-probe.git
 probe_modules=SECURITY_MODULE STIX_FORMAT
-libpcap0.8t64=1.10.4-4.1ubuntu3.1
+libpcap0.8t64=1.10.4-4.1ubuntu3.2
 libxml2=2.9.14+dfsg-1.3ubuntu3.10
 libuuid1=2.39.3-9ubuntu6.6
-apt_pins=exact
+apt_pins=fallback (libpcap0.8t64)
 build_libconfuse-dev=3.3-3build1
 build_libpcap-dev=1.10.4-4.1ubuntu3.1
 build_libxml2-dev=2.9.14+dfsg-1.3ubuntu3.10
@@ -15,8 +15,8 @@ build_uuid-dev=2.39.3-9ubuntu6.6
 build_apt_pins=exact
 INFO_SEC: update "input.max_message_size" from 3000 to 32824
 Version:
-- MMT-Probe 1.6.5 (7f4710d - Nov 24 2026 08:53:19)
+- MMT-Probe 1.6.5 (5e6ca03 - Nov 28 2026 11:53:27)
 - MMT-DPI 1.10.3 (6a0afb46)
-- MMT-Security 1.2.22 (19be37c - Nov 24 2026 08:53:06)
+- MMT-Security 1.2.22 (1efc149 - Nov 28 2026 11:53:10)
 - Modules: DPI, PCAP, REPORT, SECURITY
 - MMT_BASE: /opt/mmt

@@ -1,0 +1,3755 @@
+{
+ "commands": {
+  "[\"docker\", \"info\", \"--format\", \"{{json .}}\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "{\"CPUSet\": true, \"CPUShares\": true, \"CgroupDriver\": \"systemd\", \"CgroupVersion\": \"2\", \"ContainersRunning\": 12, \"CpuCfsPeriod\": true, \"CpuCfsQuota\": true, \"DefaultRuntime\": \"runc\", \"Driver\": \"overlayfs\", \"Isolation\": \"\", \"MemTotal\": 33354850304, \"MemoryLimit\": true, \"NCPU\": 16, \"Runtimes\": {\"io.containerd.runc.v2\": {}, \"runc\": {}}, \"SecurityOptions\": [\"name=apparmor,profile=default\", \"name=seccomp,profile=builtin\", \"name=cgroupns\"], \"ServerVersion\": \"29.9.3\", \"SwapLimit\": true}"
+   }
+  ],
+  "[\"docker\", \"ps\", \"--format\", \"{{.Names}}\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "mmt-remote-bind\nmmt-telegram\nmmt-alloy\nmmt-grafana\nmmt-loki\nmmt-probe\nother-1\nother-2\nother-3\nother-4\nother-5\nother-6\n"
+   }
+  ],
+  "[\"docker\", \"version\", \"--format\", \"{{json .}}\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "{\"Client\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.9.3\",\"ApiVersion\":\"1.56\",\"DefaultAPIVersion\":\"1.56\",\"GitCommit\":\"5457199\",\"GoVersion\":\"go1.26.10\",\"Os\":\"linux\",\"Arch\":\"amd64\",\"BuildTime\":\"Tue Nov  3 21:41:31 2026\",\"Context\":\"default\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.9.3\",\"ApiVersion\":\"1.56\",\"MinAPIVersion\":\"1.40\",\"Os\":\"linux\",\"Arch\":\"amd64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.9.3\",\"Details\":{\"ApiVersion\":\"1.56\",\"Arch\":\"amd64\",\"BuildTime\":\"Tue Nov  3 21:41:31 2026\",\"Experimental\":\"false\",\"GitCommit\":\"70efc0e\",\"GoVersion\":\"go1.26.10\",\"KernelVersion\":\"6.8.0-149-generic\",\"MinAPIVersion\":\"1.40\",\"Module\":\"github.com/moby/moby/v2\",\"ModuleVersion\":\"v2.0.0+unknown\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.4.2\",\"Details\":{\"GitCommit\":\"b7a25261e029d68978bbf290df0a62fc819b3c51\"}},{\"Name\":\"runc\",\"Version\":\"1.5.2\",\"Details\":{\"GitCommit\":\"v1.5.2-0-g29dd3dc2\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"70efc0e\",\"GoVersion\":\"go1.26.10\",\"KernelVersion\":\"6.8.0-149-generic\",\"BuildTime\":\"2026-11-03T21:41:31.000000000+00:00\"}}\n"
+   }
+  ],
+  "[\"ethtool\", \"-g\", \"wlp0s20f3\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Ring parameters for wlp0s20f3:\nPre-set maximums:\nRX:\t\t\tn/a\nRX Mini:\t\tn/a\nRX Jumbo:\t\tn/a\nTX:\t\t\tn/a\nTX push buff len:\tn/a\nCurrent hardware settings:\nRX:\t\t\tn/a\nRX Mini:\t\tn/a\nRX Jumbo:\t\tn/a\nTX:\t\t\tn/a\nRX Buf Len:\t\tn/a\nCQE Size:\t\tn/a\nTX Push:\t\toff\nRX Push:\t\toff\nTX push buff len:\tn/a\nTCP data split:\t\tn/a\n"
+   }
+  ],
+  "[\"ethtool\", \"-i\", \"wlp0s20f3\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "driver: iwlwifi\nversion: 6.8.0-149-generic\nfirmware-version: 86.fb5c9aeb.0 so-a0-gf-a0-86.uc\nexpansion-rom-version: \nbus-info: 0000:00:14.3\nsupports-statistics: yes\nsupports-test: no\nsupports-eeprom-access: no\nsupports-register-dump: no\nsupports-priv-flags: no\n"
+   }
+  ],
+  "[\"ethtool\", \"-k\", \"wlp0s20f3\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Features for wlp0s20f3:\nrx-checksumming: on [fixed]\ntx-checksumming: on\n\ttx-checksum-ipv4: on\n\ttx-checksum-ip-generic: off [fixed]\n\ttx-checksum-ipv6: on\n\ttx-checksum-fcoe-crc: off [fixed]\n\ttx-checksum-sctp: off [fixed]\nscatter-gather: on\n\ttx-scatter-gather: on\n\ttx-scatter-gather-fraglist: off [fixed]\ntcp-segmentation-offload: on\n\ttx-tcp-segmentation: on\n\ttx-tcp-ecn-segmentation: off [fixed]\n\ttx-tcp-mangleid-segmentation: off\n\ttx-tcp6-segmentation: on\ngeneric-segmentation-offload: on\ngeneric-receive-offload: on\nlarge-receive-offload: off [fixed]\nrx-vlan-offload: off [fixed]\ntx-vlan-offload: off [fixed]\nntuple-filters: off [fixed]\nreceive-hashing: off [fixed]\nhighdma: on\nrx-vlan-filter: off [fixed]\nvlan-challenged: off [fixed]\ntx-lockless: off [fixed]\nnetns-local: on [fixed]\ntx-gso-robust: off [fixed]\ntx-fcoe-segmentation: off [fixed]\ntx-gre-segmentation: off [fixed]\ntx-gre-csum-segmentation: off [fixed]\ntx-ipxip4-segmentation: off [fixed]\ntx-ipxip6-segmentation: off [fixed]\ntx-udp_tnl-segmentation: off [fixed]\ntx-udp_tnl-csum-segmentation: off [fixed]\ntx-gso-partial: off [fixed]\ntx-tunnel-remcsum-segmentation: off [fixed]\ntx-sctp-segmentation: off [fixed]\ntx-esp-segmentation: off [fixed]\ntx-udp-segmentation: off [fixed]\ntx-gso-list: off [fixed]\nfcoe-mtu: off [fixed]\ntx-nocache-copy: off\nloopback: off [fixed]\nrx-fcs: off [fixed]\nrx-all: off [fixed]\ntx-vlan-stag-hw-insert: off [fixed]\nrx-vlan-stag-hw-parse: off [fixed]\nrx-vlan-stag-filter: off [fixed]\nl2-fwd-offload: off [fixed]\nhw-tc-offload: off [fixed]\nesp-hw-offload: off [fixed]\nesp-tx-csum-hw-offload: off [fixed]\nrx-udp_tunnel-port-offload: off [fixed]\ntls-hw-tx-offload: off [fixed]\ntls-hw-rx-offload: off [fixed]\nrx-gro-hw: off [fixed]\ntls-hw-record: off [fixed]\nrx-gro-list: off\nmacsec-hw-offload: off [fixed]\nrx-udp-gro-forwarding: off\nhsr-tag-ins-offload: off [fixed]\nhsr-tag-rm-offload: off [fixed]\nhsr-fwd-offload: off [fixed]\nhsr-dup-offload: off [fixed]\n"
+   }
+  ],
+  "[\"ethtool\", \"-l\", \"wlp0s20f3\"]": [
+   {
+    "returncode": 1,
+    "stderr": "netlink error: Operation not supported\n",
+    "stdout": ""
+   }
+  ],
+  "[\"ethtool\", \"-x\", \"wlp0s20f3\"]": [
+   {
+    "returncode": 1,
+    "stderr": "netlink error: Operation not supported\n",
+    "stdout": ""
+   }
+  ],
+  "[\"lscpu\", \"-J\", \"-C\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "{\n   \"caches\": [\n      {\n         \"name\": \"L1d\",\n         \"one-size\": \"48K\",\n         \"all-size\": \"448K\",\n         \"ways\": 12,\n         \"type\": \"Data\",\n         \"level\": 1,\n         \"sets\": 64,\n         \"phy-line\": 1,\n         \"coherency-size\": 64\n      },{\n         \"name\": \"L1i\",\n         \"one-size\": \"32K\",\n         \"all-size\": \"640K\",\n         \"ways\": 8,\n         \"type\": \"Instruction\",\n         \"level\": 1,\n         \"sets\": 64,\n         \"phy-line\": 1,\n         \"coherency-size\": 64\n      },{\n         \"name\": \"L2\",\n         \"one-size\": \"1.3M\",\n         \"all-size\": \"9M\",\n         \"ways\": 10,\n         \"type\": \"Unified\",\n         \"level\": 2,\n         \"sets\": 2048,\n         \"phy-line\": 1,\n         \"coherency-size\": 64\n      },{\n         \"name\": \"L3\",\n         \"one-size\": \"18M\",\n         \"all-size\": \"18M\",\n         \"ways\": 12,\n         \"type\": \"Unified\",\n         \"level\": 3,\n         \"sets\": 24576,\n         \"phy-line\": 1,\n         \"coherency-size\": 64\n      }\n   ]\n}\n"
+   }
+  ],
+  "[\"lscpu\", \"-p=CPU,MODELNAME\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "# The following is the parsable format, which can be fed to other\n# programs. Each different item in every column has an unique ID\n# starting usually from zero.\n# CPU,Modelname\n0,13th Gen Intel(R) Core(TM) i7-1360P\n1,13th Gen Intel(R) Core(TM) i7-1360P\n2,13th Gen Intel(R) Core(TM) i7-1360P\n3,13th Gen Intel(R) Core(TM) i7-1360P\n4,13th Gen Intel(R) Core(TM) i7-1360P\n5,13th Gen Intel(R) Core(TM) i7-1360P\n6,13th Gen Intel(R) Core(TM) i7-1360P\n7,13th Gen Intel(R) Core(TM) i7-1360P\n8,13th Gen Intel(R) Core(TM) i7-1360P\n9,13th Gen Intel(R) Core(TM) i7-1360P\n10,13th Gen Intel(R) Core(TM) i7-1360P\n11,13th Gen Intel(R) Core(TM) i7-1360P\n12,13th Gen Intel(R) Core(TM) i7-1360P\n13,13th Gen Intel(R) Core(TM) i7-1360P\n14,13th Gen Intel(R) Core(TM) i7-1360P\n15,13th Gen Intel(R) Core(TM) i7-1360P\n"
+   }
+  ],
+  "[\"lspci\", \"-s\", \"0000:00:14.3\", \"-nn\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "00:14.3 Network controller [0280]: Intel Corporation Raptor Lake PCH CNVi WiFi [8086:51f1] (rev 01)\n"
+   }
+  ],
+  "[\"systemctl\", \"--user\", \"show\", \"vllm-health-watchdog.timer\", \"--property=Id,LoadState,ActiveState,SubState,UnitFileState\", \"--no-pager\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Id=vllm-health-watchdog.timer\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nUnitFileState=\n"
+   }
+  ],
+  "[\"systemctl\", \"--user\", \"show\", \"vllm-qwen.service\", \"--property=Id,LoadState,ActiveState,SubState,UnitFileState\", \"--no-pager\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Id=vllm-qwen.service\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nUnitFileState=\n"
+   }
+  ],
+  "[\"systemctl\", \"show\", \"vllm-health-watchdog.timer\", \"--property=Id,LoadState,ActiveState,SubState,UnitFileState\", \"--no-pager\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Id=vllm-health-watchdog.timer\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nUnitFileState=\n"
+   }
+  ],
+  "[\"systemctl\", \"show\", \"vllm-qwen.service\", \"--property=Id,LoadState,ActiveState,SubState,UnitFileState\", \"--no-pager\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "Id=vllm-qwen.service\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nUnitFileState=\n"
+   }
+  ],
+  "[\"uname\", \"-m\"]": [
+   {
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "x86_64\n"
+   }
+  ]
+ },
+ "constants": {
+  "clock_ticks": 100,
+  "euid": 1000,
+  "page_size": 4096
+ },
+ "dirs": {
+  "/proc": [
+   [
+    "1257",
+    "126",
+    "1283782",
+    "1867",
+    "2239",
+    "2533592",
+    "2533605",
+    "2533761",
+    "2533855",
+    "2560245",
+    "2560304",
+    "2591025",
+    "2596875",
+    "2619410",
+    "2621492",
+    "2633926",
+    "acpi",
+    "asound",
+    "bootconfig",
+    "buddyinfo",
+    "bus",
+    "cgroups",
+    "cmdline",
+    "consoles",
+    "cpuinfo",
+    "crypto",
+    "devices",
+    "diskstats",
+    "dma",
+    "driver",
+    "dynamic_debug",
+    "execdomains",
+    "fb",
+    "filesystems",
+    "fs",
+    "interrupts",
+    "iomem",
+    "ioports",
+    "irq",
+    "kallsyms",
+    "kcore",
+    "key-users",
+    "keys",
+    "kmsg",
+    "kpagecgroup",
+    "kpagecount",
+    "kpageflags",
+    "latency_stats",
+    "loadavg",
+    "locks",
+    "mdstat",
+    "meminfo",
+    "misc",
+    "modules",
+    "mounts",
+    "mtd",
+    "mtrr",
+    "net",
+    "pagetypeinfo",
+    "partitions",
+    "pressure",
+    "schedstat",
+    "scsi",
+    "self",
+    "slabinfo",
+    "softirqs",
+    "stat",
+    "swaps",
+    "sys",
+    "sysrq-trigger",
+    "sysvipc",
+    "thread-self",
+    "timer_list",
+    "tty",
+    "uptime",
+    "version",
+    "version_signature",
+    "vmallocinfo",
+    "vmstat",
+    "zoneinfo"
+   ],
+   [
+    "1257",
+    "126",
+    "1283782",
+    "1867",
+    "2239",
+    "2533592",
+    "2533605",
+    "2533761",
+    "2533855",
+    "2560245",
+    "2560304",
+    "2591025",
+    "2596875",
+    "2619410",
+    "2621492",
+    "2633926",
+    "acpi",
+    "asound",
+    "bootconfig",
+    "buddyinfo",
+    "bus",
+    "cgroups",
+    "cmdline",
+    "consoles",
+    "cpuinfo",
+    "crypto",
+    "devices",
+    "diskstats",
+    "dma",
+    "driver",
+    "dynamic_debug",
+    "execdomains",
+    "fb",
+    "filesystems",
+    "fs",
+    "interrupts",
+    "iomem",
+    "ioports",
+    "irq",
+    "kallsyms",
+    "kcore",
+    "key-users",
+    "keys",
+    "kmsg",
+    "kpagecgroup",
+    "kpagecount",
+    "kpageflags",
+    "latency_stats",
+    "loadavg",
+    "locks",
+    "mdstat",
+    "meminfo",
+    "misc",
+    "modules",
+    "mounts",
+    "mtd",
+    "mtrr",
+    "net",
+    "pagetypeinfo",
+    "partitions",
+    "pressure",
+    "schedstat",
+    "scsi",
+    "self",
+    "slabinfo",
+    "softirqs",
+    "stat",
+    "swaps",
+    "sys",
+    "sysrq-trigger",
+    "sysvipc",
+    "thread-self",
+    "timer_list",
+    "tty",
+    "uptime",
+    "version",
+    "version_signature",
+    "vmallocinfo",
+    "vmstat",
+    "zoneinfo"
+   ]
+  ],
+  "/proc/irq/177": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:default_queue",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/178": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_1",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/179": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_2",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/180": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_3",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/181": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_4",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/182": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_5",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/183": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_6",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/184": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_7",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/185": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_8",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/186": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_9",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/187": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_10",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/188": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_11",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/189": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_12",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/190": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_13",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/191": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:queue_14",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/irq/192": [
+   [
+    "affinity_hint",
+    "effective_affinity",
+    "effective_affinity_list",
+    "iwlwifi:exception",
+    "node",
+    "smp_affinity",
+    "smp_affinity_list",
+    "spurious"
+   ]
+  ],
+  "/proc/sys/net/core": [
+   [
+    "bpf_jit_enable",
+    "bpf_jit_harden",
+    "bpf_jit_kallsyms",
+    "bpf_jit_limit",
+    "busy_poll",
+    "busy_read",
+    "default_qdisc",
+    "dev_weight",
+    "dev_weight_rx_bias",
+    "dev_weight_tx_bias",
+    "devconf_inherit_init_net",
+    "fb_tunnels_only_for_init_net",
+    "flow_limit_cpu_bitmap",
+    "flow_limit_table_len",
+    "gro_normal_batch",
+    "high_order_alloc_disable",
+    "max_skb_frags",
+    "mem_pcpu_rsv",
+    "message_burst",
+    "message_cost",
+    "netdev_budget",
+    "netdev_budget_usecs",
+    "netdev_max_backlog",
+    "netdev_rss_key",
+    "netdev_tstamp_prequeue",
+    "netdev_unregister_timeout_secs",
+    "optmem_max",
+    "rmem_default",
+    "rmem_max",
+    "rps_default_mask",
+    "rps_sock_flow_entries",
+    "skb_defer_max",
+    "somaxconn",
+    "tstamp_allow_data",
+    "txrehash",
+    "warnings",
+    "wmem_default",
+    "wmem_max",
+    "xfrm_acq_expires",
+    "xfrm_aevent_etime",
+    "xfrm_aevent_rseqth",
+    "xfrm_larval_drop"
+   ]
+  ],
+  "/sys/class/net": [
+   [
+    "wlp0s20f3"
+   ]
+  ],
+  "/sys/class/net/wlp0s20f3/device/msi_irqs": [
+   [
+    "177",
+    "178",
+    "179",
+    "180",
+    "181",
+    "182",
+    "183",
+    "184",
+    "185",
+    "186",
+    "187",
+    "188",
+    "189",
+    "190",
+    "191",
+    "192"
+   ]
+  ],
+  "/sys/class/net/wlp0s20f3/queues": [
+   [
+    "rx-0",
+    "tx-0"
+   ]
+  ],
+  "/sys/class/power_supply": [
+   [
+    "ADP0",
+    "BAT0",
+    "ucsi-source-psy-USBC000:001",
+    "ucsi-source-psy-USBC000:002"
+   ]
+  ],
+  "/sys/class/thermal": [
+   [
+    "cooling_device0",
+    "cooling_device1",
+    "cooling_device10",
+    "cooling_device11",
+    "cooling_device12",
+    "cooling_device13",
+    "cooling_device14",
+    "cooling_device15",
+    "cooling_device16",
+    "cooling_device17",
+    "cooling_device18",
+    "cooling_device19",
+    "cooling_device2",
+    "cooling_device3",
+    "cooling_device4",
+    "cooling_device5",
+    "cooling_device6",
+    "cooling_device7",
+    "cooling_device8",
+    "cooling_device9",
+    "thermal_zone0",
+    "thermal_zone1",
+    "thermal_zone2",
+    "thermal_zone3",
+    "thermal_zone4",
+    "thermal_zone5",
+    "thermal_zone6",
+    "thermal_zone7"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu0/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu1/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu10/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu11/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu12/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu13/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu14/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu15/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu2/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu3/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu4/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu5/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu6/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu7/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu8/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/cpu9/cache": [
+   [
+    "index0",
+    "index1",
+    "index2",
+    "index3",
+    "uevent"
+   ]
+  ],
+  "/sys/devices/system/cpu/vulnerabilities": [
+   [
+    "gather_data_sampling",
+    "indirect_target_selection",
+    "itlb_multihit",
+    "l1tf",
+    "mds",
+    "meltdown",
+    "mmio_stale_data",
+    "reg_file_data_sampling",
+    "retbleed",
+    "spec_rstack_overflow",
+    "spec_store_bypass",
+    "spectre_v1",
+    "spectre_v2",
+    "srbds",
+    "tsa",
+    "tsx_async_abort",
+    "vmscape"
+   ]
+  ],
+  "/sys/devices/system/node": [
+   [
+    "has_cpu",
+    "has_generic_initiator",
+    "has_memory",
+    "has_normal_memory",
+    "node0",
+    "online",
+    "possible",
+    "power",
+    "uevent"
+   ]
+  ],
+  "/sys/kernel/mm/hugepages": [
+   [
+    "hugepages-1048576kB",
+    "hugepages-2048kB"
+   ]
+  ]
+ },
+ "files": {
+  "/etc/os-release": [
+   "PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.5 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n"
+  ],
+  "/proc/1257/stat": [
+   "1257 (hermes) S 1142 1257 1257 0 -1 4194304 8997755 13189731 501 1798 834575 148176 17251 8163 20 0 52 0 493 1036509184 124837 18446744073709551615 8093696 33307208 140726182514720 0 0 0 0 16781312 20202 0 0 0 17 4 0 0 0 0 0 23068672 33307208 1095925760 140726182519002 140726182525906 140726182525906 140726182526893 0\n",
+   "1257 (hermes) S 1142 1257 1257 0 -1 4194304 8997768 13189731 501 1798 834576 148176 17251 8163 20 0 52 0 493 1036509184 124869 18446744073709551615 8093696 33307208 140726182514720 0 0 0 0 16781312 20202 0 0 0 17 4 0 0 0 0 0 23068672 33307208 1095925760 140726182519002 140726182525906 140726182525906 140726182526893 0\n"
+  ],
+  "/proc/126/stat": [
+   "126 (irq/9-acpi) S 2 0 0 0 -1 2129984 0 0 0 0 0 18866515 0 0 -51 0 1 0 18 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 1 50 1 0 0 0 0 0 0 0 0 0 0 0\n",
+   "126 (irq/9-acpi) S 2 0 0 0 -1 2129984 0 0 0 0 0 18866544 0 0 -51 0 1 0 18 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 1 50 1 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/1283782/stat": [
+   "1283782 (hermes) S 1 1283780 1283780 0 -1 4194304 124221 213230 0 0 27523 5787 2702 43 20 0 20 0 71661501 660996096 57707 18446744073709551615 8093696 33307208 140729571218096 0 0 0 0 16781316 16386 0 0 0 17 4 0 0 0 0 0 23068672 33307208 961556480 140729571222012 140729571229099 140729571229099 140729571229613 0\n",
+   "1283782 (hermes) S 1 1283780 1283780 0 -1 4194304 124221 213230 0 0 27524 5787 2702 43 20 0 20 0 71661501 660996096 57707 18446744073709551615 8093696 33307208 140729571218096 0 0 0 0 16781316 16386 0 0 0 17 4 0 0 0 0 0 23068672 33307208 961556480 140729571222012 140729571229099 140729571229099 140729571229613 0\n"
+  ],
+  "/proc/1867/stat": [
+   "1867 (beam.smp) S 1726 1867 1867 0 -1 4194560 2428884 1124 248 10 326261 159838 0 1 20 0 48 0 601 4926078976 158932 18446744073709551615 1 1 0 0 0 0 0 594049 16902 0 0 0 17 1 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "1867 (beam.smp) S 1726 1867 1867 0 -1 4194560 2428884 1124 248 10 326261 159838 0 1 20 0 48 0 601 4926078976 158932 18446744073709551615 1 1 0 0 0 0 0 594049 16902 0 0 0 17 1 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2239/stat": [
+   "2239 (node) S 2238 2238 2238 0 -1 4194560 53629577 47108549 7266 1832 53815 70314 13203 55070 20 0 15 0 641 23344267264 53514 18446744073709551615 1 1 0 0 0 0 0 16781312 17922 0 0 0 17 9 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2239 (node) S 2238 2238 2238 0 -1 4194560 53629577 47108549 7266 1832 53815 70314 13203 55070 20 0 15 0 641 23344267264 53514 18446744073709551615 1 1 0 0 0 0 0 16781312 17922 0 0 0 17 9 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2533592/stat": [
+   "2533592 (probe) S 2533540 2533540 2533540 0 -1 4194624 70079 0 0 0 296 37 0 0 20 0 2 0 75626765 320761856 46970 18446744073709551615 1 1 0 0 0 0 0 4 19690 0 0 0 17 8 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2533592 (probe) S 2533540 2533540 2533540 0 -1 4194624 70079 0 0 0 296 37 0 0 20 0 2 0 75626765 320761856 46970 18446744073709551615 1 1 0 0 0 0 0 4 19690 0 0 0 17 8 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2533605/stat": [
+   "2533605 (loki) S 2533559 2533605 2533605 0 -1 4194560 520466 0 4 0 4886 1283 0 0 20 0 22 0 75626768 1662521344 52309 18446744073709551615 4194304 79929937 140726925363440 0 0 0 0 0 2143420159 0 0 0 17 1 0 0 0 0 0 165990400 168045184 505044992 140726925365035 140726925365082 140726925365082 140726925365226 0\n",
+   "2533605 (loki) S 2533559 2533605 2533605 0 -1 4194560 520466 0 4 0 4886 1284 0 0 20 0 22 0 75626768 1662521344 52309 18446744073709551615 4194304 79929937 140726925363440 0 0 0 0 0 2143420159 0 0 0 17 1 0 0 0 0 0 165990400 168045184 505044992 140726925365035 140726925365082 140726925365082 140726925365226 0\n"
+  ],
+  "/proc/2533761/stat": [
+   "2533761 (grafana) S 2533736 2533761 2533761 0 -1 4194560 62507 323 0 0 2178 910 0 0 20 0 22 0 75626795 1863155712 92359 18446744073709551615 4194304 153076433 140727971827376 0 0 0 0 0 2143420159 0 0 0 17 5 0 0 0 0 0 330461184 357578144 1023737856 140727971834485 140727971834800 140727971834800 140727971835865 0\n",
+   "2533761 (grafana) S 2533736 2533761 2533761 0 -1 4194560 62507 323 0 0 2179 910 0 0 20 0 22 0 75626795 1863155712 92359 18446744073709551615 4194304 153076433 140727971827376 0 0 0 0 0 2143420159 0 0 0 17 5 0 0 0 0 0 330461184 357578144 1023737856 140727971834485 140727971834800 140727971834800 140727971835865 0\n"
+  ],
+  "/proc/2533855/stat": [
+   "2533855 (alloy) S 2533819 2533855 2533855 0 -1 4194560 25625 0 62 0 2049 1377 0 0 20 0 23 0 75626810 7997693952 61312 18446744073709551615 4206592 192510377 140723942966512 0 0 0 1002060288 0 2143420159 0 0 0 17 4 0 0 0 0 0 597011064 610469473 1147375616 140723942969020 140723942969140 140723942969140 140723942969325 0\n",
+   "2533855 (alloy) S 2533819 2533855 2533855 0 -1 4194560 25625 0 62 0 2050 1377 0 0 20 0 23 0 75626810 7997693952 61312 18446744073709551615 4206592 192510377 140723942966512 0 0 0 1002060288 0 2143420159 0 0 0 17 4 0 0 0 0 0 597011064 610469473 1147375616 140723942969020 140723942969140 140723942969140 140723942969325 0\n"
+  ],
+  "/proc/2560245/stat": [
+   "2560245 (devin) S 2560244 2560245 2560245 34816 2560245 4194304 140424 27361 13 1 3563 405 40 18 20 0 38 0 75663661 1426059264 39587 18446744073709551615 130572154019840 130572330357610 140727067289888 0 0 0 0 4096 134218816 0 0 0 17 1 0 0 0 0 0 130572405725760 130572410462216 93825324924928 140727067291325 140727067291493 140727067291493 140727067295703 0\n",
+   "2560245 (devin) S 2560244 2560245 2560245 34816 2560245 4194304 140432 27361 13 1 3565 405 40 18 20 0 38 0 75663661 1426059264 39587 18446744073709551615 130572154019840 130572330357610 140727067289888 0 0 0 0 4096 134218816 0 0 0 17 1 0 0 0 0 0 130572405725760 130572410462216 93825324924928 140727067291325 140727067291493 140727067291493 140727067295703 0\n"
+  ],
+  "/proc/2560304/stat": [
+   "2560304 (devin) S 2560245 2560245 2560245 34816 2560245 4194304 1868130 2321290 1 24 1469 671 4309 1356 20 0 45 0 75663670 1443401728 71470 18446744073709551615 131396754186240 131396930524010 140724303389728 0 0 0 0 4096 83008 0 0 0 17 7 0 0 0 0 0 131397005892160 131397010628616 93825179242496 140724303392332 140724303392433 140724303392433 140724303396786 0\n",
+   "2560304 (devin) S 2560245 2560245 2560245 34816 2560245 4194304 1868134 2321290 1 24 1469 671 4309 1356 20 0 45 0 75663670 1443401728 71470 18446744073709551615 131396754186240 131396930524010 140724303389728 0 0 0 0 4096 83008 0 0 0 17 7 0 0 0 0 0 131397005892160 131397010628616 93825179242496 140724303392332 140724303392433 140724303392433 140724303396786 0\n"
+  ],
+  "/proc/2591025/stat": [
+   "2591025 (kworker/13:1-events) I 2 0 0 0 -1 69238880 0 0 0 0 0 497 0 0 20 0 1 0 75749381 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 13 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2591025 (kworker/13:1-events) I 2 0 0 0 -1 69238880 0 0 0 0 0 504 0 0 20 0 1 0 75749381 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 13 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2596875/stat": [
+   "2596875 (kworker/6:2-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 436 0 0 20 0 1 0 75766049 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 6 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2596875 (kworker/6:2-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 439 0 0 20 0 1 0 75766049 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 6 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2619410/stat": [
+   "2619410 (kworker/12:1-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 189 0 0 20 0 1 0 75796439 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 12 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2619410 (kworker/12:1-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 194 0 0 20 0 1 0 75796439 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 12 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2621492/stat": [
+   "2621492 (kworker/13:2-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 162 0 0 20 0 1 0 75797075 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 13 0 0 0 0 0 0 0 0 0 0 0 0 0\n",
+   "2621492 (kworker/13:2-mm_percpu_wq) I 2 0 0 0 -1 69238880 0 0 0 0 0 169 0 0 20 0 1 0 75797075 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 13 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+  ],
+  "/proc/2633926/stat": [
+   "2633926 (mbench) R 2633923 2633921 2633921 0 -1 4194304 4502 0 0 0 9 1 0 0 20 0 1 0 75823579 52117504 6993 18446744073709551615 8159232 30288704 140725674069520 0 0 0 0 16781312 2 0 0 0 17 2 0 0 0 0 0 20971520 30288704 67121152 140725674074648 140725674074886 140725674074886 140725674082220 0\n",
+   "2633926 (mbench) R 2633923 2633921 2633921 0 -1 4194304 4572 0 0 0 10 2 0 0 20 0 1 0 75823579 53166080 7057 18446744073709551615 8159232 30288704 140725674069520 0 0 0 0 16781312 2 0 0 0 17 2 0 0 0 0 0 20971520 30288704 67121152 140725674074648 140725674074886 140725674074886 140725674082220 0\n"
+  ],
+  "/proc/cmdline": [
+   "BOOT_IMAGE=/vmlinuz-6.8.0-149-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro\n"
+  ],
+  "/proc/cpuinfo": [
+   "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.359\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 0\ncpu cores\t: 12\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 1\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.000\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 0\ncpu cores\t: 12\napicid\t\t: 1\ninitial apicid\t: 1\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 2\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 2769.815\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 4\ncpu cores\t: 12\napicid\t\t: 8\ninitial apicid\t: 8\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 3\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.000\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 4\ncpu cores\t: 12\napicid\t\t: 9\ninitial apicid\t: 9\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 4\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 2067.098\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 8\ncpu cores\t: 12\napicid\t\t: 16\ninitial apicid\t: 16\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 5\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.000\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 8\ncpu cores\t: 12\napicid\t\t: 17\ninitial apicid\t: 17\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 6\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.000\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 12\ncpu cores\t: 12\napicid\t\t: 24\ninitial apicid\t: 24\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 7\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 608.405\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 12\ncpu cores\t: 12\napicid\t\t: 25\ninitial apicid\t: 25\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 8\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.077\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 16\ncpu cores\t: 12\napicid\t\t: 32\ninitial apicid\t: 32\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 9\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 2044.260\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 17\ncpu cores\t: 12\napicid\t\t: 34\ninitial apicid\t: 34\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 10\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 2036.734\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 18\ncpu cores\t: 12\napicid\t\t: 36\ninitial apicid\t: 36\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 11\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 399.329\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 19\ncpu cores\t: 12\napicid\t\t: 38\ninitial apicid\t: 38\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 12\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 399.889\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 20\ncpu cores\t: 12\napicid\t\t: 40\ninitial apicid\t: 40\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 13\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 399.976\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 21\ncpu cores\t: 12\napicid\t\t: 42\ninitial apicid\t: 42\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 14\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.045\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 22\ncpu cores\t: 12\napicid\t\t: 44\ninitial apicid\t: 44\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\nprocessor\t: 15\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 186\nmodel name\t: 13th Gen Intel(R) Core(TM) i7-1360P\nstepping\t: 2\nmicrocode\t: 0x6134\ncpu MHz\t\t: 400.132\ncache size\t: 18432 KB\nphysical id\t: 0\nsiblings\t: 16\ncore id\t\t: 23\ncpu cores\t: 12\napicid\t\t: 46\ninitial apicid\t: 46\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid ple shadow_vmcs ept_mode_based_exec tsc_scaling usr_wait_pause\nbugs\t\t: spectre_v1 spectre_v2 spec_store_bypass swapgs eibrs_pbrsb rfds bhi vmscape\nbogomips\t: 5222.40\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 39 bits physical, 48 bits virtual\npower management:\n\n"
+  ],
+  "/proc/irq/177/effective_affinity_list": [
+   "3\n"
+  ],
+  "/proc/irq/177/smp_affinity_list": [
+   "0-15\n"
+  ],
+  "/proc/irq/178/effective_affinity_list": [
+   "0\n"
+  ],
+  "/proc/irq/178/smp_affinity_list": [
+   "0\n"
+  ],
+  "/proc/irq/179/effective_affinity_list": [
+   "1\n"
+  ],
+  "/proc/irq/179/smp_affinity_list": [
+   "1\n"
+  ],
+  "/proc/irq/180/effective_affinity_list": [
+   "2\n"
+  ],
+  "/proc/irq/180/smp_affinity_list": [
+   "2\n"
+  ],
+  "/proc/irq/181/effective_affinity_list": [
+   "3\n"
+  ],
+  "/proc/irq/181/smp_affinity_list": [
+   "3\n"
+  ],
+  "/proc/irq/182/effective_affinity_list": [
+   "4\n"
+  ],
+  "/proc/irq/182/smp_affinity_list": [
+   "4\n"
+  ],
+  "/proc/irq/183/effective_affinity_list": [
+   "5\n"
+  ],
+  "/proc/irq/183/smp_affinity_list": [
+   "5\n"
+  ],
+  "/proc/irq/184/effective_affinity_list": [
+   "6\n"
+  ],
+  "/proc/irq/184/smp_affinity_list": [
+   "6\n"
+  ],
+  "/proc/irq/185/effective_affinity_list": [
+   "7\n"
+  ],
+  "/proc/irq/185/smp_affinity_list": [
+   "7\n"
+  ],
+  "/proc/irq/186/effective_affinity_list": [
+   "8\n"
+  ],
+  "/proc/irq/186/smp_affinity_list": [
+   "8\n"
+  ],
+  "/proc/irq/187/effective_affinity_list": [
+   "9\n"
+  ],
+  "/proc/irq/187/smp_affinity_list": [
+   "9\n"
+  ],
+  "/proc/irq/188/effective_affinity_list": [
+   "10\n"
+  ],
+  "/proc/irq/188/smp_affinity_list": [
+   "10\n"
+  ],
+  "/proc/irq/189/effective_affinity_list": [
+   "11\n"
+  ],
+  "/proc/irq/189/smp_affinity_list": [
+   "11\n"
+  ],
+  "/proc/irq/190/effective_affinity_list": [
+   "12\n"
+  ],
+  "/proc/irq/190/smp_affinity_list": [
+   "12\n"
+  ],
+  "/proc/irq/191/effective_affinity_list": [
+   "13\n"
+  ],
+  "/proc/irq/191/smp_affinity_list": [
+   "13\n"
+  ],
+  "/proc/irq/192/effective_affinity_list": [
+   "2\n"
+  ],
+  "/proc/irq/192/smp_affinity_list": [
+   "0-15\n"
+  ],
+  "/proc/loadavg": [
+   "2.42 2.53 2.50 1/1411 2633926\n",
+   "2.23 2.49 2.49 4/1411 2634045\n"
+  ],
+  "/proc/meminfo": [
+   "MemTotal:       32573096 kB\nMemFree:         1922676 kB\nMemAvailable:   27442528 kB\nBuffers:         1544840 kB\nCached:         10918364 kB\nSwapCached:       110980 kB\nActive:          4996452 kB\nInactive:       10471688 kB\nActive(anon):    2547464 kB\nInactive(anon):   600904 kB\nActive(file):    2448988 kB\nInactive(file):  9870784 kB\nUnevictable:       37904 kB\nMlocked:           27356 kB\nSwapTotal:       8388604 kB\nSwapFree:        6220540 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               292 kB\nWriteback:             0 kB\nAnonPages:       3012888 kB\nMapped:          1567432 kB\nShmem:            134668 kB\nKReclaimable:   13671776 kB\nSlab:           14715748 kB\nSReclaimable:   13671776 kB\nSUnreclaim:      1043972 kB\nKernelStack:       22860 kB\nPageTables:        95160 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    24675152 kB\nCommitted_AS:   10840424 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       67080 kB\nVmallocChunk:          0 kB\nPercpu:            60416 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:     8192 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      498940 kB\nDirectMap2M:    27521024 kB\nDirectMap1G:     5242880 kB\n",
+   "MemTotal:       32573096 kB\nMemFree:         1922676 kB\nMemAvailable:   27442528 kB\nBuffers:         1544840 kB\nCached:         10918364 kB\nSwapCached:       110980 kB\nActive:          4996452 kB\nInactive:       10471688 kB\nActive(anon):    2547464 kB\nInactive(anon):   600904 kB\nActive(file):    2448988 kB\nInactive(file):  9870784 kB\nUnevictable:       37904 kB\nMlocked:           27356 kB\nSwapTotal:       8388604 kB\nSwapFree:        6220540 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               292 kB\nWriteback:             0 kB\nAnonPages:       3012888 kB\nMapped:          1567432 kB\nShmem:            134668 kB\nKReclaimable:   13671776 kB\nSlab:           14715748 kB\nSReclaimable:   13671776 kB\nSUnreclaim:      1043972 kB\nKernelStack:       22860 kB\nPageTables:        95160 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    24675152 kB\nCommitted_AS:   10840424 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       67080 kB\nVmallocChunk:          0 kB\nPercpu:            60416 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:     8192 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      498940 kB\nDirectMap2M:    27521024 kB\nDirectMap1G:     5242880 kB\n",
+   "MemTotal:       32573096 kB\nMemFree:         1912052 kB\nMemAvailable:   27431904 kB\nBuffers:         1544840 kB\nCached:         10918364 kB\nSwapCached:       110980 kB\nActive:          4997744 kB\nInactive:       10471688 kB\nActive(anon):    2548756 kB\nInactive(anon):   600904 kB\nActive(file):    2448988 kB\nInactive(file):  9870784 kB\nUnevictable:       37904 kB\nMlocked:           27356 kB\nSwapTotal:       8388604 kB\nSwapFree:        6220540 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:               292 kB\nWriteback:             0 kB\nAnonPages:       3012968 kB\nMapped:          1566216 kB\nShmem:            134668 kB\nKReclaimable:   13671776 kB\nSlab:           14715732 kB\nSReclaimable:   13671776 kB\nSUnreclaim:      1043956 kB\nKernelStack:       23184 kB\nPageTables:        95424 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    24675152 kB\nCommitted_AS:   10841784 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       67160 kB\nVmallocChunk:          0 kB\nPercpu:            60416 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:     8192 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      498940 kB\nDirectMap2M:    27521024 kB\nDirectMap1G:     5242880 kB\n"
+  ],
+  "/proc/self/cgroup": [
+   "0::/user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-00000000-0000-0000-0000-000000000000.scope\n"
+  ],
+  "/proc/swaps": [
+   "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/swap.img                               file\t\t8388604\t\t2168064\t\t-2\n"
+  ],
+  "/proc/sys/kernel/hostname": [
+   "lgram\n"
+  ],
+  "/proc/sys/kernel/osrelease": [
+   "6.8.0-149-generic\n"
+  ],
+  "/proc/sys/kernel/version": [
+   "#149-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:21:10 UTC 2026\n"
+  ],
+  "/proc/sys/net/core/bpf_jit_enable": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/bpf_jit_harden": [
+   {
+    "errno": 13,
+    "error": "Permission denied"
+   }
+  ],
+  "/proc/sys/net/core/bpf_jit_kallsyms": [
+   {
+    "errno": 13,
+    "error": "Permission denied"
+   }
+  ],
+  "/proc/sys/net/core/bpf_jit_limit": [
+   {
+    "errno": 13,
+    "error": "Permission denied"
+   }
+  ],
+  "/proc/sys/net/core/busy_poll": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/busy_read": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/default_qdisc": [
+   "fq_codel\n"
+  ],
+  "/proc/sys/net/core/dev_weight": [
+   "64\n"
+  ],
+  "/proc/sys/net/core/dev_weight_rx_bias": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/dev_weight_tx_bias": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/devconf_inherit_init_net": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/fb_tunnels_only_for_init_net": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/flow_limit_cpu_bitmap": [
+   "0000\n"
+  ],
+  "/proc/sys/net/core/flow_limit_table_len": [
+   "4096\n"
+  ],
+  "/proc/sys/net/core/gro_normal_batch": [
+   "8\n"
+  ],
+  "/proc/sys/net/core/high_order_alloc_disable": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/max_skb_frags": [
+   "17\n"
+  ],
+  "/proc/sys/net/core/mem_pcpu_rsv": [
+   "256\n"
+  ],
+  "/proc/sys/net/core/message_burst": [
+   "10\n"
+  ],
+  "/proc/sys/net/core/message_cost": [
+   "5\n"
+  ],
+  "/proc/sys/net/core/netdev_budget": [
+   "300\n"
+  ],
+  "/proc/sys/net/core/netdev_budget_usecs": [
+   "2000\n"
+  ],
+  "/proc/sys/net/core/netdev_max_backlog": [
+   "1000\n"
+  ],
+  "/proc/sys/net/core/netdev_tstamp_prequeue": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/netdev_unregister_timeout_secs": [
+   "10\n"
+  ],
+  "/proc/sys/net/core/optmem_max": [
+   "131072\n"
+  ],
+  "/proc/sys/net/core/rmem_default": [
+   "212992\n"
+  ],
+  "/proc/sys/net/core/rmem_max": [
+   "212992\n"
+  ],
+  "/proc/sys/net/core/rps_default_mask": [
+   "0000\n"
+  ],
+  "/proc/sys/net/core/rps_sock_flow_entries": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/skb_defer_max": [
+   "64\n"
+  ],
+  "/proc/sys/net/core/somaxconn": [
+   "4096\n"
+  ],
+  "/proc/sys/net/core/tstamp_allow_data": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/txrehash": [
+   "1\n"
+  ],
+  "/proc/sys/net/core/warnings": [
+   "0\n"
+  ],
+  "/proc/sys/net/core/wmem_default": [
+   "212992\n"
+  ],
+  "/proc/sys/net/core/wmem_max": [
+   "212992\n"
+  ],
+  "/proc/sys/net/core/xfrm_acq_expires": [
+   "30\n"
+  ],
+  "/proc/sys/net/core/xfrm_aevent_etime": [
+   "10\n"
+  ],
+  "/proc/sys/net/core/xfrm_aevent_rseqth": [
+   "2\n"
+  ],
+  "/proc/sys/net/core/xfrm_larval_drop": [
+   "1\n"
+  ],
+  "/sys/bus/pci/devices/0000:00:14.3/device": [
+   "0x51f1\n"
+  ],
+  "/sys/bus/pci/devices/0000:00:14.3/subsystem_device": [
+   "0x0094\n"
+  ],
+  "/sys/bus/pci/devices/0000:00:14.3/subsystem_vendor": [
+   "0x8086\n"
+  ],
+  "/sys/bus/pci/devices/0000:00:14.3/vendor": [
+   "0x8086\n"
+  ],
+  "/sys/class/dmi/id/bios_date": [
+   "02/03/2023\n"
+  ],
+  "/sys/class/dmi/id/bios_release": [
+   "0.1\n"
+  ],
+  "/sys/class/dmi/id/bios_vendor": [
+   "Phoenix Technologies Ltd.\n"
+  ],
+  "/sys/class/dmi/id/bios_version": [
+   "R1ZH0330 X64\n"
+  ],
+  "/sys/class/dmi/id/board_name": [
+   "16Z90R\n"
+  ],
+  "/sys/class/dmi/id/board_vendor": [
+   "LG Electronics\n"
+  ],
+  "/sys/class/dmi/id/board_version": [
+   "FAB1\n"
+  ],
+  "/sys/class/dmi/id/chassis_type": [
+   "10\n"
+  ],
+  "/sys/class/dmi/id/chassis_vendor": [
+   "LG Electronics\n"
+  ],
+  "/sys/class/dmi/id/product_family": [
+   "gram PC\n"
+  ],
+  "/sys/class/dmi/id/product_name": [
+   "16Z90R-G.AD78F\n"
+  ],
+  "/sys/class/dmi/id/product_sku": [
+   "EVO\n"
+  ],
+  "/sys/class/dmi/id/product_version": [
+   "0.1\n"
+  ],
+  "/sys/class/dmi/id/sys_vendor": [
+   "LG Electronics\n"
+  ],
+  "/sys/class/net/wlp0s20f3/duplex": [
+   {
+    "errno": 22,
+    "error": "Invalid argument"
+   }
+  ],
+  "/sys/class/net/wlp0s20f3/mtu": [
+   "1500\n"
+  ],
+  "/sys/class/net/wlp0s20f3/operstate": [
+   "up\n"
+  ],
+  "/sys/class/net/wlp0s20f3/queues/rx-0/rps_cpus": [
+   "0000\n"
+  ],
+  "/sys/class/net/wlp0s20f3/speed": [
+   {
+    "errno": 22,
+    "error": "Invalid argument"
+   }
+  ],
+  "/sys/class/power_supply/ADP0/online": [
+   "1\n"
+  ],
+  "/sys/class/power_supply/ADP0/status": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/class/power_supply/ADP0/type": [
+   "Mains\n"
+  ],
+  "/sys/class/power_supply/BAT0/online": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/class/power_supply/BAT0/status": [
+   "Not charging\n"
+  ],
+  "/sys/class/power_supply/BAT0/type": [
+   "Battery\n"
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:001/online": [
+   "0\n"
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:001/status": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:001/type": [
+   "USB\n"
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:002/online": [
+   "1\n"
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:002/status": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/class/power_supply/ucsi-source-psy-USBC000:002/type": [
+   "USB\n"
+  ],
+  "/sys/class/thermal/cooling_device0/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device0/type": [
+   "Fan\n"
+  ],
+  "/sys/class/thermal/cooling_device1/cur_state": [
+   {
+    "errno": 22,
+    "error": "Invalid argument"
+   }
+  ],
+  "/sys/class/thermal/cooling_device1/type": [
+   "TFN2\n"
+  ],
+  "/sys/class/thermal/cooling_device10/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device10/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device11/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device11/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device12/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device12/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device13/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device13/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device14/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device14/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device15/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device15/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device16/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device16/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device17/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device17/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device18/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device18/type": [
+   "intel_powerclamp\n"
+  ],
+  "/sys/class/thermal/cooling_device19/cur_state": [
+   "6\n"
+  ],
+  "/sys/class/thermal/cooling_device19/type": [
+   "TCC Offset\n"
+  ],
+  "/sys/class/thermal/cooling_device2/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device2/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device3/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device3/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device4/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device4/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device5/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device5/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device6/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device6/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device7/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device7/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device8/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device8/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/cooling_device9/cur_state": [
+   "0\n"
+  ],
+  "/sys/class/thermal/cooling_device9/type": [
+   "Processor\n"
+  ],
+  "/sys/class/thermal/thermal_zone0/temp": [
+   "32000\n"
+  ],
+  "/sys/class/thermal/thermal_zone0/type": [
+   "acpitz\n"
+  ],
+  "/sys/class/thermal/thermal_zone1/temp": [
+   "20000\n"
+  ],
+  "/sys/class/thermal/thermal_zone1/type": [
+   "INT3400 Thermal\n"
+  ],
+  "/sys/class/thermal/thermal_zone2/temp": [
+   {
+    "errno": 5,
+    "error": "Input/output error"
+   }
+  ],
+  "/sys/class/thermal/thermal_zone2/type": [
+   "SEN1\n"
+  ],
+  "/sys/class/thermal/thermal_zone3/temp": [
+   {
+    "errno": 5,
+    "error": "Input/output error"
+   }
+  ],
+  "/sys/class/thermal/thermal_zone3/type": [
+   "SEN2\n"
+  ],
+  "/sys/class/thermal/thermal_zone4/temp": [
+   "61050\n"
+  ],
+  "/sys/class/thermal/thermal_zone4/type": [
+   "TCPU\n"
+  ],
+  "/sys/class/thermal/thermal_zone5/temp": [
+   "61000\n"
+  ],
+  "/sys/class/thermal/thermal_zone5/type": [
+   "TCPU_PCI\n"
+  ],
+  "/sys/class/thermal/thermal_zone6/temp": [
+   "33000\n"
+  ],
+  "/sys/class/thermal/thermal_zone6/type": [
+   "iwlwifi_1\n"
+  ],
+  "/sys/class/thermal/thermal_zone7/temp": [
+   "62000\n"
+  ],
+  "/sys/class/thermal/thermal_zone7/type": [
+   "x86_pkg_temp\n"
+  ],
+  "/sys/devices/cpu_atom/cpus": [
+   "8-15\n"
+  ],
+  "/sys/devices/cpu_core/cpus": [
+   "0-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": [
+   "3800165\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count": [
+   "67244\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_total_time_ms": [
+   "281151\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count": [
+   "3228346\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_total_time_ms": [
+   "10364554\n"
+  ],
+  "/sys/devices/system/cpu/cpu0/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list": [
+   "0-1\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq": [
+   "3800000\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/core_throttle_count": [
+   "67244\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/core_throttle_total_time_ms": [
+   "281169\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/package_throttle_count": [
+   "3228346\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/thermal_throttle/package_throttle_total_time_ms": [
+   "10364437\n"
+  ],
+  "/sys/devices/system/cpu/cpu1/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/shared_cpu_list": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/shared_cpu_list": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/shared_cpu_list": [
+   "8-11\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/scaling_cur_freq": [
+   "1816929\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/core_throttle_count": [
+   "217731\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/core_throttle_total_time_ms": [
+   "649160\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/package_throttle_count": [
+   "3311497\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/thermal_throttle/package_throttle_total_time_ms": [
+   "10260770\n"
+  ],
+  "/sys/devices/system/cpu/cpu10/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/shared_cpu_list": [
+   "11\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/shared_cpu_list": [
+   "11\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/shared_cpu_list": [
+   "8-11\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/scaling_cur_freq": [
+   "978785\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/core_throttle_count": [
+   "217731\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/core_throttle_total_time_ms": [
+   "649136\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/package_throttle_count": [
+   "3311497\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/thermal_throttle/package_throttle_total_time_ms": [
+   "10260484\n"
+  ],
+  "/sys/devices/system/cpu/cpu11/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/shared_cpu_list": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/shared_cpu_list": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/shared_cpu_list": [
+   "12-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/scaling_cur_freq": [
+   "2398873\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/core_throttle_count": [
+   "5855\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/core_throttle_max_time_ms": [
+   "41\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/core_throttle_total_time_ms": [
+   "10400\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/package_throttle_count": [
+   "3209127\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/thermal_throttle/package_throttle_total_time_ms": [
+   "10413862\n"
+  ],
+  "/sys/devices/system/cpu/cpu12/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/shared_cpu_list": [
+   "13\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/shared_cpu_list": [
+   "13\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/shared_cpu_list": [
+   "12-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/scaling_cur_freq": [
+   "2394618\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/core_throttle_count": [
+   "5855\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/core_throttle_max_time_ms": [
+   "41\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/core_throttle_total_time_ms": [
+   "10391\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/package_throttle_count": [
+   "3209127\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/thermal_throttle/package_throttle_total_time_ms": [
+   "10414048\n"
+  ],
+  "/sys/devices/system/cpu/cpu13/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/shared_cpu_list": [
+   "14\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/shared_cpu_list": [
+   "14\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/shared_cpu_list": [
+   "12-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/scaling_cur_freq": [
+   "2397719\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/core_throttle_count": [
+   "5855\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/core_throttle_max_time_ms": [
+   "41\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/core_throttle_total_time_ms": [
+   "10398\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/package_throttle_count": [
+   "3209127\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/thermal_throttle/package_throttle_total_time_ms": [
+   "10414345\n"
+  ],
+  "/sys/devices/system/cpu/cpu14/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/shared_cpu_list": [
+   "15\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/shared_cpu_list": [
+   "15\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/shared_cpu_list": [
+   "12-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/scaling_cur_freq": [
+   "2390452\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/core_throttle_count": [
+   "5855\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/core_throttle_max_time_ms": [
+   "41\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/core_throttle_total_time_ms": [
+   "10380\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/package_throttle_count": [
+   "3209127\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/thermal_throttle/package_throttle_total_time_ms": [
+   "10413982\n"
+  ],
+  "/sys/devices/system/cpu/cpu15/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq": [
+   "2505195\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/core_throttle_count": [
+   "1463202\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/core_throttle_max_time_ms": [
+   "119\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/core_throttle_total_time_ms": [
+   "4775493\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/package_throttle_count": [
+   "3504316\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/thermal_throttle/package_throttle_total_time_ms": [
+   "10030010\n"
+  ],
+  "/sys/devices/system/cpu/cpu2/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list": [
+   "2-3\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq": [
+   "399637\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/core_throttle_count": [
+   "1463202\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/core_throttle_max_time_ms": [
+   "119\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/core_throttle_total_time_ms": [
+   "4775463\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/package_throttle_count": [
+   "3504316\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/thermal_throttle/package_throttle_total_time_ms": [
+   "10029845\n"
+  ],
+  "/sys/devices/system/cpu/cpu3/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq": [
+   "3066755\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/core_throttle_count": [
+   "272573\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/core_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/core_throttle_total_time_ms": [
+   "1435414\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/package_throttle_count": [
+   "3336784\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/thermal_throttle/package_throttle_total_time_ms": [
+   "10233561\n"
+  ],
+  "/sys/devices/system/cpu/cpu4/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/shared_cpu_list": [
+   "4-5\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq": [
+   "634549\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_count": [
+   "272573\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/core_throttle_total_time_ms": [
+   "1435385\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_count": [
+   "3336784\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/thermal_throttle/package_throttle_total_time_ms": [
+   "10233297\n"
+  ],
+  "/sys/devices/system/cpu/cpu5/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/scaling_cur_freq": [
+   "400231\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/core_throttle_count": [
+   "1701055\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/core_throttle_max_time_ms": [
+   "91\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/core_throttle_total_time_ms": [
+   "3853670\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/package_throttle_count": [
+   "3505678\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/thermal_throttle/package_throttle_total_time_ms": [
+   "10042480\n"
+  ],
+  "/sys/devices/system/cpu/cpu6/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/size": [
+   "48K\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index0/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/shared_cpu_list": [
+   "6-7\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/size": [
+   "1280K\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index2/ways_of_associativity": [
+   "10\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/scaling_cur_freq": [
+   "1786194\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq": [
+   "5000000\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/core_throttle_count": [
+   "1701055\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/core_throttle_max_time_ms": [
+   "91\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/core_throttle_total_time_ms": [
+   "3853511\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/package_throttle_count": [
+   "3505678\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/thermal_throttle/package_throttle_total_time_ms": [
+   "10042511\n"
+  ],
+  "/sys/devices/system/cpu/cpu7/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/shared_cpu_list": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/shared_cpu_list": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/shared_cpu_list": [
+   "8-11\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/scaling_cur_freq": [
+   "1916700\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/core_throttle_count": [
+   "217731\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/core_throttle_total_time_ms": [
+   "649111\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/package_throttle_count": [
+   "3311497\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/thermal_throttle/package_throttle_total_time_ms": [
+   "10260893\n"
+  ],
+  "/sys/devices/system/cpu/cpu8/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/shared_cpu_list": [
+   "9\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/size": [
+   "32K\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/type": [
+   "Data\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index0/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/level": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/shared_cpu_list": [
+   "9\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/size": [
+   "64K\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/type": [
+   "Instruction\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index1/ways_of_associativity": [
+   "8\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/level": [
+   "2\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/shared_cpu_list": [
+   "8-11\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/size": [
+   "2048K\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index2/ways_of_associativity": [
+   "16\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/coherency_line_size": [
+   "64\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/level": [
+   "3\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/shared_cpu_list": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/size": [
+   "18432K\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/type": [
+   "Unified\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cache/index3/ways_of_associativity": [
+   "12\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_cur_freq": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/cpuinfo_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/energy_performance_available_preferences": [
+   "default performance balance_performance balance_power power \n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference": [
+   "balance_performance\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/perf_limited": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/scaling_cur_freq": [
+   "2365968\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/scaling_driver": [
+   "intel_pstate\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/scaling_governor": [
+   "powersave\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/scaling_max_freq": [
+   "3700000\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/cpufreq/scaling_min_freq": [
+   "400000\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/regs/identification/midr_el1": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/core_throttle_count": [
+   "217731\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/core_throttle_max_time_ms": [
+   "80\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/core_throttle_total_time_ms": [
+   "649250\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/package_throttle_count": [
+   "3311497\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/package_throttle_max_time_ms": [
+   "181\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/thermal_throttle/package_throttle_total_time_ms": [
+   "10260698\n"
+  ],
+  "/sys/devices/system/cpu/cpu9/topology/physical_package_id": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/cpufreq/boost": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost": [
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/intel_pstate/max_perf_pct": [
+   "100\n"
+  ],
+  "/sys/devices/system/cpu/intel_pstate/min_perf_pct": [
+   "9\n"
+  ],
+  "/sys/devices/system/cpu/intel_pstate/no_turbo": [
+   "0\n",
+   "0\n"
+  ],
+  "/sys/devices/system/cpu/intel_pstate/status": [
+   "active\n"
+  ],
+  "/sys/devices/system/cpu/isolated": [
+   "\n"
+  ],
+  "/sys/devices/system/cpu/nohz_full": [
+   "          (null)\n"
+  ],
+  "/sys/devices/system/cpu/online": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/cpu/smt/active": [
+   "1\n"
+  ],
+  "/sys/devices/system/cpu/smt/control": [
+   "on\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/gather_data_sampling": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/indirect_target_selection": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/itlb_multihit": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/l1tf": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/mds": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/meltdown": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/mmio_stale_data": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/reg_file_data_sampling": [
+   "Mitigation: Clear Register File\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/retbleed": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/spec_rstack_overflow": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/spec_store_bypass": [
+   "Mitigation: Speculative Store Bypass disabled via prctl\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/spectre_v1": [
+   "Mitigation: usercopy/swapgs barriers and __user pointer sanitization\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/spectre_v2": [
+   "Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; PBRSB-eIBRS: SW sequence; BHI: BHI_DIS_S\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/srbds": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/tsa": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/tsx_async_abort": [
+   "Not affected\n"
+  ],
+  "/sys/devices/system/cpu/vulnerabilities/vmscape": [
+   "Mitigation: IBPB before exit to userspace\n"
+  ],
+  "/sys/devices/system/node/node0/cpulist": [
+   "0-15\n"
+  ],
+  "/sys/devices/system/node/node0/meminfo": [
+   "Node 0 MemTotal:       32573096 kB\nNode 0 MemFree:         1922676 kB\nNode 0 MemUsed:        30650420 kB\nNode 0 SwapCached:       110980 kB\nNode 0 Active:          4996452 kB\nNode 0 Inactive:       10471688 kB\nNode 0 Active(anon):    2547464 kB\nNode 0 Inactive(anon):   600904 kB\nNode 0 Active(file):    2448988 kB\nNode 0 Inactive(file):  9870784 kB\nNode 0 Unevictable:       37904 kB\nNode 0 Mlocked:           27356 kB\nNode 0 Dirty:               292 kB\nNode 0 Writeback:             0 kB\nNode 0 FilePages:      12574184 kB\nNode 0 Mapped:          1567432 kB\nNode 0 AnonPages:       3012888 kB\nNode 0 Shmem:            134668 kB\nNode 0 KernelStack:       22860 kB\nNode 0 PageTables:        95160 kB\nNode 0 SecPageTables:         0 kB\nNode 0 NFS_Unstable:          0 kB\nNode 0 Bounce:                0 kB\nNode 0 WritebackTmp:          0 kB\nNode 0 KReclaimable:   13671776 kB\nNode 0 Slab:           14715748 kB\nNode 0 SReclaimable:   13671776 kB\nNode 0 SUnreclaim:      1043972 kB\nNode 0 AnonHugePages:         0 kB\nNode 0 ShmemHugePages:     8192 kB\nNode 0 ShmemPmdMapped:        0 kB\nNode 0 FileHugePages:         0 kB\nNode 0 FilePmdMapped:         0 kB\nNode 0 Unaccepted:            0 kB\nNode 0 HugePages_Total:     0\nNode 0 HugePages_Free:      0\nNode 0 HugePages_Surp:      0\n"
+  ],
+  "/sys/firmware/dmi/tables/smbios_entry_point": [
+   {
+    "errno": 13,
+    "error": "Permission denied"
+   }
+  ],
+  "/sys/fs/cgroup/cgroup.controllers": [
+   "cpuset cpu io memory hugetlb pids rdma misc\n"
+  ],
+  "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-00000000-0000-0000-0000-000000000000.scope/cpu.max": [
+   "max 100000\n"
+  ],
+  "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-00000000-0000-0000-0000-000000000000.scope/cpuset.cpus.effective": [
+   {
+    "errno": 2,
+    "error": "No such file or directory"
+   }
+  ],
+  "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-00000000-0000-0000-0000-000000000000.scope/memory.max": [
+   "max\n"
+  ],
+  "/sys/kernel/mm/hugepages/hugepages-1048576kB/nr_hugepages": [
+   "0\n"
+  ],
+  "/sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages": [
+   "0\n"
+  ],
+  "/sys/kernel/mm/transparent_hugepage/defrag": [
+   "always defer defer+madvise [madvise] never\n"
+  ],
+  "/sys/kernel/mm/transparent_hugepage/enabled": [
+   "always [madvise] never\n"
+  ]
+ },
+ "links": {
+  "/sys/class/net/wlp0s20f3/device": "/sys/devices/pci0000:00/0000:00:14.3",
+  "/sys/class/net/wlp0s20f3/device/subsystem": "/sys/bus/pci"
+ },
+ "snapshot_version": 1
+}

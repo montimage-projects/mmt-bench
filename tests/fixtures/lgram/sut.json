@@ -1,0 +1,1104 @@
+{
+  "schema_version": 1,
+  "scope": "host",
+  "collected_at": "2026-11-28T22:00:00Z",
+  "sut_hash": "sha256:5371c4f3471f61b805dc870e5bc8058dd7f56b280203e54463a1b41f09b9e872",
+  "host": {
+    "hostname": "lgram",
+    "hostname_anonymised": true,
+    "architecture": "x86_64",
+    "dmi": {
+      "sys_vendor": "LG Electronics",
+      "product_name": "16Z90R-G.AD78F",
+      "product_family": "gram PC",
+      "product_version": "0.1",
+      "product_sku": "EVO",
+      "board_vendor": "LG Electronics",
+      "board_name": "16Z90R",
+      "board_version": "FAB1",
+      "bios_vendor": "Phoenix Technologies Ltd.",
+      "bios_version": "R1ZH0330 X64",
+      "bios_date": "02/03/2023",
+      "bios_release": "0.1",
+      "chassis_vendor": "LG Electronics",
+      "chassis_type": "10"
+    },
+    "cpu": {
+      "logical_cpus": 16,
+      "online": "0-15",
+      "sockets": 1,
+      "smt": {
+        "control": "on",
+        "active": true
+      },
+      "boost": true,
+      "intel_pstate": {
+        "status": "active",
+        "no_turbo": false,
+        "hwp_dynamic_boost": false,
+        "max_perf_pct": 100,
+        "min_perf_pct": 9
+      },
+      "isolated": "",
+      "nohz_full": "",
+      "core_types": [
+        {
+          "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+          "midr": {
+            "unavailable": "not_applicable",
+            "reason": "MIDR_EL1 exists on Arm CPUs only"
+          },
+          "kind": "p",
+          "cpuinfo_max_mhz": 5000,
+          "cpuinfo_min_mhz": 400,
+          "scaling_max_mhz": 5000,
+          "scaling_min_mhz": 400,
+          "scaling_driver": "intel_pstate",
+          "governor": "powersave",
+          "energy_performance_preference": "balance_performance",
+          "energy_performance_available_preferences": [
+            "default",
+            "performance",
+            "balance_performance",
+            "balance_power",
+            "power"
+          ],
+          "caches": [
+            {
+              "level": 1,
+              "type": "Data",
+              "size_kib": 48,
+              "ways": 12,
+              "line_bytes": 64,
+              "shared_cpus": 2
+            },
+            {
+              "level": 1,
+              "type": "Instruction",
+              "size_kib": 32,
+              "ways": 8,
+              "line_bytes": 64,
+              "shared_cpus": 2
+            },
+            {
+              "level": 2,
+              "type": "Unified",
+              "size_kib": 1280,
+              "ways": 10,
+              "line_bytes": 64,
+              "shared_cpus": 2
+            },
+            {
+              "level": 3,
+              "type": "Unified",
+              "size_kib": 18432,
+              "ways": 12,
+              "line_bytes": 64,
+              "shared_cpus": 16
+            }
+          ],
+          "count": 8,
+          "cpus": "0-7",
+          "nonuniform_fields": [],
+          "variants": {}
+        },
+        {
+          "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+          "midr": {
+            "unavailable": "not_applicable",
+            "reason": "MIDR_EL1 exists on Arm CPUs only"
+          },
+          "kind": "e",
+          "cpuinfo_max_mhz": 3700,
+          "cpuinfo_min_mhz": 400,
+          "scaling_max_mhz": 3700,
+          "scaling_min_mhz": 400,
+          "scaling_driver": "intel_pstate",
+          "governor": "powersave",
+          "energy_performance_preference": "balance_performance",
+          "energy_performance_available_preferences": [
+            "default",
+            "performance",
+            "balance_performance",
+            "balance_power",
+            "power"
+          ],
+          "caches": [
+            {
+              "level": 1,
+              "type": "Data",
+              "size_kib": 32,
+              "ways": 8,
+              "line_bytes": 64,
+              "shared_cpus": 1
+            },
+            {
+              "level": 1,
+              "type": "Instruction",
+              "size_kib": 64,
+              "ways": 8,
+              "line_bytes": 64,
+              "shared_cpus": 1
+            },
+            {
+              "level": 2,
+              "type": "Unified",
+              "size_kib": 2048,
+              "ways": 16,
+              "line_bytes": 64,
+              "shared_cpus": 4
+            },
+            {
+              "level": 3,
+              "type": "Unified",
+              "size_kib": 18432,
+              "ways": 12,
+              "line_bytes": 64,
+              "shared_cpus": 16
+            }
+          ],
+          "count": 8,
+          "cpus": "8-15",
+          "nonuniform_fields": [],
+          "variants": {}
+        }
+      ],
+      "cache_totals": {
+        "L1d": {
+          "instances": 12,
+          "total_kib": 448
+        },
+        "L1i": {
+          "instances": 12,
+          "total_kib": 640
+        },
+        "L2": {
+          "instances": 6,
+          "total_kib": 9216
+        },
+        "L3": {
+          "instances": 1,
+          "total_kib": 18432
+        }
+      },
+      "lscpu_caches": [
+        {
+          "name": "L1d",
+          "one_size": "48K",
+          "all_size": "448K",
+          "ways": 12,
+          "level": 1,
+          "type": "Data"
+        },
+        {
+          "name": "L1i",
+          "one_size": "32K",
+          "all_size": "640K",
+          "ways": 8,
+          "level": 1,
+          "type": "Instruction"
+        },
+        {
+          "name": "L2",
+          "one_size": "1.3M",
+          "all_size": "9M",
+          "ways": 10,
+          "level": 2,
+          "type": "Unified"
+        },
+        {
+          "name": "L3",
+          "one_size": "18M",
+          "all_size": "18M",
+          "ways": 12,
+          "level": 3,
+          "type": "Unified"
+        }
+      ]
+    },
+    "numa": {
+      "nodes": [
+        {
+          "node": 0,
+          "cpus": "0-15",
+          "mem_total_kib": 32573096
+        }
+      ]
+    },
+    "memory": {
+      "total_kib": 32573096,
+      "speed": {
+        "unavailable": "needs_root",
+        "reason": "memory speed and type come from the SMBIOS table /sys/firmware/dmi/tables/DMI (dmidecode), readable by root only"
+      },
+      "type": {
+        "unavailable": "needs_root",
+        "reason": "memory speed and type come from the SMBIOS table /sys/firmware/dmi/tables/DMI (dmidecode), readable by root only"
+      },
+      "hugepages": {
+        "default_size_kib": 2048,
+        "pools": [
+          {
+            "size_kib": 2048,
+            "total": 0
+          },
+          {
+            "size_kib": 1048576,
+            "total": 0
+          }
+        ]
+      },
+      "transparent_hugepage": {
+        "enabled": "madvise",
+        "defrag": "madvise"
+      },
+      "swap": {
+        "total_kib": 8388604,
+        "areas": [
+          {
+            "type": "file",
+            "size_kib": 8388604,
+            "priority": -2
+          }
+        ]
+      }
+    }
+  },
+  "os": {
+    "distro": {
+      "id": "ubuntu",
+      "version_id": "24.04",
+      "pretty_name": "Ubuntu 24.04.5 LTS"
+    },
+    "kernel": {
+      "release": "6.8.0-149-generic",
+      "version": "#149-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:21:10 UTC 2026"
+    },
+    "cmdline": "BOOT_IMAGE=/vmlinuz-6.8.0-149-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro",
+    "mitigations": {
+      "gather_data_sampling": "Not affected",
+      "indirect_target_selection": "Not affected",
+      "itlb_multihit": "Not affected",
+      "l1tf": "Not affected",
+      "mds": "Not affected",
+      "meltdown": "Not affected",
+      "mmio_stale_data": "Not affected",
+      "reg_file_data_sampling": "Mitigation: Clear Register File",
+      "retbleed": "Not affected",
+      "spec_rstack_overflow": "Not affected",
+      "spec_store_bypass": "Mitigation: Speculative Store Bypass disabled via prctl",
+      "spectre_v1": "Mitigation: usercopy/swapgs barriers and __user pointer sanitization",
+      "spectre_v2": "Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; PBRSB-eIBRS: SW sequence; BHI: BHI_DIS_S",
+      "srbds": "Not affected",
+      "tsa": "Not affected",
+      "tsx_async_abort": "Not affected",
+      "vmscape": "Mitigation: IBPB before exit to userspace"
+    },
+    "sysctl_net_core": {
+      "bpf_jit_enable": "1",
+      "bpf_jit_harden": {
+        "unavailable": "needs_root",
+        "reason": "/proc/sys/net/core/bpf_jit_harden is readable by root only"
+      },
+      "bpf_jit_kallsyms": {
+        "unavailable": "needs_root",
+        "reason": "/proc/sys/net/core/bpf_jit_kallsyms is readable by root only"
+      },
+      "bpf_jit_limit": {
+        "unavailable": "needs_root",
+        "reason": "/proc/sys/net/core/bpf_jit_limit is readable by root only"
+      },
+      "busy_poll": "0",
+      "busy_read": "0",
+      "default_qdisc": "fq_codel",
+      "dev_weight": "64",
+      "dev_weight_rx_bias": "1",
+      "dev_weight_tx_bias": "1",
+      "devconf_inherit_init_net": "0",
+      "fb_tunnels_only_for_init_net": "0",
+      "flow_limit_cpu_bitmap": "0000",
+      "flow_limit_table_len": "4096",
+      "gro_normal_batch": "8",
+      "high_order_alloc_disable": "0",
+      "max_skb_frags": "17",
+      "mem_pcpu_rsv": "256",
+      "message_burst": "10",
+      "message_cost": "5",
+      "netdev_budget": "300",
+      "netdev_budget_usecs": "2000",
+      "netdev_max_backlog": "1000",
+      "netdev_rss_key": {
+        "unavailable": "redacted",
+        "reason": "RSS hash key: a secret, not recorded"
+      },
+      "netdev_tstamp_prequeue": "1",
+      "netdev_unregister_timeout_secs": "10",
+      "optmem_max": "131072",
+      "rmem_default": "212992",
+      "rmem_max": "212992",
+      "rps_default_mask": "0000",
+      "rps_sock_flow_entries": "0",
+      "skb_defer_max": "64",
+      "somaxconn": "4096",
+      "tstamp_allow_data": "1",
+      "txrehash": "1",
+      "warnings": "0",
+      "wmem_default": "212992",
+      "wmem_max": "212992",
+      "xfrm_acq_expires": "30",
+      "xfrm_aevent_etime": "10",
+      "xfrm_aevent_rseqth": "2",
+      "xfrm_larval_drop": "1"
+    }
+  },
+  "nics": [
+    {
+      "name": "wlp0s20f3",
+      "kind": "physical",
+      "under_test": false,
+      "pci": {
+        "address": "0000:00:14.3",
+        "vendor_id": "0x8086",
+        "device_id": "0x51f1",
+        "subsystem_vendor_id": "0x8086",
+        "subsystem_device_id": "0x0094",
+        "description": "Network controller [0280]: Intel Corporation Raptor Lake PCH CNVi WiFi [8086:51f1] (rev 01)"
+      },
+      "driver": {
+        "name": "iwlwifi",
+        "version": "6.8.0-149-generic",
+        "firmware": "86.fb5c9aeb.0 so-a0-gf-a0-86.uc"
+      },
+      "link": {
+        "operstate": "up",
+        "speed_mbps": {
+          "unavailable": "not_supported",
+          "reason": "/sys/class/net/wlp0s20f3/speed: the driver does not report it (EINVAL)"
+        },
+        "duplex": {
+          "unavailable": "not_supported",
+          "reason": "/sys/class/net/wlp0s20f3/duplex: the driver does not report it (EINVAL)"
+        },
+        "mtu": 1500
+      },
+      "queues": {
+        "rx": 1,
+        "tx": 1,
+        "rps_cpus": [
+          "0000"
+        ]
+      },
+      "channels": {
+        "unavailable": "not_supported",
+        "reason": "ethtool -l wlp0s20f3: netlink error: Operation not supported"
+      },
+      "rings": {
+        "max": {
+          "rx": null,
+          "rx_mini": null,
+          "rx_jumbo": null,
+          "tx": null
+        },
+        "current": {
+          "rx": null,
+          "rx_mini": null,
+          "rx_jumbo": null,
+          "tx": null
+        }
+      },
+      "offloads": {
+        "gro": true,
+        "lro": false,
+        "tso": true,
+        "gso": true,
+        "rx_hashing": false,
+        "features": {
+          "rx-checksumming": "on [fixed]",
+          "tx-checksumming": "on",
+          "tx-checksum-ipv4": "on",
+          "tx-checksum-ip-generic": "off [fixed]",
+          "tx-checksum-ipv6": "on",
+          "tx-checksum-fcoe-crc": "off [fixed]",
+          "tx-checksum-sctp": "off [fixed]",
+          "scatter-gather": "on",
+          "tx-scatter-gather": "on",
+          "tx-scatter-gather-fraglist": "off [fixed]",
+          "tcp-segmentation-offload": "on",
+          "tx-tcp-segmentation": "on",
+          "tx-tcp-ecn-segmentation": "off [fixed]",
+          "tx-tcp-mangleid-segmentation": "off",
+          "tx-tcp6-segmentation": "on",
+          "generic-segmentation-offload": "on",
+          "generic-receive-offload": "on",
+          "large-receive-offload": "off [fixed]",
+          "rx-vlan-offload": "off [fixed]",
+          "tx-vlan-offload": "off [fixed]",
+          "ntuple-filters": "off [fixed]",
+          "receive-hashing": "off [fixed]",
+          "highdma": "on",
+          "rx-vlan-filter": "off [fixed]",
+          "vlan-challenged": "off [fixed]",
+          "tx-lockless": "off [fixed]",
+          "netns-local": "on [fixed]",
+          "tx-gso-robust": "off [fixed]",
+          "tx-fcoe-segmentation": "off [fixed]",
+          "tx-gre-segmentation": "off [fixed]",
+          "tx-gre-csum-segmentation": "off [fixed]",
+          "tx-ipxip4-segmentation": "off [fixed]",
+          "tx-ipxip6-segmentation": "off [fixed]",
+          "tx-udp_tnl-segmentation": "off [fixed]",
+          "tx-udp_tnl-csum-segmentation": "off [fixed]",
+          "tx-gso-partial": "off [fixed]",
+          "tx-tunnel-remcsum-segmentation": "off [fixed]",
+          "tx-sctp-segmentation": "off [fixed]",
+          "tx-esp-segmentation": "off [fixed]",
+          "tx-udp-segmentation": "off [fixed]",
+          "tx-gso-list": "off [fixed]",
+          "fcoe-mtu": "off [fixed]",
+          "tx-nocache-copy": "off",
+          "loopback": "off [fixed]",
+          "rx-fcs": "off [fixed]",
+          "rx-all": "off [fixed]",
+          "tx-vlan-stag-hw-insert": "off [fixed]",
+          "rx-vlan-stag-hw-parse": "off [fixed]",
+          "rx-vlan-stag-filter": "off [fixed]",
+          "l2-fwd-offload": "off [fixed]",
+          "hw-tc-offload": "off [fixed]",
+          "esp-hw-offload": "off [fixed]",
+          "esp-tx-csum-hw-offload": "off [fixed]",
+          "rx-udp_tunnel-port-offload": "off [fixed]",
+          "tls-hw-tx-offload": "off [fixed]",
+          "tls-hw-rx-offload": "off [fixed]",
+          "rx-gro-hw": "off [fixed]",
+          "tls-hw-record": "off [fixed]",
+          "rx-gro-list": "off",
+          "macsec-hw-offload": "off [fixed]",
+          "rx-udp-gro-forwarding": "off",
+          "hsr-tag-ins-offload": "off [fixed]",
+          "hsr-tag-rm-offload": "off [fixed]",
+          "hsr-fwd-offload": "off [fixed]",
+          "hsr-dup-offload": "off [fixed]"
+        }
+      },
+      "rss": {
+        "unavailable": "not_supported",
+        "reason": "ethtool -x wlp0s20f3: netlink error: Operation not supported"
+      },
+      "irqs": [
+        {
+          "irq": 177,
+          "names": [
+            "iwlwifi:default_queue"
+          ],
+          "affinity": "0-15",
+          "effective_affinity": "3"
+        },
+        {
+          "irq": 178,
+          "names": [
+            "iwlwifi:queue_1"
+          ],
+          "affinity": "0",
+          "effective_affinity": "0"
+        },
+        {
+          "irq": 179,
+          "names": [
+            "iwlwifi:queue_2"
+          ],
+          "affinity": "1",
+          "effective_affinity": "1"
+        },
+        {
+          "irq": 180,
+          "names": [
+            "iwlwifi:queue_3"
+          ],
+          "affinity": "2",
+          "effective_affinity": "2"
+        },
+        {
+          "irq": 181,
+          "names": [
+            "iwlwifi:queue_4"
+          ],
+          "affinity": "3",
+          "effective_affinity": "3"
+        },
+        {
+          "irq": 182,
+          "names": [
+            "iwlwifi:queue_5"
+          ],
+          "affinity": "4",
+          "effective_affinity": "4"
+        },
+        {
+          "irq": 183,
+          "names": [
+            "iwlwifi:queue_6"
+          ],
+          "affinity": "5",
+          "effective_affinity": "5"
+        },
+        {
+          "irq": 184,
+          "names": [
+            "iwlwifi:queue_7"
+          ],
+          "affinity": "6",
+          "effective_affinity": "6"
+        },
+        {
+          "irq": 185,
+          "names": [
+            "iwlwifi:queue_8"
+          ],
+          "affinity": "7",
+          "effective_affinity": "7"
+        },
+        {
+          "irq": 186,
+          "names": [
+            "iwlwifi:queue_9"
+          ],
+          "affinity": "8",
+          "effective_affinity": "8"
+        },
+        {
+          "irq": 187,
+          "names": [
+            "iwlwifi:queue_10"
+          ],
+          "affinity": "9",
+          "effective_affinity": "9"
+        },
+        {
+          "irq": 188,
+          "names": [
+            "iwlwifi:queue_11"
+          ],
+          "affinity": "10",
+          "effective_affinity": "10"
+        },
+        {
+          "irq": 189,
+          "names": [
+            "iwlwifi:queue_12"
+          ],
+          "affinity": "11",
+          "effective_affinity": "11"
+        },
+        {
+          "irq": 190,
+          "names": [
+            "iwlwifi:queue_13"
+          ],
+          "affinity": "12",
+          "effective_affinity": "12"
+        },
+        {
+          "irq": 191,
+          "names": [
+            "iwlwifi:queue_14"
+          ],
+          "affinity": "13",
+          "effective_affinity": "13"
+        },
+        {
+          "irq": 192,
+          "names": [
+            "iwlwifi:exception"
+          ],
+          "affinity": "0-15",
+          "effective_affinity": "2"
+        }
+      ]
+    }
+  ],
+  "container_runtime": {
+    "docker": {
+      "api_version": "1.56",
+      "cgroup_driver": "systemd",
+      "cgroup_version": "2",
+      "client_version": "29.9.3",
+      "containerd_version": "v2.4.2",
+      "default_runtime": "runc",
+      "limit_support": {
+        "cpuset": true,
+        "cpu_shares": true,
+        "cfs_quota": true,
+        "memory": true,
+        "swap": true
+      },
+      "mem_total_bytes": 33354850304,
+      "ncpu": 16,
+      "runc_version": "1.5.2",
+      "runtimes": [
+        "io.containerd.runc.v2",
+        "runc"
+      ],
+      "server_version": "29.9.3",
+      "storage_driver": "overlayfs"
+    },
+    "cgroup": {
+      "version": 2,
+      "controllers": [
+        "cpuset",
+        "cpu",
+        "io",
+        "memory",
+        "hugetlb",
+        "pids",
+        "rdma",
+        "misc"
+      ]
+    },
+    "limits": {
+      "harness": {
+        "cpu_max": "max 100000",
+        "memory_max": "max",
+        "cpuset_cpus": {
+          "unavailable": "not_supported",
+          "reason": "the cpuset controller is not enabled for the harness's cgroup"
+        }
+      },
+      "per_run": {
+        "unavailable": "not_applicable",
+        "reason": "host-scope record: the runner records each run's container limits (#8)"
+      }
+    }
+  },
+  "tools": {
+    "unavailable": "not_applicable",
+    "reason": "host-scope record: the adapter fills the tools under test at run time (#5)"
+  },
+  "noise": {
+    "load_average": {
+      "before": {
+        "load1": 2.42,
+        "load5": 2.53,
+        "load15": 2.5
+      },
+      "after": {
+        "load1": 2.23,
+        "load5": 2.49,
+        "load15": 2.49
+      }
+    },
+    "top_cpu": [
+      {
+        "pid": 126,
+        "comm": "irq/9-acpi",
+        "cpu_percent": 29.0,
+        "rss_kib": 0
+      },
+      {
+        "pid": 2591025,
+        "comm": "kworker/13:1-events",
+        "cpu_percent": 7.0,
+        "rss_kib": 0
+      },
+      {
+        "pid": 2621492,
+        "comm": "kworker/13:2-mm_percpu_wq",
+        "cpu_percent": 7.0,
+        "rss_kib": 0
+      },
+      {
+        "pid": 2619410,
+        "comm": "kworker/12:1-mm_percpu_wq",
+        "cpu_percent": 5.0,
+        "rss_kib": 0
+      },
+      {
+        "pid": 2596875,
+        "comm": "kworker/6:2-mm_percpu_wq",
+        "cpu_percent": 3.0,
+        "rss_kib": 0
+      },
+      {
+        "pid": 2560245,
+        "comm": "devin",
+        "cpu_percent": 2.0,
+        "rss_kib": 158348
+      },
+      {
+        "pid": 2633926,
+        "comm": "mbench",
+        "cpu_percent": 2.0,
+        "rss_kib": 28228
+      },
+      {
+        "pid": 1257,
+        "comm": "hermes",
+        "cpu_percent": 1.0,
+        "rss_kib": 499476
+      },
+      {
+        "pid": 1283782,
+        "comm": "hermes",
+        "cpu_percent": 1.0,
+        "rss_kib": 230828
+      },
+      {
+        "pid": 2533605,
+        "comm": "loki",
+        "cpu_percent": 1.0,
+        "rss_kib": 209236
+      }
+    ],
+    "top_memory": [
+      {
+        "pid": 1867,
+        "comm": "beam.smp",
+        "cpu_percent": 0.0,
+        "rss_kib": 635728
+      },
+      {
+        "pid": 1257,
+        "comm": "hermes",
+        "cpu_percent": 1.0,
+        "rss_kib": 499476
+      },
+      {
+        "pid": 2533761,
+        "comm": "grafana",
+        "cpu_percent": 1.0,
+        "rss_kib": 369436
+      },
+      {
+        "pid": 2560304,
+        "comm": "devin",
+        "cpu_percent": 0.0,
+        "rss_kib": 285880
+      },
+      {
+        "pid": 2533855,
+        "comm": "alloy",
+        "cpu_percent": 1.0,
+        "rss_kib": 245248
+      },
+      {
+        "pid": 1283782,
+        "comm": "hermes",
+        "cpu_percent": 1.0,
+        "rss_kib": 230828
+      },
+      {
+        "pid": 2239,
+        "comm": "node",
+        "cpu_percent": 0.0,
+        "rss_kib": 214056
+      },
+      {
+        "pid": 2533605,
+        "comm": "loki",
+        "cpu_percent": 1.0,
+        "rss_kib": 209236
+      },
+      {
+        "pid": 2533592,
+        "comm": "probe",
+        "cpu_percent": 0.0,
+        "rss_kib": 187880
+      },
+      {
+        "pid": 2560245,
+        "comm": "devin",
+        "cpu_percent": 2.0,
+        "rss_kib": 158348
+      }
+    ],
+    "sample_seconds": 1.0,
+    "services": [
+      {
+        "unit": "vllm-qwen.service",
+        "scope": {
+          "unavailable": "not_applicable",
+          "reason": "unit not found in system or user scope"
+        },
+        "load_state": "not-found",
+        "active_state": "inactive",
+        "sub_state": "dead",
+        "unit_file_state": {
+          "unavailable": "not_applicable",
+          "reason": "unit not found in system or user scope"
+        }
+      },
+      {
+        "unit": "vllm-health-watchdog.timer",
+        "scope": {
+          "unavailable": "not_applicable",
+          "reason": "unit not found in system or user scope"
+        },
+        "load_state": "not-found",
+        "active_state": "inactive",
+        "sub_state": "dead",
+        "unit_file_state": {
+          "unavailable": "not_applicable",
+          "reason": "unit not found in system or user scope"
+        }
+      }
+    ],
+    "vllm_stopped": true,
+    "containers_running": 12,
+    "containers": {
+      "names": [
+        "mmt-alloy",
+        "mmt-grafana",
+        "mmt-loki",
+        "mmt-probe",
+        "mmt-remote-bind",
+        "mmt-telegram"
+      ],
+      "others": 6
+    },
+    "stack_probe": {
+      "unavailable": "not_applicable",
+      "reason": "no campaign owns this record; the runner fills it for a quiet-host window"
+    },
+    "memory": {
+      "available_kib": 27431904,
+      "swap_used_kib": 2168064
+    },
+    "thermal": {
+      "zones": [
+        {
+          "zone": "thermal_zone0",
+          "type": "acpitz",
+          "temp_c": 32
+        },
+        {
+          "zone": "thermal_zone1",
+          "type": "INT3400 Thermal",
+          "temp_c": 20
+        },
+        {
+          "zone": "thermal_zone2",
+          "type": "SEN1",
+          "temp_c": {
+            "unavailable": "error",
+            "reason": "/sys/class/thermal/thermal_zone2/temp: Input/output error"
+          }
+        },
+        {
+          "zone": "thermal_zone3",
+          "type": "SEN2",
+          "temp_c": {
+            "unavailable": "error",
+            "reason": "/sys/class/thermal/thermal_zone3/temp: Input/output error"
+          }
+        },
+        {
+          "zone": "thermal_zone4",
+          "type": "TCPU",
+          "temp_c": 61.05
+        },
+        {
+          "zone": "thermal_zone5",
+          "type": "TCPU_PCI",
+          "temp_c": 61
+        },
+        {
+          "zone": "thermal_zone6",
+          "type": "iwlwifi_1",
+          "temp_c": 33
+        },
+        {
+          "zone": "thermal_zone7",
+          "type": "x86_pkg_temp",
+          "temp_c": 62
+        }
+      ],
+      "cooling_devices": {
+        "Fan": {
+          "devices": 1,
+          "active": 0
+        },
+        "TFN2": {
+          "devices": 1,
+          "active": 0
+        },
+        "Processor": {
+          "devices": 16,
+          "active": 0
+        },
+        "intel_powerclamp": {
+          "devices": 1,
+          "active": 0
+        },
+        "TCC Offset": {
+          "devices": 1,
+          "active": 1
+        }
+      }
+    },
+    "cpu_frequency": [
+      {
+        "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+        "cpus": "0-7",
+        "scaling_cur_mhz": {
+          "min": 399.637,
+          "max": 3800.165,
+          "mean": 2049.1
+        },
+        "cpuinfo_cur_mhz": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq does not exist on this host"
+        },
+        "perf_limited_cpus": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu0/cpufreq/perf_limited does not exist on this host"
+        }
+      },
+      {
+        "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+        "cpus": "8-15",
+        "scaling_cur_mhz": {
+          "min": 978.785,
+          "max": 2398.873,
+          "mean": 2082.5
+        },
+        "cpuinfo_cur_mhz": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu8/cpufreq/cpuinfo_cur_freq does not exist on this host"
+        },
+        "perf_limited_cpus": {
+          "unavailable": "not_supported",
+          "reason": "/sys/devices/system/cpu/cpu8/cpufreq/perf_limited does not exist on this host"
+        }
+      }
+    ],
+    "power": {
+      "source": "ac",
+      "supplies": [
+        {
+          "name": "ADP0",
+          "type": "Mains",
+          "online": true,
+          "status": {
+            "unavailable": "not_supported",
+            "reason": "/sys/class/power_supply/ADP0/status does not exist on this host"
+          }
+        },
+        {
+          "name": "BAT0",
+          "type": "Battery",
+          "online": {
+            "unavailable": "not_supported",
+            "reason": "/sys/class/power_supply/BAT0/online does not exist on this host"
+          },
+          "status": "Not charging"
+        },
+        {
+          "name": "ucsi-source-psy-USBC000:001",
+          "type": "USB",
+          "online": false,
+          "status": {
+            "unavailable": "not_supported",
+            "reason": "/sys/class/power_supply/ucsi-source-psy-USBC000:001/status does not exist on this host"
+          }
+        },
+        {
+          "name": "ucsi-source-psy-USBC000:002",
+          "type": "USB",
+          "online": true,
+          "status": {
+            "unavailable": "not_supported",
+            "reason": "/sys/class/power_supply/ucsi-source-psy-USBC000:002/status does not exist on this host"
+          }
+        }
+      ]
+    },
+    "thermal_throttle": [
+      {
+        "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+        "cpus": "0-7",
+        "core_throttle_count": {
+          "min": 67244,
+          "max": 1701055,
+          "mean": 876018.5
+        },
+        "core_throttle_max_time_ms": {
+          "min": 80,
+          "max": 181,
+          "mean": 117.8
+        },
+        "core_throttle_total_time_ms": {
+          "min": 281151,
+          "max": 4775493,
+          "mean": 2586407.0
+        },
+        "package_throttle_count": {
+          "min": 3228346,
+          "max": 3505678,
+          "mean": 3393781.0
+        },
+        "package_throttle_max_time_ms": {
+          "min": 181,
+          "max": 181,
+          "mean": 181.0
+        },
+        "package_throttle_total_time_ms": {
+          "min": 10029845,
+          "max": 10364554,
+          "mean": 10167586.9
+        }
+      },
+      {
+        "model_name": "13th Gen Intel(R) Core(TM) i7-1360P",
+        "cpus": "8-15",
+        "core_throttle_count": {
+          "min": 5855,
+          "max": 217731,
+          "mean": 111793.0
+        },
+        "core_throttle_max_time_ms": {
+          "min": 41,
+          "max": 80,
+          "mean": 60.5
+        },
+        "core_throttle_total_time_ms": {
+          "min": 10380,
+          "max": 649250,
+          "mean": 329778.2
+        },
+        "package_throttle_count": {
+          "min": 3209127,
+          "max": 3311497,
+          "mean": 3260312.0
+        },
+        "package_throttle_max_time_ms": {
+          "min": 181,
+          "max": 181,
+          "mean": 181.0
+        },
+        "package_throttle_total_time_ms": {
+          "min": 10260484,
+          "max": 10414345,
+          "mean": 10337385.2
+        }
+      }
+    ]
+  },
+  "harness": {
+    "mbench_version": "0.1.0",
+    "mbench_commit": "0000000000000000000000000000000000000000",
+    "mbench_dirty": false,
+    "python_version": "3.12.0",
+    "python_implementation": "CPython",
+    "collection": {
+      "start": "2026-11-28T22:00:00Z",
+      "end": "2026-11-28T22:00:00Z"
+    },
+    "run": {
+      "unavailable": "not_applicable",
+      "reason": "host-scope record: the runner records the run's times (#8)"
+    },
+    "pcaps": {
+      "unavailable": "not_applicable",
+      "reason": "host-scope record: the runner records the pcap sha256s (#8)"
+    }
+  }
+}

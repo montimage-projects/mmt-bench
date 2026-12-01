@@ -29,7 +29,7 @@ worker ring overflows on frames of every size (the review saw it as
 as `__fread_chk ← libpcap` on C-large — the same upstream bug at different
 unwind points). The main-thread pipeline (`thread-nb = 0`) does not hit
 it. The fork the image now builds (`montimage-projects/mmt-probe`
-`intact-new-features` @ `7f4710d9`) fixes it — the ring elements are sized
+`main` @ `5e6ca033`) fixes it — the ring elements are sized
 by the effective snap length — and the adapter still writes
 `snap-len = 65535`, the explicit full-frame choice that is safe on either
 source. r0/r0b run cleanly at every thread count; the campaigns keep them
@@ -38,7 +38,7 @@ at t0 anyway as the main-thread baselines.
 ## R-all is 94 `.so` files, and the engine says 95
 
 Upstream mmt-security has 95 XML rules. The pinned image builds the fork
-`montimage/mmt-security` at `19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9`,
+`montimage/mmt-security` at `1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4`,
 which disabled DICOM rules 206 and 212 in `aeacbe0428` ("false positives on
 benign traffic"). It ships **94** `.so` files. The engine's log still says
 `verifying 95 rules`: its count includes **rule 84** — "SYNful Knock
