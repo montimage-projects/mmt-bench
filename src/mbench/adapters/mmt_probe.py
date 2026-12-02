@@ -23,6 +23,7 @@ its own workdir; it never touches other containers or data dirs.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import secrets
@@ -303,6 +304,10 @@ class _Container:
     leaves the container running. The client's stdout is drained by a
     :class:`_LogTap`; on exit the tap's marker timestamps land on the
     run's ``events``.
+
+    ``on_exit`` is an optional hook run the instant the client exits —
+    before the ``--rm`` teardown poll — so a caller's measured window
+    closes at the tool's death, not after daemon-side slack (#60).
     """
 
     proc: subprocess.Popen[bytes]
@@ -311,17 +316,26 @@ class _Container:
     _log: BinaryIO | None = field(default=None, repr=False)
     _tap: _LogTap | None = field(default=None, repr=False)
     _run: _Run | None = field(default=None, repr=False)
+    _cid_path: Path | None = field(default=None, repr=False)
     _cgroup: str | None = field(default=None, repr=False)
     _cgroup_looked: bool = field(default=False, repr=False)
+    on_exit: Callable[[], None] | None = field(default=None, repr=False)
 
     def poll(self) -> int | None:
         return self.proc.poll()
+
+    def _exited(self) -> None:
+        """Run the exit hook: the tool is dead, teardown has not started."""
+        if self.on_exit is not None:
+            with contextlib.suppress(Exception):
+                self.on_exit()
 
     def wait(self, timeout: float | None = None) -> int:
         try:
             return self.proc.wait(timeout)
         finally:
             if self.proc.poll() is not None:
+                self._exited()
                 self._drain()
                 self._gone()
 
@@ -348,6 +362,7 @@ class _Container:
             self.proc.wait(5)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+        self._exited()
         self._drain()
         self._gone()
 
@@ -362,18 +377,38 @@ class _Container:
             self._log.close()
             self._log = None
 
+    def _container_id(self) -> str | None:
+        """The container's full id, without a daemon round-trip when possible.
+
+        ``run_offline`` starts the container with ``--cidfile``: the CLI
+        writes the id at create time, so even a sub-second container is
+        resolved on the watcher's first poll (#60). ``docker inspect`` is
+        the fallback for a cidfile that is not there yet or never wrote.
+        """
+        if self._cid_path is not None:
+            try:
+                cid = self._cid_path.read_text(encoding="utf-8").strip()
+            except OSError:
+                cid = ""
+            if re.fullmatch(r"[0-9a-f]{64}", cid):
+                return cid
+        found = self.docker.run(["inspect", "-f", "{{.Id}}", self.name], timeout=30)
+        cid = found.stdout.decode("utf-8", "replace").strip()
+        if found.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", cid):
+            return cid
+        return None
+
     @property
     def cgroup(self) -> str | None:
         """The container's cgroup, named as ``perf stat -G`` wants it.
 
         ``system.slice/docker-<id>.scope`` under cgroup v2 (systemd),
-        resolved lazily by ``docker inspect`` — ``None`` when the daemon
-        cannot say (the perf session then falls back to the cpuset).
+        resolved lazily from the container id — ``None`` when the id
+        cannot be learned (the perf session then falls back to the cpuset).
         """
         if not self._cgroup_looked:
-            found = self.docker.run(["inspect", "-f", "{{.Id}}", self.name], timeout=30)
-            cid = found.stdout.decode("utf-8", "replace").strip()
-            if found.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", cid):
+            cid = self._container_id()
+            if cid is not None:
                 for candidate in (
                     f"system.slice/docker-{cid}.scope",
                     f"docker/{cid}",
@@ -386,10 +421,10 @@ class _Container:
                 if self._cgroup is None and Path("/sys/fs/cgroup/system.slice").is_dir():
                     self._cgroup = f"system.slice/docker-{cid}.scope"
                 self._cgroup_looked = True
-            # A refused inspect is not cached: the daemon may not have
-            # registered the container yet — ``docker run``'s client comes
-            # back before the container exists (#59). The next access
-            # retries; once the id is known the answer is stable.
+            # An unanswered id is not cached: the cidfile (or the daemon)
+            # may register the container a beat after ``docker run``'s
+            # client comes back (#59). The next access retries; once the
+            # id is known the answer is stable.
         return self._cgroup
 
 
@@ -903,11 +938,17 @@ class MmtProbeAdapter(Adapter):
         reports_dir = workdir / "reports"
         reports_dir.mkdir(exist_ok=True)
         name = _container_name("run")
+        # --cidfile lands the container id in the workdir at create time —
+        # no ``docker inspect`` round-trip, so the background watcher's
+        # first poll can already read the cgroup (#60).
+        cid_path = workdir / "container.id"
         argv = [
             "run",
             "--rm",
             "--name",
             name,
+            "--cidfile",
+            str(cid_path),
             "--network",
             "none",
             "-w",
@@ -947,7 +988,7 @@ class MmtProbeAdapter(Adapter):
         stream = getattr(proc, "stdout", None)
         if stream is not None:
             tap = _LogTap.start(stream, log)
-        return _Container(proc, self.docker, name, log, tap, self._run)
+        return _Container(proc, self.docker, name, log, tap, self._run, cid_path)
 
     def run_online(self, iface: str, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
         raise NotImplementedError("mmt-probe online mode is not implemented yet (P4)")

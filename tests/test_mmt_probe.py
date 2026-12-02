@@ -277,6 +277,68 @@ def test_run_offline_runs_an_mbench_container_with_own_mounts_only(tmp_path: Pat
     assert "thread-nb=4" in argv
 
 
+def test_run_offline_asks_docker_for_a_cidfile(tmp_path: Path) -> None:
+    # #60: --cidfile lands the container id at create time, so the
+    # background watcher resolves the cgroup without a daemon round-trip —
+    # a sub-second container would die before one answered.
+    adapter, docker, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    adapter.run_offline(pcap, 1, [0])
+    argv = docker.spawned[-1]
+    assert argv[argv.index("--cidfile") + 1] == str(workdir / "container.id")
+
+
+def test_the_container_id_comes_from_the_cidfile(tmp_path: Path) -> None:
+    adapter, docker, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cid_path = workdir / "container.id"
+    cid_path.write_text("ab" * 32 + "\n", encoding="utf-8")
+    docker.calls.clear()
+    assert handle._container_id() == "ab" * 32
+    # no daemon round-trip was needed: zero docker calls
+    assert docker.calls == []
+    assert handle.cgroup == f"system.slice/docker-{'ab' * 32}.scope"
+
+
+def test_the_container_id_falls_back_to_inspect(tmp_path: Path) -> None:
+    # No cidfile content (the fake client never wrote one): the old
+    # ``docker inspect`` path answers instead.
+    class InspectId(RecordingDocker):
+        def run(
+            self, argv: Sequence[str], timeout: float | None = None
+        ) -> subprocess.CompletedProcess[bytes]:
+            self.calls.append(list(argv))
+            if argv[:2] == ["inspect", "-f"]:
+                return subprocess.CompletedProcess(list(argv), 0, ("cd" * 32).encode(), b"")
+            return super().run(argv, timeout)
+
+    adapter, _, _ = _prepared(tmp_path, InspectId())
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    assert handle._container_id() == "cd" * 32
+
+
+def test_an_unwritten_cidfile_keeps_retrying(tmp_path: Path) -> None:
+    # The file appears a beat after the client returns: an absent or
+    # half-written one must not be cached (#59's retry rule, kept).
+    adapter, _, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cid_path = workdir / "container.id"
+    cid_path.write_text("partial", encoding="utf-8")
+    assert handle._container_id() is None  # inspect refused too
+    cid_path.write_text("ef" * 32, encoding="utf-8")
+    assert handle._container_id() == "ef" * 32
+
+
 def test_no_container_outside_the_mbench_prefix_is_touched(tmp_path: Path) -> None:
     # The criterion: only mbench- named containers are started, killed or
     # mounted, whatever the adapter is asked to do.

@@ -12,7 +12,7 @@ from __future__ import annotations
 import itertools
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -552,6 +552,72 @@ def test_an_unpinned_pass_records_not_applicable(tmp_path: Path) -> None:
         "unavailable": "not_applicable",
         "reason": "the cell is unpinned: there are no dedicated cores to account",
     }
+
+
+class _TearingDownProcess(FakeProcess):
+    """A handle whose ``wait`` runs a slow teardown after the client exits.
+
+    Mirrors ``_Container.wait``: the client is dead, then the ``--rm``
+    teardown poll runs — the ``on_exit`` hook marks the real exit bound
+    between the two.
+    """
+
+    def __init__(self, events: list[str], teardown_s: float = 0.3) -> None:
+        super().__init__()
+        self.on_exit: Callable[[], None] | None = None
+        self.events = events
+        self.teardown_s = teardown_s
+
+    def wait(self, timeout: float | None = None) -> int:
+        rc = super().wait(timeout)
+        self.events.append("client-exit")
+        if self.on_exit is not None:
+            self.on_exit()
+        time.sleep(self.teardown_s)
+        self.events.append("teardown-done")
+        return rc
+
+
+def test_the_window_closes_at_the_client_exit_not_after_teardown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #60: the --rm teardown poll inside a container handle's wait() must
+    # not stretch the background window — _finish_bg runs on the handle's
+    # on_exit hook, between the client's death and the teardown slack.
+    make_pcap(tmp_path, "x.pcap")
+    events: list[str] = []
+    handle = _TearingDownProcess(events)
+    adapter = FakeAdapter(run_counters=Counters(10, 640, 0))
+    monkeypatch.setattr(adapter, "run_offline", lambda *a, **k: handle)
+    probe = _ScriptedProbe(
+        [{0: proc.CpuJiffies(0, 100)}, {0: proc.CpuJiffies(60, 300)}],
+        user_hz=HZ,
+        poll_s=0.005,
+    )
+    record = probe.record
+
+    def logging_record(
+        before: proc.StatSnap | proc.Marker,
+        watch: proc.Watch | None,
+        cpuset: Sequence[int],
+    ) -> dict[str, Any]:
+        events.append("bg-closed")
+        return record(before, watch, cpuset)
+
+    monkeypatch.setattr(probe, "record", logging_record)
+    outcome = offline.run_pass(
+        adapter,
+        _ruleset(tmp_path),
+        "recommended",
+        tmp_path / "wd",
+        tmp_path / "x.pcap",
+        1,
+        (0,),
+        5.0,
+        bg_probe=probe,
+    )
+    assert outcome.status == "ok"
+    assert events == ["client-exit", "bg-closed", "teardown-done"]
 
 
 def test_a_timeout_still_closes_the_window(tmp_path: Path) -> None:

@@ -211,6 +211,11 @@ def run_pass(
                 else cgroup
             )
             watch = bg_probe.watch(cgroup=get_cgroup, pid=getattr(handle, "pid", None))
+        if hasattr(handle, "on_exit"):
+            # A docker handle's wait() outlives the tool's death by the
+            # --rm teardown poll: the hook closes the window at the
+            # client's exit so teardown slack never enters it (#60).
+            handle.on_exit = _finish_bg
         returncode = handle.wait(timeout_s)
         exited = True
     except subprocess.TimeoutExpired:
