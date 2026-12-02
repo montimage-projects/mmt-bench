@@ -319,6 +319,7 @@ class _Container:
     _cid_path: Path | None = field(default=None, repr=False)
     _cgroup: str | None = field(default=None, repr=False)
     _cgroup_looked: bool = field(default=False, repr=False)
+    _cgroup_root: Path = field(default=Path("/sys/fs/cgroup"), repr=False)
     on_exit: Callable[[], None] | None = field(default=None, repr=False)
 
     def poll(self) -> int | None:
@@ -383,12 +384,13 @@ class _Container:
         ``run_offline`` starts the container with ``--cidfile``: the CLI
         writes the id at create time, so even a sub-second container is
         resolved on the watcher's first poll (#60). ``docker inspect`` is
-        the fallback for a cidfile that is not there yet or never wrote.
+        the fallback for a cidfile that is not there yet, is garbled, or
+        never wrote.
         """
         if self._cid_path is not None:
             try:
                 cid = self._cid_path.read_text(encoding="utf-8").strip()
-            except OSError:
+            except (OSError, UnicodeDecodeError):
                 cid = ""
             if re.fullmatch(r"[0-9a-f]{64}", cid):
                 return cid
@@ -413,18 +415,20 @@ class _Container:
                     f"system.slice/docker-{cid}.scope",
                     f"docker/{cid}",
                 ):
-                    if Path("/sys/fs/cgroup", candidate).exists():
+                    if (self._cgroup_root / candidate).exists():
                         self._cgroup = candidate
                         break
                 # systemd's scope name exists only while the container is
                 # up; accept it unseen on cgroup v2 hosts.
-                if self._cgroup is None and Path("/sys/fs/cgroup/system.slice").is_dir():
+                if self._cgroup is None and (self._cgroup_root / "system.slice").is_dir():
                     self._cgroup = f"system.slice/docker-{cid}.scope"
-                self._cgroup_looked = True
-            # An unanswered id is not cached: the cidfile (or the daemon)
-            # may register the container a beat after ``docker run``'s
-            # client comes back (#59). The next access retries; once the
-            # id is known the answer is stable.
+            # Only a found cgroup is cached. An unanswered id — or, on a
+            # cgroupfs-driver host, an id that resolved before the daemon
+            # created ``docker/<id>`` (#61) — retries at the next access;
+            # the cidfile or the daemon may register either a beat after
+            # ``docker run``'s client comes back (#59). Once the cgroup is
+            # known the answer is stable.
+            self._cgroup_looked = self._cgroup is not None
         return self._cgroup
 
 
