@@ -13,6 +13,7 @@ from sutfixtures import GOLDEN, replay
 
 from mbench import sut, validate
 from mbench.cli import EXIT_INVALID, EXIT_OK, EXIT_USAGE, main
+from mbench.metrics import proc
 from mbench.report import render
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -772,3 +773,71 @@ def test_a_marker_background_skips_the_consistency_check() -> None:
         }
     )
     assert validate.run_errors(record) == []
+
+
+def test_a_disclosed_over_attribution_validates() -> None:
+    # #61: the runner already marks the over-attributed core null with a
+    # warning naming the overshoot — the record is honest, so the
+    # cross-check does not stamp it invalid too.
+    background = {
+        **_background(),
+        "cores": {"5": None, "6": 0.0},
+        "max": 0.0,
+        "tool_ticks": 100.0,  # busy_ticks is 60 — impossible, but disclosed
+        "warnings": [
+            "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+            "busy delta (30) by 70.0: the share cannot be told, the core is "
+            "marked unreadable"
+        ],
+    }
+    assert validate.run_errors(_run_record(background=background)) == []
+
+
+def test_the_runner_own_over_attribution_warning_validates() -> None:
+    # end to end: the record ``proc.account`` writes for an over-attributed
+    # core — warning text included — passes the cross-check, which pins the
+    # warning's phrasing to what validate recognises as a disclosure
+    probe = proc.Probe(user_hz=100)
+    snaps = [
+        proc.TaskSnap(0.1, {1: proc.TaskJiffies(50, 1, 100, 0, 5)}, None),
+        proc.TaskSnap(1.0, {1: proc.TaskJiffies(50, 1, 100, 100, 5)}, 1_000_000),
+    ]
+    rec = probe.account(
+        proc.StatSnap(0.0, {5: proc.CpuJiffies(0, 0)}),
+        proc.StatSnap(1.0, {5: proc.CpuJiffies(30, 170)}),
+        snaps,
+        [5],
+    )
+    assert rec["cores"] == {"5": None} and rec["warnings"]
+    assert validate.run_errors(_run_record(background=rec)) == []
+
+
+def test_an_excess_the_warnings_do_not_disclose_still_fails() -> None:
+    # a warning about another problem does not disclose the impossible
+    # tool_ticks, and neither does a warning covering only part of it
+    for warnings in (
+        ["cpu 5: /proc/stat counters went backwards (wrapped or reset)"],
+        [
+            "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+            "busy delta (30) by 70.0: the share cannot be told, the core is "
+            "marked unreadable"
+        ],
+    ):
+        background = {
+            **_background(),
+            "cores": {"5": None, "6": 0.0},
+            "tool_ticks": 200.0,  # 140 over busy: at most 70 disclosed
+            "warnings": warnings,
+        }
+        errors = validate.run_errors(_run_record(background=background))
+        assert errors and "tool_ticks" in errors[0], warnings
+
+
+def test_the_attribution_slack_pluralises_jiffy() -> None:
+    # the message says "1 jiffy" per recorded core of slack
+    two = {**_background(), "tool_ticks": 200.0}  # 2 cores -> 2 jiffies
+    errors = validate.run_errors(_run_record(background=two))
+    assert errors and "2 jiffies" in errors[0]
+    one = {**two, "cores": {"5": 0.02}}
+    errors = validate.run_errors(_run_record(background=one))
+    assert errors and "1 jiffy" in errors[0]

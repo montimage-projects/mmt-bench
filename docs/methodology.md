@@ -165,7 +165,8 @@ pinned and recorded.
   teardown. When the tool's attributed jiffies exceed a core's busy delta
   by more than ~1 jiffy — beyond jiffy quantization — that core's share is
   `null` with a warning, never a clean 0 % it cannot prove; `mbench
-  validate` cross-checks `tool_ticks <= busy_ticks` + that slack.
+  validate` cross-checks `tool_ticks <= busy_ticks` + that slack, minus the
+  excess a warned `null` core already discloses.
 - The performance governor is used only if Luong sets it, because it needs
   sudo.
 
