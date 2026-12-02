@@ -6,7 +6,7 @@ Both `REPORT.md` files were re-rendered with `mbench report` at bench commit `81
 
 ## Run
 
-- Bench commit: `703514f` (main, #58). It ran in one quiet window, 2026-12-02 10:56:52Z to 11:04:22Z, with the rerun at about 11:05Z.
+- Bench commit: `703514f` (main, #58). `sut.json` records the tree as dirty (`mbench_dirty: true`) only because of the uncommitted local-only `c-benign` entries in `corpus/manifest.yaml`, which never go into git. It ran in one quiet window, 2026-12-02 10:56:52Z to 11:04:22Z, with the rerun at about 11:05Z.
 - vLLM was stopped for the whole window: `vllm-qwen.service` and `vllm-health-watchdog.timer` were inactive. `sut.json` records `vllm stopped: True`.
 - Host settings:
   - CPU governor `performance`;
@@ -44,7 +44,7 @@ C-small and C-large are synthetic. They show how the engine scales and give the 
 ## Timing: what a pass measures
 
 - Gbit/s and Mpps divide the captured bytes and packets by the tool's own processing interval (`timing.basis: tool`, `processing_s`).
-- Container start-up, the rule load and teardown are excluded from that interval. They appear in `wall_s`, and `overhead_s` is their difference, about 0.25–0.35 s per pass.
+- Container start-up, the rule load and teardown are excluded from that interval. They appear in `wall_s`, and `overhead_s` is their difference, about 0.19–0.34 s per pass (0.185–0.341 s).
 - Passes are short. The median `processing_s` for each cell is listed below, in seconds, with the range over the 5 measured passes:
 
 | corpus | rules | threads | core | processing_s median (range) | wall_s median | alerts per pass |
@@ -86,7 +86,7 @@ C-small and C-large are synthetic. They show how the engine scales and give the 
 | c-large | r-all | 8 | X925 | 0.20 (0.19–0.26) | 0.50 | 0 |
 | c-large | r-all | 8 | A725 | 0.41 (0.36–0.43) | 0.69 | 0 |
 
-- C-small and C-large R-all passes last 0.2–11 s, and the R0 and R0b passes 0.06–0.4 s.
+- Over all measured passes, processing time ranges from 0.053 s to 10.84 s. C-small and C-large R-all passes last 0.19–10.84 s, and the R0 and R0b passes 0.053–0.39 s.
 - At these lengths, a few tens of milliseconds of scheduling noise moves a sub-second pass by several percent. That is the likely cause of the two flagged cells below.
 
 ## Variation and the rerun
@@ -108,9 +108,9 @@ C-small and C-large are synthetic. They show how the engine scales and give the 
   - `mpstat -P ALL 5` samples every 5 s, while most passes last under 2 s;
   - the harness itself works on the unpinned cores, so those cores are no clean reference.
 - What was measured:
-  - Host-wide busy time over the window was 11–18 %. The 19 production containers stayed up (the mmt stack, two kind clusters, MongoDB instances) and are unpinned. The production `mmt-probe` container was paused.
+  - Host-wide busy time over the window was 11–18 %. The 19 production containers stayed up (the mmt stack, two kind clusters, MongoDB instances) and are unpinned; `sut.json` counts 18 running, because Docker leaves the paused `mmt-probe` out of that count. The production `mmt-probe` container was paused.
   - On the cores a cell did not pin, mean busy time was 5.5–23 %, harness included.
 - Reading it:
   - Background on the pinned cores cannot be ruled out, so every cell should be read as possibly carrying some background.
-  - Run-to-run variation is low (34/36 cells at a CV of 5 % or less), and the headline's cycles per packet (10,351) match the 2026-11-28 dry run (10,216).
+  - Run-to-run variation is low (34/36 cells at a CV of 5 % or less), and the headline's median cycles per packet (10,301) match the 2026-11-28 dry run (10,216).
 - A cleaner answer needs per-core accounting during each pass. The harness has it since #59 (PR #60, then #61/#62): each measured pass now records the background share of its pinned cores. This run predates it.
