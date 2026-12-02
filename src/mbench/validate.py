@@ -24,6 +24,7 @@ Every problem is reported by the dotted path of the field, for example
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Iterator
@@ -521,7 +522,7 @@ def _validate_sweep_md(p: Path, text: str) -> Report:
 #: delta — the share this cross-check would flag again, already disclosed.
 _OVER_ATTRIBUTED = re.compile(
     r"cpu (\d+): the tool's attributed [\d.]+ jiffies exceed the core's "
-    r"busy delta \([\d.]+\) by ([\d.]+): the share cannot be told, "
+    r"busy delta \([\d.]+\) by (\d+(?:\.\d+)?): the share cannot be told, "
     r"the core is marked unreadable"
 )
 
@@ -533,17 +534,29 @@ def _disclosed_excess(background: dict[str, Any]) -> float:
     says by how much the attribution overshot that core's busy delta (#60).
     That much of the ``tool_ticks`` excess is distrusted but disclosed, so
     the cross-check only flags what the record leaves unexplained — an
-    honestly-warned record validates (#61).
+    honestly-warned record validates (#61). A disclosure binds to a core
+    the record itself marks ``null``, counted once: a warning naming an
+    absent or valued core, or repeating one already counted, explains
+    nothing away.
     """
     cores, warnings = background.get("cores"), background.get("warnings")
     if not isinstance(cores, dict) or not isinstance(warnings, list):
         return 0.0
     disclosed = 0.0
+    seen: set[str] = set()
     for w in warnings:
         if not isinstance(w, str):
             continue
         warned = _OVER_ATTRIBUTED.fullmatch(w)
-        if warned is not None and cores.get(warned.group(1)) is None:
+        if warned is None:
+            continue
+        core = warned.group(1)
+        if core in seen or core not in cores or cores[core] is not None:
+            continue
+        seen.add(core)
+        # an excess float() cannot parse discloses nothing — unreachable
+        # for the tightened capture, but never crash on a crafted record
+        with contextlib.suppress(ValueError):
             disclosed += float(warned.group(2))
     return disclosed
 
