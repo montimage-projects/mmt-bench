@@ -117,6 +117,21 @@ def test_median_iqr_and_cv_math() -> None:
     assert stats.gbps_cv == pytest.approx(1.5811388 / 3.0, rel=1e-4)
 
 
+def test_mpps_median_and_iqr_render_next_to_gbps() -> None:
+    # #64: the report's Mpps column carries the IQR like Gbit/s and
+    # cycles/pkt — #10 asked for all three as median + IQR.
+    run = _run("r.json", [1.0, 2.0, 3.0, 4.0, 5.0])
+    for p, v in zip(run.record["passes"][1:], [0.4, 0.5, 0.6, 0.7, 0.8], strict=True):
+        p["mpps"] = v
+    stats = render.cell_stats(run)
+    assert stats.mpps_median == pytest.approx(0.6)
+    assert stats.mpps_iqr == pytest.approx(0.2)
+    md = render.render({}, replay(), [run])
+    assert "| Mpps median (IQR) |" in md
+    row = next(r for r in md.splitlines() if "`r.json`" in r)
+    assert "0.6 (0.2)" in row
+
+
 def test_warmup_is_excluded_from_the_statistics() -> None:
     run = _run("r.json", [1.0, 1.0, 1.0], warmup_gbps=99.0)
     stats = render.cell_stats(run)
@@ -154,6 +169,7 @@ def test_a_boolean_detection_rate_is_not_a_rate() -> None:
     [
         ("gbps", "gbps_median"),
         ("mpps", "mpps_median"),
+        ("mpps", "mpps_iqr"),
         ("precision", "precision"),
         ("cycles_per_packet", "cpp_median"),
     ],

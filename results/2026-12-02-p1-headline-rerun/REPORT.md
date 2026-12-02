@@ -24,15 +24,15 @@ SUT `sha256:90d793738a3b738118eae410d2c1556b27ed65c99e1640418d967c66b93c9594`
 
 ## Results — Cortex-A725
 
-| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok | Gbit/s median (IQR) | Mpps median | cycles/pkt | CV % | background | detection | run |
+| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok | Gbit/s median (IQR) | Mpps median (IQR) | cycles/pkt | CV % | background | detection | run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| c-large | mmt-probe | r-all | recommended | 8 | 0-4,10-14 | Cortex-A725 | 5/5 | 2.788 (0.1271) | 0.232 | 7.115e+04 (1.144e+04) | 4.8% | — | — | `20261202T110516Z-001-mmt-probe-c-large-r-all-recommended-t8-c0-4_10-14.json` |
+| c-large | mmt-probe | r-all | recommended | 8 | 0-4,10-14 | Cortex-A725 | 5/5 | 2.788 (0.1271) | 0.232 (0.0106) | 7.115e+04 (1.144e+04) | 4.8% | — | — | `20261202T110516Z-001-mmt-probe-c-large-r-all-recommended-t8-c0-4_10-14.json` |
 
 ## Results — Cortex-X925
 
-| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok | Gbit/s median (IQR) | Mpps median | cycles/pkt | CV % | background | detection | run |
+| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok | Gbit/s median (IQR) | Mpps median (IQR) | cycles/pkt | CV % | background | detection | run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| c-large | mmt-probe | r-all | recommended | 8 | 5-9,15-19 | Cortex-X925 | 5/5 | 5.189 (0.1489) | 0.432 | 5.462e+04 (1.275e+04) | 10.5% ⚠ rerun | — | — | `20261202T110516Z-000-mmt-probe-c-large-r-all-recommended-t8-c5-9_15-19.json` |
+| c-large | mmt-probe | r-all | recommended | 8 | 5-9,15-19 | Cortex-X925 | 5/5 | 5.189 (0.1489) | 0.432 (0.0124) | 5.462e+04 (1.275e+04) | 10.5% ⚠ rerun | — | — | `20261202T110516Z-000-mmt-probe-c-large-r-all-recommended-t8-c5-9_15-19.json` |
 
 Median over the measured passes of each run; the warm-up pass is never counted. A cell flagged ⚠ rerun has a coefficient of variation over 5% (methodology: rerun before comparing). The verdict's Gbit/s interval is the order-statistic confidence interval for the median with its exact level at n ≥ 5 measured passes, else the range, labelled (methodology). Bytes are captured bytes — the pcap's incl_len, Ethernet header included, no wire overhead — and Gbit/s and Mpps divide them by the tool's own processing interval where it reports one (each pass's timing.basis says which). The background column is the largest background share a measured pass saw on its pinned cores — the /proc/stat jiffies burned there by anything but the tool — and `⚠ >5%` flags a cell over the methodology's 5 % background limit: rerun it before comparing. A pass too short to resolve the limit shows —, never a clean 0 % (each pass's background record says why).
 

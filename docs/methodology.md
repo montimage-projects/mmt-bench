@@ -294,12 +294,18 @@ attacks a tool missed.
 The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
 `rulesets/` and its decisions are these:
 
-- **R-all is 94 rules, not 95.** Upstream mmt-security has 95 XML rules, but
-  the pinned image builds the fork at commit `1efc1493ea1f8ad2…`, which
-  disabled DICOM rules 206 and 212 (`aeacbe0428`, false positives on benign
-  traffic). "All 95 rules" in the question means the 94 `.so` files the
-  image loads; `expect_rules: 94` in `rulesets/r-all.yaml` makes the harness
-  refuse to run if the extracted count differs.
+- **R-all is 94 rules, not 95.** The image the published P1 run records
+  pin (`mmt-bench/mmt-probe:local` @ `sha256:4f320591…`, mmt-probe
+  `7f4710d`, mmt-security `19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9`,
+  engine 1.2.22) builds the fork's 96 XML rules — the upstream 95 plus
+  the fork's own `57.syn_flood_rate` — of which DICOM rules 206 and 212
+  are disabled (`aeacbe0428` moved them out of `rules/` into
+  `rules/properties_all/`, false positives on benign traffic), so it
+  ships 94 `.so` files. The engine's "verifying 95 rules" adds builtin
+  rule 84, compiled into mmt-security rather than a `.so`. "All 95
+  rules" in the question means the 94 `.so` files the image loads;
+  `expect_rules: 94` in `rulesets/r-all.yaml` makes the harness refuse
+  to run if the extracted count differs.
 - **R0/R0b/R-all decompose the cost.** R0 = `security.enable = false`
   (probe only), R0b = engine on with zero rules (the engine's fixed cost),
   R-all = all 94 rules. R0 − R0b − R-all separates probe, engine and
@@ -309,8 +315,10 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   `security.enable = false`, and with the engine on but zero verified
   rules (empty rules dir; the same crash surfaced mid-packet when all
   rules were `exclude-rules`-ed or `rules-mask`-ed) — the snap-len
-  upstream bug the fork's `main` @ `5e6ca033` fixes
-  (#42), so the r0/r0b cells run; r-all runs.
+  upstream bug the fork fixes: the run's image pinned probe `7f4710d`
+  (the `intact-new-features` tip, since merged into `main`; the
+  Dockerfile now defaults to `main` @ `5e6ca033`, which carries the same
+  fix) (#42), so the r0/r0b cells run; r-all runs.
 - **C-benign** is a 1-h capture of the host's own traffic, taken by
   `tcpdump` inside the pinned `mmt-bench/tcpreplay:local` container —
   `docker run --net host --cap-add NET_RAW --cap-add NET_ADMIN` as the

@@ -1,12 +1,16 @@
 # R-all: every rule the pinned mmt-probe image ships — 94 .so files (#10).
 #
-# Why 94 and not the plan's 95: upstream mmt-security has 95 XML rules, but
-# the pinned fork (montimage/mmt-security @
-# 1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4, via commit aeacbe0428
-# "fix(rules): disable DICOM rules 206 and 212, false positives on benign
-# traffic (#27) (#37)") ships 94 — rules 206 and 212 are disabled and not
-# built. "All 95 rules" in the P1 question therefore means the 94 rules the
-# pinned image loads.
+# Why 94 and not the plan's 95: the pinned mmt-security fork
+# (montimage-projects/mmt-security @
+# 19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9) carries 96 XML rules — the
+# upstream 95 plus the fork's own 57.syn_flood_rate — of which DICOM
+# rules 206 and 212 are disabled: aeacbe0428 ("fix(rules): disable DICOM
+# rules 206 and 212, false positives on benign traffic (#27) (#37)")
+# moved them out of rules/ into rules/properties_all/, so they are never
+# built and the image ships 94 .so files. The engine still logs
+# "verifying 95 rules": its count adds builtin rule 84, compiled into
+# mmt-security rather than a .so. "All 95 rules" in the P1 question
+# therefore means the 94 rules the pinned image loads.
 #
 # The rules are not committed: extract them from the image with
 #   tools/docker/mmt-probe/extract-rules.sh
@@ -23,10 +27,10 @@ security:
 provenance:
   source: >-
     mmt-bench/mmt-probe:local image (sha256
-    2538981a230e177e15581d27e2d6554e87ed7ba5405422cc3c07761011dbe35a) —
-    mmt-probe fork main @
-    5e6ca033febc535c9eecb2c3b7985dfa0b88b281 and mmt-security fork commit
-    1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4; upstream 95 rules minus
-    DICOM rules 206 and 212, disabled in aeacbe0428
+    4f3205918b53b0f18019681f2149131c15f2acf1c3b9d4d38d479cd0b86671a8) —
+    the digest the published P1 run records hold — mmt-probe fork @
+    7f4710d9846c1654ca3555479394ed720556f340 and mmt-security fork commit
+    19be37cbcbe7ab716a8fbc4bcd062c41ea41e7e9 (engine 1.2.22); 96 XML
+    rules minus DICOM rules 206 and 212, disabled in aeacbe0428
   expect_rules: 94
   extract: tools/docker/mmt-probe/extract-rules.sh

@@ -596,6 +596,22 @@ def test_a_second_batch_report_covers_everything_before_it(
     assert main(["validate", str(directory / "REPORT.md")]) == EXIT_OK
 
 
+def test_a_report_without_the_mpps_iqr_is_stale(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # #64: the render check expects the Mpps IQR column — a report rendered
+    # before it landed is stale and fails.
+    directory = _results_dir(tmp_path)
+    _sut_file(directory)
+    _run_file(directory, BATCH1)
+    fresh = render.render_dir(directory)
+    assert "| Mpps median (IQR) |" in fresh
+    report = directory / "REPORT.md"
+    report.write_text(fresh.replace("Mpps median (IQR)", "Mpps median"), encoding="utf-8")
+    assert main(["validate", str(report)]) == EXIT_INVALID
+    assert "differs from a fresh render" in capsys.readouterr().out
+
+
 def test_a_stale_report_is_invalid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     directory = _results_dir(tmp_path)
     _sut_file(directory)
