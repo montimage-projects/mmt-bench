@@ -170,11 +170,11 @@ def test_a_multi_core_cpuset_reports_each_core() -> None:
     before = _stat(0, {0: (10, 90), 1: (10, 90), 2: (10, 90)})
     after = _stat(1.0, {0: (60, 240), 1: (40, 260), 2: (30, 270)})
     snaps = [
-        _snap(0.5, [_task(1, 30, 0), _task(2, 20, 1)]),
-        _snap(0.9, [_task(1, 55, 0), _task(2, 38, 1)], usage_usec=930_000),
+        _snap(0.5, [_task(1, 28, 0), _task(2, 18, 1)]),
+        _snap(0.9, [_task(1, 50, 0), _task(2, 30, 1)], usage_usec=800_000),
     ]
     rec = probe.account(before, after, snaps, [0, 1, 2])
-    # the tool's 55+38 ticks on cpu0/cpu1 hide inside their busy deltas
+    # the tool's 50+30 ticks sit at the edge of cpu0/cpu1's busy deltas
     # (clamped at 0); cpu2's 20 busy jiffies were all background
     assert rec["cores"] == {"0": 0.0, "1": 0.0, "2": 0.1}
     assert rec["max"] == 0.1
@@ -290,6 +290,72 @@ def test_an_idle_tool_leaves_every_busy_jiffy_as_background() -> None:
     assert rec["tool_ticks"] == 0.0
 
 
+def test_an_over_attributed_core_is_warned_not_a_clean_zero() -> None:
+    # adversarial A: the scaled attribution claims 100 tool jiffies on a
+    # core whose busy delta was 30 — a clamped 0 % could hide real
+    # background, so the core is marked unreadable instead (#60).
+    probe = _probe()
+    snaps = [
+        _snap(0.1, [_task(1, 0, 5)]),
+        _snap(1.0, [_task(1, 100, 5)], usage_usec=1_000_000),
+    ]
+    rec = probe.account(_stat(0, {5: (0, 0)}), _stat(1.0, {5: (30, 170)}), snaps, [5])
+    assert rec["cores"] == {"5": None}
+    assert rec["max"] is None
+    assert rec["over_limit"] is False
+    assert any("cpu 5" in w for w in rec["warnings"])
+
+
+def test_a_sub_jiffy_over_attribution_stays_quantization() -> None:
+    # ~1 jiffy of excess is expected noise (observed live: 2.6 > 2):
+    # the share clamps at 0 with no warning
+    probe = _probe()
+    snaps = [_snap(0.9, [_task(1, 10, 5)], usage_usec=306_000)]
+    rec = probe.account(_stat(0, {5: (0, 0)}), _stat(1.0, {5: (30, 170)}), snaps, [5])
+    # attributed 10 ticks scaled to usage's 30.6 -> excess 0.6 < 1 jiffy
+    assert rec["cores"] == {"5": 0.0}
+    assert rec["tool_ticks"] == 30.6
+    assert "warnings" not in rec
+
+
+def test_an_over_attributed_core_does_not_sink_the_others() -> None:
+    probe = _probe()
+    before = _stat(0, {0: (0, 0), 1: (0, 0)})
+    after = _stat(1.0, {0: (30, 170), 1: (50, 150)})
+    snaps = [
+        _snap(0.1, [_task(1, 0, 0), _task(2, 0, 1)]),
+        _snap(1.0, [_task(1, 100, 0), _task(2, 20, 1)], usage_usec=1_200_000),
+    ]
+    rec = probe.account(before, after, snaps, [0, 1])
+    # cpu0's attribution overshot (120·(100/120) > 30); cpu1's is real
+    assert rec["cores"] == {"0": None, "1": 0.15}  # (50 - 20) / 200
+    assert rec["max"] == 0.15
+    assert any("cpu 0" in w for w in rec["warnings"])
+
+
+def test_the_spread_basis_warns_on_over_attribution() -> None:
+    # adversarial D: cpu.stat's total spread over the busy cores can charge
+    # a core more than its delta — the same warning, on the coarser basis
+    probe = _probe()
+    before = _stat(0, {0: (0, 0), 1: (0, 0)})
+    after = _stat(2.0, {0: (10, 190), 1: (30, 170)})
+    snaps = [_snap(0.5, [], usage_usec=2_000_000)]  # 200 ticks vs 40 busy
+    rec = probe.account(before, after, snaps, [0, 1])
+    assert rec["basis"] == "proc_stat+cpu.stat"
+    assert rec["cores"] == {"0": None, "1": None}
+    assert len(rec["warnings"]) == 2
+    assert rec["max"] is None
+
+
+def test_the_max_is_rounded_like_the_cores() -> None:
+    probe = _probe()
+    snaps = [_snap(0.5, [_task(1, 0, 0)], usage_usec=0)]
+    rec = probe.account(_stat(0, {0: (0, 0)}), _stat(1.0, {0: (47, 103)}), snaps, [0])
+    # 47/150 = 0.31333... -> 0.3133, the same rounding the cores get
+    assert rec["cores"] == {"0": 0.3133}
+    assert rec["max"] == 0.3133
+
+
 # --- markers -----------------------------------------------------------------
 
 
@@ -324,6 +390,16 @@ def test_a_missing_cgroup_file_is_an_error_marker() -> None:
     rec = probe.account(_stat(0, {0: (0, 0)}), _stat(1.0, {0: (50, 150)}), [], [0], watch)
     assert rec["unavailable"] == "error"
     assert "cgroup" in rec["reason"]
+
+
+def test_a_pid_watch_reason_names_the_pid_source() -> None:
+    # a bare-process handle samples /proc/<pid>/task: the reason names the
+    # real source, not "the run container's cgroup" (#60)
+    probe = _probe()
+    watch = proc.Watch(source="pid")
+    rec = probe.account(_stat(0, {0: (0, 0)}), _stat(1.0, {0: (50, 150)}), [], [0], watch)
+    assert rec["unavailable"] == "error"
+    assert "pid" in rec["reason"] and "cgroup" not in rec["reason"]
 
 
 # --- the probe over real files -----------------------------------------------

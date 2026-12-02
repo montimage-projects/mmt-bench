@@ -29,6 +29,13 @@ the 5 % limit. Such a pass is ``resolved: false`` with its measured per-core
 shares kept for forensics and ``max: null`` — honestly short, never a clean
 0 %. An unresolved pass can still flag: ``over_limit`` holds when its
 measured max exceeds the limit by more than the resolution.
+
+Attribution can also overshoot: jiffy quantization (a task's last jiffies
+land on the sample that sees it next) or a coarse spread basis can charge a
+core more than its busy delta. Up to ~1 jiffy that is noise and the share
+clamps at 0; beyond it the attribution is not trusted — the core's share is
+``null`` with a warning, never a clean 0 % that real background could hide
+under.
 """
 
 from __future__ import annotations
@@ -56,6 +63,12 @@ DEFAULT_USER_HZ = 100
 #: How often the watcher samples the tool's tasks: often enough that a
 #: sub-second pass still gets a few samples, sparse enough not to load the host.
 DEFAULT_POLL_S = 0.02
+
+#: How far the tool's attributed jiffies may exceed a core's busy delta
+#: before the attribution is distrusted: ~1 jiffy of quantization is noise;
+#: more means the clamped 0 % could hide real background, so the core is
+#: warned instead.
+ATTRIBUTION_SLACK_TICKS = 1.0
 
 #: The sample list's bound: a pass longer than ~41 s at the default poll rate
 #: keeps its first sample (the base every delta needs) and the latest.
@@ -359,7 +372,7 @@ class Probe:
                 )
             return sut.unavailable(
                 "error",
-                "the tool's cpu was never sampled: the run container's cgroup "
+                f"the tool's cpu was never sampled: the run's {watch.source} "
                 "was unreadable through the pass",
             )
 
@@ -443,6 +456,15 @@ class Probe:
             if cpu not in total:
                 cores[str(cpu)] = None
                 continue
+            excess = tool.get(cpu, 0.0) - busy[cpu]
+            if excess > ATTRIBUTION_SLACK_TICKS:
+                warnings.append(
+                    f"cpu {cpu}: the tool's attributed {tool[cpu]:.1f} jiffies "
+                    f"exceed the core's busy delta ({busy[cpu]}) by {excess:.1f}: "
+                    "the share cannot be told, the core is marked unreadable"
+                )
+                cores[str(cpu)] = None
+                continue
             share = max(busy[cpu] - tool.get(cpu, 0.0), 0.0) / total[cpu]
             cores[str(cpu)] = round(share, 4)
             shares.append(share)
@@ -461,9 +483,13 @@ class Probe:
             "resolution": round(resolution, 6),
             "resolved": resolved,
             "cores": cores,
-            "max": measured_max if resolved or over else None,
+            "max": (
+                round(measured_max, 4) if measured_max is not None and (resolved or over) else None
+            ),
             "over_limit": over,
-            "tool_ticks": round(sum(tool.values()), 1),
+            # The tool's ticks on the pinned cores only — the same cores
+            # busy_ticks sums, so the two can be cross-checked.
+            "tool_ticks": round(sum(tool.get(cpu, 0.0) for cpu in cpuset), 1),
             "busy_ticks": busy_ticks,
         }
         if not resolved and not over:

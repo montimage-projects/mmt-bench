@@ -161,6 +161,11 @@ pinned and recorded.
   `max: null` and its measured per-core shares kept — honestly short, never
   a clean 0 %. An unresolved pass can still flag: `over_limit` holds when
   the measured max exceeds the limit by more than the resolution.
+- The window closes at the tool's exit, before its container's `--rm`
+  teardown. When the tool's attributed jiffies exceed a core's busy delta
+  by more than ~1 jiffy — beyond jiffy quantization — that core's share is
+  `null` with a warning, never a clean 0 % it cannot prove; `mbench
+  validate` cross-checks `tool_ticks <= busy_ticks` + that slack.
 - The performance governor is used only if Luong sets it, because it needs
   sudo.
 

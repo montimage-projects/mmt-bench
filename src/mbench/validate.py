@@ -38,6 +38,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 from mbench import sut
+from mbench.metrics import proc
 
 SUT_SCHEMA = "sut.schema.json"
 MANIFEST_SCHEMA = "corpus-manifest.schema.json"
@@ -515,17 +516,54 @@ def _validate_sweep_md(p: Path, text: str) -> Report:
     return report
 
 
+def _background_consistency(background: Any, path: str) -> list[str]:
+    """The cross-checks a schema cannot express on one pass's background record.
+
+    ``tool_ticks`` is the cpu attributed to the tool over the pinned cores;
+    beyond ~1 jiffy of slack per core it cannot exceed the window's
+    ``busy_ticks`` — a record that says otherwise is internally inconsistent
+    (#60 review: the over-attribution the runner warns and marks ``null``).
+    """
+    if not isinstance(background, dict) or "unavailable" in background:
+        return []
+    tool, busy = background.get("tool_ticks"), background.get("busy_ticks")
+    if not (
+        isinstance(tool, int | float)
+        and not isinstance(tool, bool)
+        and isinstance(busy, int | float)
+        and not isinstance(busy, bool)
+    ):
+        return []  # the schema's own check reports the shape
+    cores = background.get("cores")
+    slack = proc.ATTRIBUTION_SLACK_TICKS * max(len(cores) if isinstance(cores, dict) else 0, 1)
+    if tool > busy + slack:
+        return [
+            f"{path}: tool_ticks {tool} exceeds busy_ticks {busy} by more than "
+            f"{slack:g} jiffy of attribution slack"
+        ]
+    return []
+
+
 def run_errors(record: Any) -> list[str]:
     """Every reason ``record``'s own fields fail the run schema; empty if none.
 
     The schema only constrains what the runner may add to a pass —
     ``background`` (#59) today — so old records without the field still
-    validate; the strict check remains the embedded run-scope SUT.
+    validate; the strict check remains the embedded run-scope SUT. Beyond the
+    schema, a background record's ``tool_ticks`` must not exceed the window's
+    busy jiffies by more than the per-core attribution slack (#60).
     """
     validator = Draft202012Validator(schema(RUN_SCHEMA))
-    return sorted(
+    errors = sorted(
         {describe(leaf) for error in validator.iter_errors(record) for leaf in _leaf_errors(error)}
     )
+    if isinstance(record, dict) and isinstance(record.get("passes"), list):
+        for i, p in enumerate(record["passes"]):
+            if isinstance(p, dict):
+                errors.extend(
+                    _background_consistency(p.get("background"), f"passes[{i}].background")
+                )
+    return sorted(errors)
 
 
 def _validate_run(p: Path, data: Any) -> Report:

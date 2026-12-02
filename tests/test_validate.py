@@ -744,3 +744,31 @@ def test_a_malformed_background_is_reported(tmp_path: Path) -> None:
         errors = validate.run_errors(_run_record(background=bad))
         assert errors, f"{bad}: expected schema errors"
         assert all("passes[0].background" in e for e in errors), errors
+
+
+def test_tool_ticks_beyond_the_attribution_slack_is_reported() -> None:
+    # #60: the runner warns + nulls a core the attribution overshoots; a
+    # record whose tool_ticks still exceeds busy_ticks + slack (~1 jiffy
+    # per core) is internally inconsistent.
+    background = {**_background(), "tool_ticks": 200.0}  # busy_ticks is 60
+    errors = validate.run_errors(_run_record(background=background))
+    assert errors and "tool_ticks" in errors[0]
+
+
+def test_tool_ticks_within_the_slack_validates() -> None:
+    # 60 busy ticks over a 2-core record: up to 62 tool ticks of slack
+    for tool_ticks in (60.0, 62.0):
+        background = {**_background(), "tool_ticks": tool_ticks}
+        assert validate.run_errors(_run_record(background=background)) == [], tool_ticks
+    background = {**_background(), "tool_ticks": 62.1}
+    assert validate.run_errors(_run_record(background=background))
+
+
+def test_a_marker_background_skips_the_consistency_check() -> None:
+    record = _run_record(
+        background={
+            "unavailable": "error",
+            "reason": "the tool's cpu was never sampled",
+        }
+    )
+    assert validate.run_errors(record) == []

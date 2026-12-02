@@ -109,7 +109,7 @@
           "type": "boolean"
         },
         "tool_ticks": {
-          "description": "The cpu attributed to the tool inside the window, in jiffies.",
+          "description": "The cpu attributed to the tool on the pinned cores inside the window, in jiffies.",
           "type": "number",
           "minimum": 0
         },
