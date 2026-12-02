@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from mbench.adapters.base import Adapter, Alert, Counters, ProcessHandle, Ruleset
-from mbench.metrics import perf
+from mbench.metrics import perf, proc
 
 
 def tmpfs_mounts(mounts_text: str | None = None) -> list[Path]:
@@ -73,6 +73,7 @@ class Outcome:
     alerts: list[Alert] | None = None
     detail: str = ""  # why a non-ok pass failed
     perf: dict[str, object] | None = None  # the pass's perf stat record (#10)
+    background: dict[str, object] | None = None  # per-core background load (#59)
     timing: dict[str, object] | None = None
     expected_packets: int | None = None
 
@@ -155,6 +156,7 @@ def run_pass(
     expected_packets: int | None = None,
     clock: Callable[[], float] = time.monotonic,
     perf_probe: perf.Probe | None = None,
+    bg_probe: proc.Probe | None = None,
 ) -> Outcome:
     """One measured pass: prepare, run under the timeout, read the outputs.
 
@@ -163,7 +165,10 @@ def run_pass(
     tool's own process is timed: ``prepare`` is harness work. With
     ``perf_probe`` the tool's runtime is wrapped in a ``perf stat`` session
     on the pass's cores: cycles and instructions burned over exactly the
-    measured window, or the probe's unavailable marker.
+    measured window, or the probe's unavailable marker. ``bg_probe`` brackets
+    the pass with ``/proc/stat`` per-cpu snapshots and samples the tool's
+    tasks through the window: the background share of each pinned core, or
+    the marker saying why the pass cannot say (#59).
 
     A pass that exits 0 is still not a measurement when the tool's own
     output says otherwise — an abnormal exit it masked, or a packet count
@@ -172,16 +177,40 @@ def run_pass(
     """
     adapter.prepare(ruleset, config_profile, workdir)
     start = clock()
+    stat_before = bg_probe.stat() if bg_probe is not None else None
     handle: ProcessHandle | None = None
     session: perf._Session | None = None
+    watch: proc.Watch | None = None
     perf_record: dict[str, object] | None = (
         perf_probe.unavailable if perf_probe is not None else None
     )
+    bg_record: dict[str, object] | None = None
     exited = False
+
+    def _finish_bg() -> None:
+        """Stop the task sampling and close the background window (once)."""
+        nonlocal watch, bg_record
+        if bg_probe is None or bg_record is not None:
+            return
+        assert stat_before is not None  # sampled when bg_probe is not None
+        bg_record = bg_probe.record(stat_before, watch, cpuset)
+        watch = None
+
     try:
         handle = adapter.run_offline(pcap, threads, cpuset)
+        cgroup = getattr(handle, "cgroup", None) if (perf_probe or bg_probe) else None
         if perf_probe is not None:
-            session = perf_probe.start(cpuset, getattr(handle, "cgroup", None))
+            session = perf_probe.start(cpuset, cgroup)
+        if bg_probe is not None and cpuset:
+            # The container's cgroup appears a beat after docker run
+            # returns — resolve it lazily so the watcher finds it as it
+            # comes up (#59).
+            get_cgroup = (
+                (lambda: getattr(handle, "cgroup", None))
+                if isinstance(getattr(type(handle), "cgroup", None), property)
+                else cgroup
+            )
+            watch = bg_probe.watch(cgroup=get_cgroup, pid=getattr(handle, "pid", None))
         returncode = handle.wait(timeout_s)
         exited = True
     except subprocess.TimeoutExpired:
@@ -194,7 +223,14 @@ def run_pass(
             detail += f" (kill failed: {type(exc).__name__}: {exc})"
         if perf_probe is not None and session is not None:
             perf_record = perf_probe.record(session, None)
-        return Outcome("timeout", clock() - start, detail=detail, perf=perf_record)
+        _finish_bg()
+        return Outcome(
+            "timeout",
+            clock() - start,
+            detail=detail,
+            perf=perf_record,
+            background=bg_record,
+        )
     except BaseException as exc:
         detail = f"{type(exc).__name__}: {exc}"
         try:
@@ -205,8 +241,11 @@ def run_pass(
             detail += f" (kill failed: {type(kill_exc).__name__}: {kill_exc})"
         if perf_probe is not None and session is not None:
             perf_record = perf_probe.record(session, None)
+        _finish_bg()
         if isinstance(exc, Exception):
-            return Outcome("error", clock() - start, detail=detail, perf=perf_record)
+            return Outcome(
+                "error", clock() - start, detail=detail, perf=perf_record, background=bg_record
+            )
         raise
     finally:
         # A started tool is dead on every non-normal exit — a failed kill
@@ -220,12 +259,20 @@ def run_pass(
         if session is not None and perf_probe is not None and not exited:
             with contextlib.suppress(Exception):
                 perf_probe.record(session, None)
+        # The sampling thread never outlives its pass either: the last
+        # sample before the tool exited bounds the window's background.
+        _finish_bg()
     wall_s = clock() - start
     if returncode != 0:
         if perf_probe is not None and session is not None:
             perf_record = perf_probe.record(session, None)
         return Outcome(
-            "error", wall_s, returncode, detail=f"exit status {returncode}", perf=perf_record
+            "error",
+            wall_s,
+            returncode,
+            detail=f"exit status {returncode}",
+            perf=perf_record,
+            background=bg_record,
         )
     try:
         counters = adapter.counters()
@@ -239,6 +286,7 @@ def run_pass(
             returncode,
             detail=f"outputs unreadable: {type(exc).__name__}: {exc}",
             perf=perf_record,
+            background=bg_record,
         )
     timing, problem = _timing(counters, wall_s)
     problems = _integrity(counters, expected_packets)
@@ -255,6 +303,7 @@ def run_pass(
         alerts,
         detail="; ".join(problems),
         perf=perf_record,
+        background=bg_record,
         timing=timing,
         expected_packets=expected_packets,
     )

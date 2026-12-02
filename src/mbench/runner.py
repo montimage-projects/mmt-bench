@@ -72,7 +72,7 @@ from mbench import hostsrc, sut, truth, validate
 from mbench.adapters import ADAPTERS
 from mbench.adapters.base import Adapter, Json
 from mbench.matrix import Campaign, Cell
-from mbench.metrics import perf
+from mbench.metrics import perf, proc
 from mbench.modes import offline
 
 #: Where results go, relative to the working directory.
@@ -410,6 +410,8 @@ def _pass_record(
         record["expected_packets"] = outcome.expected_packets
     if outcome.perf is not None:
         record["perf"] = outcome.perf
+    if outcome.background is not None:
+        record["background"] = outcome.background
     if outcome.status != "ok":
         record["detail"] = outcome.detail
         return record
@@ -446,6 +448,7 @@ def run_cell(
     clock: Callable[[], datetime] = utcnow,
     monotonic: Callable[[], float] = time.monotonic,
     perf_probe: perf.Probe | None = None,
+    bg_probe: proc.Probe | None = None,
     harness_cpuset: Sequence[int] = (),
 ) -> dict[str, Json]:
     """Run one matrix cell: one warm-up pass, then ``repeats`` measured ones.
@@ -477,8 +480,9 @@ def run_cell(
             # counters must equal — a mismatch invalidates the pass (B2).
             expected_packets=cell.corpus.packets,
             # The warm-up warms caches; cycles/pkt belongs to the measured
-            # passes only.
+            # passes only, and so does their background accounting.
             perf_probe=perf_probe if kind == "measured" else None,
+            bg_probe=bg_probe if kind == "measured" else None,
         )
         passes.append(_pass_record(kind, n, outcome, cell.corpus.truth, adapter.name))
         if outcome.status == "invalid":
@@ -739,6 +743,7 @@ def run_campaign(
     tmpfs: Path | bool | None = None,
     work_root: Path | None = None,
     perf_probe: perf.Probe | None = None,
+    bg_probe: proc.Probe | None = None,
     pin_harness: bool = False,
     docker_run: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]] | None = None,
     out: Callable[[str], None] = print,
@@ -756,7 +761,9 @@ def run_campaign(
     auto-detects, a :class:`Path` forces one, ``False`` disables tmpfs
     staging (recorded as ``tmpfs: false``). ``perf_probe`` wraps each pass
     in ``perf stat`` (the default probes this host once when the campaign
-    asks ``perf: true``; nothing is recorded otherwise). ``pin_harness``
+    asks ``perf: true``; nothing is recorded otherwise). ``bg_probe``
+    accounts each measured pass's per-core background load (the default
+    reads this host's ``/proc`` and cgroup tree; #59). ``pin_harness``
     pins the harness process to the cpus the cell's tool does not use,
     restored when the campaign ends. ``docker_run`` runs docker commands —
     the real CLI by default — for the quiet-host ``mmt-probe`` pause
@@ -811,6 +818,7 @@ def run_campaign(
                     raise pause_pending[0]
 
             probe = perf_probe or (perf.Probe() if campaign.perf else None)
+            bg = bg_probe if bg_probe is not None else proc.Probe()
             if campaign.perf and probe is not None and probe.unavailable is not None:
                 for line in perf.enable_note(probe.unavailable, probe.paranoid):
                     out(line)
@@ -896,6 +904,7 @@ def run_campaign(
                                 clock=clock,
                                 monotonic=monotonic,
                                 perf_probe=probe,
+                                bg_probe=bg,
                                 harness_cpuset=harness_cpus,
                             )
                         except BaseException as exc:

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from mbench import sut
 from mbench.adapters.base import Json
+from mbench.metrics.proc import BACKGROUND_LIMIT
 
 #: The rerun flag of docs/methodology.md: a cell whose coefficient of
 #: variation over its measured passes exceeds this is flagged.
@@ -68,6 +69,10 @@ class CellStats:
     cpp_iqr: float | None = None
     detection_rate: float | None = None
     precision: float | None = None
+    bg_max: float | None = None  # largest per-core background share a pass saw (#59)
+    bg_over: bool = False  # a measured pass went over the methodology's 5 % limit
+    bg_unknown: int = 0  # measured passes too short to resolve the limit
+    bg_markers: tuple[str, ...] = ()  # why passes could not account background
 
 
 def _is_num(value: Json) -> bool:
@@ -169,6 +174,25 @@ def cell_stats(run: RunFile) -> CellStats:
         for p in ok
         if isinstance(p.get("perf"), dict) and _is_num(p["perf"].get("cycles_per_packet"))
     ]
+    # Per-core background over the measured passes — counted on every
+    # measured pass, ok or not: a noisy pass under a broken tool still
+    # says the window was polluted. ``max`` null means "unresolvable".
+    bg_maxes: list[float] = []
+    bg_over = False
+    bg_unknown = 0
+    bg_markers: set[str] = set()
+    for p in measured:
+        bg = p.get("background")
+        if not isinstance(bg, dict):
+            continue
+        if "unavailable" in bg:
+            bg_markers.add(f"{bg['unavailable']}: {bg.get('reason', '')}")
+            continue
+        if _is_num(bg.get("max")):
+            bg_maxes.append(float(bg["max"]))
+            bg_over = bg_over or bg.get("over_limit") is True
+        else:
+            bg_unknown += 1
     return CellStats(
         run=run,
         measured=measured,
@@ -182,6 +206,10 @@ def cell_stats(run: RunFile) -> CellStats:
         cpp_iqr=_iqr(cpps),
         detection_rate=_median(rates),
         precision=_median(precisions),
+        bg_max=max(bg_maxes, default=None),
+        bg_over=bg_over,
+        bg_unknown=bg_unknown,
+        bg_markers=tuple(sorted(bg_markers)),
     )
 
 
@@ -415,14 +443,21 @@ def _results_table(cells: list[CellStats]) -> list[str]:
     """The results table of one core-type series (or of the whole report)."""
     lines = [
         "| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok "
-        "| Gbit/s median (IQR) | Mpps median | cycles/pkt | CV % | detection | run |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Gbit/s median (IQR) | Mpps median | cycles/pkt | CV % | background | detection "
+        "| run |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | "
+        "--- | --- |",
     ]
     for stats in cells:
         cell = stats.run.record.get("cell", {})
         corpus = cell.get("corpus", {})
         cv = stats.gbps_cv
         cv_flag = f"{cv:.1%} ⚠ rerun" if cv is not None and cv > CV_FLAG else _fmt(cv, "{:.1%}")
+        bg_flag = (
+            f"{stats.bg_max:.1%}" + (" ⚠ >5%" if stats.bg_over else "")
+            if stats.bg_max is not None
+            else "—"
+        )
         cpp = (
             f"{_fmt(stats.cpp_median, '{:.4g}')} ({_fmt(stats.cpp_iqr, '{:.4g}')})"
             if stats.cpp_median is not None
@@ -430,7 +465,8 @@ def _results_table(cells: list[CellStats]) -> list[str]:
         )
         lines.append(
             "| {corpus} | {tool} | {ruleset} | {profile} | {threads} | {cpuset} | {core} | "
-            "{ok}/{n} | {gbps} ({iqr}) | {mpps} | {cpp} | {cv} | {det} | `{run}` |".format(
+            "{ok}/{n} | {gbps} ({iqr}) | {mpps} | {cpp} | {cv} | {bg} | {det} | "
+            "`{run}` |".format(
                 corpus=corpus.get("label", "?"),
                 tool=cell.get("tool", "?"),
                 ruleset=cell.get("ruleset", {}).get("id", "?"),
@@ -445,6 +481,7 @@ def _results_table(cells: list[CellStats]) -> list[str]:
                 mpps=_fmt(stats.mpps_median),
                 cpp=cpp,
                 cv=cv_flag,
+                bg=bg_flag,
                 det=_detected(stats),
                 run=stats.run.name,
             )
@@ -540,7 +577,13 @@ def render(
         "range, labelled (methodology). Bytes are captured bytes — the "
         "pcap's incl_len, Ethernet header included, no wire overhead — and "
         "Gbit/s and Mpps divide them by the tool's own processing interval "
-        "where it reports one (each pass's timing.basis says which).",
+        "where it reports one (each pass's timing.basis says which). The "
+        "background column is the largest background share a measured pass "
+        "saw on its pinned cores — the /proc/stat jiffies burned there by "
+        "anything but the tool — and `⚠ >5%` flags a cell over the "
+        "methodology's 5 % background limit: rerun it before comparing. A "
+        "pass too short to resolve the limit shows —, never a clean 0 % "
+        "(each pass's background record says why).",
         "",
     ]
     wall_based = [
@@ -587,6 +630,19 @@ def render(
             "whole pinned cpuset",
             "",
         ]
+    bg_unknown = sum(stats.bg_unknown for stats in cells)
+    if bg_unknown:
+        out += [
+            f"- {bg_unknown} measured pass(es) were too short to resolve the "
+            f"{BACKGROUND_LIMIT:.0%} background limit: a window under "
+            "1/(limit·USER_HZ) s — ~0.2 s at USER_HZ 100 — counts less than "
+            "a jiffy of error margin; their records keep the per-core "
+            "shares with `max: null`",
+            "",
+        ]
+    bg_markers = sorted({marker for stats in cells for marker in stats.bg_markers})
+    if bg_markers:
+        out += ["- background accounting unavailable — " + "; ".join(bg_markers), ""]
     if invalid or failed:
         out += ["## Invalid and failed runs", ""]
         out += ["| run | status | detail |", "| --- | --- | --- |"]

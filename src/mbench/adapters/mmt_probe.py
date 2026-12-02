@@ -371,7 +371,6 @@ class _Container:
         cannot say (the perf session then falls back to the cpuset).
         """
         if not self._cgroup_looked:
-            self._cgroup_looked = True
             found = self.docker.run(["inspect", "-f", "{{.Id}}", self.name], timeout=30)
             cid = found.stdout.decode("utf-8", "replace").strip()
             if found.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", cid):
@@ -386,6 +385,11 @@ class _Container:
                 # up; accept it unseen on cgroup v2 hosts.
                 if self._cgroup is None and Path("/sys/fs/cgroup/system.slice").is_dir():
                     self._cgroup = f"system.slice/docker-{cid}.scope"
+                self._cgroup_looked = True
+            # A refused inspect is not cached: the daemon may not have
+            # registered the container yet — ``docker run``'s client comes
+            # back before the container exists (#59). The next access
+            # retries; once the id is known the answer is stable.
         return self._cgroup
 
 

@@ -640,3 +640,107 @@ def test_an_other_markdown_file_is_not_a_report(
     path.write_text("# notes\n", encoding="utf-8")
     assert main(["validate", str(path)]) == EXIT_INVALID
     assert "not valid JSON" in capsys.readouterr().out
+
+
+# --- the run record's own fields (#59) ----------------------------------------
+
+
+def _run_scope_sut() -> dict[str, Any]:
+    """A minimal valid run-scope SUT to embed in a run record."""
+    record = golden()
+    record["scope"] = "run"
+    record["tools"] = [
+        {
+            "name": "mmt-probe",
+            "version": "1.6.0",
+            "image": {"ref": "mmt-probe", "digest": "sha256:" + "a" * 64},
+            "version_strings": {"mmt-dpi": "1.10.3"},
+            "build_flags": {},
+            "ruleset": {"id": "R-all", "sha256": "b" * 64},
+            "config": {"sha256": "c" * 64, "content": "probe.conf"},
+        }
+    ]
+    record["harness"]["run"] = {"start": "2026-11-20T22:00:00Z", "end": "2026-11-20T22:01:00Z"}
+    record["harness"]["pcaps"] = [{"name": "c-small", "sha256": "d" * 64}]
+    record["container_runtime"]["limits"]["per_run"] = {
+        "cpu_max": "200000 100000",
+        "memory_max": "8589934592",
+        "cpuset_cpus": "5",
+    }
+    return rehash(record)
+
+
+def _run_record(**pass_fields: Any) -> dict[str, Any]:
+    measured = {"kind": "measured", "n": 1, "status": "ok", "wall_s": 1.0}
+    measured.update(pass_fields)
+    return {
+        "schema_version": 1,
+        "cell": {"index": 0},
+        "status": "ok",
+        "passes": [measured],
+        "sut": _run_scope_sut(),
+    }
+
+
+def _background() -> dict[str, Any]:
+    return {
+        "basis": "proc_stat+task_cpu+cpu.stat",
+        "user_hz": 100,
+        "window_s": 1.2,
+        "window_ticks": 200,
+        "resolution": 0.005,
+        "resolved": True,
+        "cores": {"5": 0.02, "6": 0.0},
+        "max": 0.02,
+        "over_limit": False,
+        "tool_ticks": 40.0,
+        "busy_ticks": 60,
+    }
+
+
+def test_a_run_record_without_background_validates(tmp_path: Path) -> None:
+    path = write(tmp_path, _run_record(), "x.json")
+    report = validate.validate_file(path)
+    assert report.errors == []
+    assert report.summary == "status ok, 1/1 measured passes ok"
+
+
+def test_a_background_field_validates(tmp_path: Path) -> None:
+    record = _run_record(background=_background())
+    assert validate.run_errors(record) == []
+    path = write(tmp_path, record, "x.json")
+    assert validate.validate_file(path).errors == []
+
+
+def test_a_background_marker_validates(tmp_path: Path) -> None:
+    record = _run_record(
+        background={
+            "unavailable": "not_applicable",
+            "reason": "the cell is unpinned: there are no dedicated cores to account",
+        }
+    )
+    assert validate.run_errors(record) == []
+
+
+def test_an_unresolved_background_validates() -> None:
+    background = _background()
+    background["window_ticks"] = 6
+    background["resolution"] = 0.166667
+    background["resolved"] = False
+    background["max"] = None
+    background["reason"] = "a window of 6 jiffies cannot resolve the 5% limit"
+    record = _run_record(background=background)
+    assert validate.run_errors(record) == []
+
+
+def test_a_malformed_background_is_reported(tmp_path: Path) -> None:
+    for bad in (
+        {**_background(), "cores": {"5": "high"}},
+        {**_background(), "max": 1.5},
+        {k: v for k, v in _background().items() if k != "resolved"},
+        {**_background(), "basis": "guesswork"},
+        {"unavailable": "not_supported"},  # a marker without its reason
+    ):
+        errors = validate.run_errors(_run_record(background=bad))
+        assert errors, f"{bad}: expected schema errors"
+        assert all("passes[0].background" in e for e in errors), errors

@@ -137,6 +137,30 @@ pinned and recorded.
   The runbook's CAP_PERFMON path needs the container's binary on an
   `exec`-able mount — a `nosuid`/`noexec` home directory or tmpfs makes the
   capability file attribute a no-op, so put it on a root filesystem mount.
+- Every measured pass records the **background share** of its pinned cores —
+  the CPU burned there by anything but the tool (#59). The pass brackets the
+  window with `/proc/stat`'s per-cpu jiffies (right before and right after
+  the tool runs) and subtracts the tool's own time, attributed per core from
+  its container's cgroup: `cgroup.procs` lists the thread groups, and each
+  task's `utime`+`stime` deltas between `/proc/<tgid>/task/<tid>/stat`
+  samples land on the `processor` the later sample saw it on. A cgroup v2
+  scope is torn down with the container, so a helper thread samples through
+  the pass rather than once at the end. The attribution is scaled to the
+  cgroup's `cpu.stat` `usage_usec` — the authoritative total, which also
+  covers tasks that died between samples — or, when the tasks were never
+  readable but `cpu.stat` was, spread over the busy cores; a bare-process
+  handle is read through `/proc/<pid>/task` instead, unscaled. The pass
+  records per-core shares and the max, and the `basis` field names the
+  attribution used. A handle exposing neither cgroup nor pid leaves an
+  `unavailable` marker — never a fabricated 0 %. `mpstat -P ALL` could not
+  answer this: its interval cannot see 0.06–2 s passes.
+- Jiffy granularity sets the resolution: one jiffy of misattribution is
+  `1/window_ticks` of share, and a jiffy is 1/USER_HZ s (100 Hz on every
+  bench host). A window under `1/0.05` jiffies — 20 ticks, ~0.2 s — cannot
+  resolve the 5 % limit: the pass is recorded `resolved: false` with
+  `max: null` and its measured per-core shares kept — honestly short, never
+  a clean 0 %. An unresolved pass can still flag: `over_limit` holds when
+  the measured max exceeds the limit by more than the resolution.
 - The performance governor is used only if Luong sets it, because it needs
   sudo.
 
@@ -147,6 +171,10 @@ pinned and recorded.
   NumPy default (Hyndman–Fan type 7).
 - A cell whose coefficient of variation (CV) is **above 5 %** is flagged for
   a rerun. CV uses the *sample* standard deviation (n−1 denominator).
+- A cell with **more than 5 % background** on its pinned cores in any
+  measured pass is flagged for a rerun (`⚠ >5%` in the report): load the
+  tool did not cause made the number — the accounting is in
+  [Pinning](#pinning).
 - The verdict's interval for the median is the **order-statistic confidence
   interval**: `[x_(k), x_(n−k+1)]` over the cell's measured passes, choosing
   the widest `k` whose exact level reaches 95 %, or `[x_(1), x_(n)]` when
