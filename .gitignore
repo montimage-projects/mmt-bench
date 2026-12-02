@@ -26,8 +26,13 @@ corpus/data/
 # Local-only output: tool-comparison reports stay here until they pass a
 # licence and fairness review (AGENTS.md, design decision 1).
 local/
-# Run results: append-only host records, never committed (AGENTS.md).
-results/
+# Run results: append-only host records. They stay local unless Luong decides
+# to publish a campaign; each published directory is listed here, after a
+# host-identifier scan (results/README.md).
+results/*
+!results/README.md
+!results/2026-12-02-p1-headline/
+!results/2026-12-02-p1-headline-rerun/
 
 # Editors and OS
 .idea/
