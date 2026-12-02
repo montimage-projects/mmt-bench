@@ -447,3 +447,108 @@ def test_at_five_passes_the_level_is_exactly_93_75() -> None:
     assert interval is not None
     assert interval[:2] == (1.0, 5.0)
     assert "93.75%" in interval[2]
+
+
+# --- background-load column (#59) -------------------------------------------
+
+
+def _bg(
+    max_share: float | None,
+    *,
+    over: bool = False,
+    resolved: bool = True,
+    cores: dict[str, float | None] | None = None,
+    warnings: list[str] | None = None,
+) -> dict[str, Any]:
+    """A pass's background record as the runner writes it."""
+    rec: dict[str, Any] = {
+        "basis": "proc_stat+task_cpu+cpu.stat",
+        "user_hz": 100,
+        "window_s": 1.0,
+        "window_ticks": 200,
+        "resolution": 0.005,
+        "resolved": resolved,
+        "cores": cores if cores is not None else {"0": max_share},
+        "max": max_share,
+        "over_limit": over,
+        "tool_ticks": 40.0,
+        "busy_ticks": 60,
+    }
+    if not resolved:
+        rec["reason"] = "a window of 6 jiffies cannot resolve the 5% limit"
+    if warnings is not None:
+        rec["warnings"] = warnings
+    return rec
+
+
+def test_the_background_column_shows_the_max_share() -> None:
+    run = _run("r.json", [1.0, 2.0])
+    run.record["passes"][1]["background"] = _bg(0.02)
+    run.record["passes"][2]["background"] = _bg(0.013)
+    md = render.render({}, replay(), [run])
+    row = next(r for r in md.splitlines() if r.startswith("| c-small"))
+    assert "| 2.0% |" in row
+    assert "⚠ >5%" not in row
+
+
+def test_an_over_limit_cell_is_flagged() -> None:
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(0.2, over=True)
+    md = render.render({}, replay(), [run])
+    row = next(r for r in md.splitlines() if r.startswith("| c-small"))
+    assert "| 20.0% ⚠ >5% |" in row
+    assert "methodology's 5 % background limit" in md
+
+
+def test_a_marker_and_an_unresolvable_pass_show_dash_with_footnotes() -> None:
+    run = _run("r.json", [1.0, 2.0])
+    run.record["passes"][1]["background"] = {
+        "unavailable": "not_supported",
+        "reason": "the run handle exposes no cgroup or pid",
+    }
+    run.record["passes"][2]["background"] = _bg(None, resolved=False)
+    md = render.render({}, replay(), [run])
+    row = next(r for r in md.splitlines() if r.startswith("| c-small"))
+    fields = row.split("|")
+    assert fields[13].strip() == "—"
+    assert "1 measured pass(es) were too short to resolve" in md
+    assert "background accounting unavailable — not_supported" in md
+
+
+def test_a_boolean_max_is_not_a_share() -> None:
+    # the bool-quirk guard applies to background.max too; a resolved pass
+    # is still not "too short" — it is malformed, not unresolvable
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(True)
+    stats = render.cell_stats(run)
+    assert stats.bg_max is None
+    assert stats.bg_unknown == 0
+
+
+def test_a_warned_only_pass_surfaces_its_warnings_not_too_short() -> None:
+    # #60: a resolved pass whose cores all warned keeps max: null — it is
+    # not "too short"; its warnings carry the real cause.
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(
+        None,
+        cores={"5": None},
+        warnings=["cpu 5: the tool's attributed 100.0 jiffies exceed the busy delta"],
+    )
+    stats = render.cell_stats(run)
+    assert stats.bg_unknown == 0
+    md = render.render({}, replay(), [run])
+    assert "were too short to resolve" not in md
+    assert "background accounting warnings — cpu 5" in md
+
+
+def test_an_unresolved_warned_pass_still_counts_as_too_short() -> None:
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(
+        None, resolved=False, warnings=["cpu 0: /proc/stat counters did not advance"]
+    )
+    stats = render.cell_stats(run)
+    assert stats.bg_unknown == 1
+    assert stats.bg_warnings == ("cpu 0: /proc/stat counters did not advance",)
+    md = render.render({}, replay(), [run])
+    assert "1 measured pass(es) were too short to resolve" in md
+    assert "background accounting warnings — cpu 0" in md

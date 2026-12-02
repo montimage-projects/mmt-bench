@@ -10,7 +10,11 @@ file (#26, ``<pcap>.truth.json``) against
 ``campaigns/<name>.yaml``) against ``src/mbench/schemas/campaign.schema.json``
 plus checks a schema cannot express (known tools, resolved corpus labels),
 and a results directory's ``REPORT.md`` or ``REPORT-<batch>.md`` (#9) against
-a fresh render over its own batch's run files. A ``SWEEP.json`` summary of
+a fresh render over its own batch's run files. A ``runs/*.json`` record's
+embedded SUT is checked in run scope, and its own fields against
+``src/mbench/schemas/run.schema.json`` — which only constrains the
+optional fields the runner adds, so old records still validate (#59).
+A ``SWEEP.json`` summary of
 ``mbench sweep`` (#17) is checked against ``src/mbench/schemas/sweep.schema.json``,
 and ``SWEEP.md`` against a fresh render of its sibling ``SWEEP*.json``.
 
@@ -34,12 +38,14 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 from mbench import sut
+from mbench.metrics import proc
 
 SUT_SCHEMA = "sut.schema.json"
 MANIFEST_SCHEMA = "corpus-manifest.schema.json"
 CAMPAIGN_SCHEMA = "campaign.schema.json"
 RULESET_SCHEMA = "ruleset.schema.json"
 SWEEP_SCHEMA = "sweep.schema.json"
+RUN_SCHEMA = "run.schema.json"
 
 
 @cache
@@ -510,14 +516,65 @@ def _validate_sweep_md(p: Path, text: str) -> Report:
     return report
 
 
+def _background_consistency(background: Any, path: str) -> list[str]:
+    """The cross-checks a schema cannot express on one pass's background record.
+
+    ``tool_ticks`` is the cpu attributed to the tool over the pinned cores;
+    beyond ~1 jiffy of slack per core it cannot exceed the window's
+    ``busy_ticks`` — a record that says otherwise is internally inconsistent
+    (#60 review: the over-attribution the runner warns and marks ``null``).
+    """
+    if not isinstance(background, dict) or "unavailable" in background:
+        return []
+    tool, busy = background.get("tool_ticks"), background.get("busy_ticks")
+    if not (
+        isinstance(tool, int | float)
+        and not isinstance(tool, bool)
+        and isinstance(busy, int | float)
+        and not isinstance(busy, bool)
+    ):
+        return []  # the schema's own check reports the shape
+    cores = background.get("cores")
+    slack = proc.ATTRIBUTION_SLACK_TICKS * max(len(cores) if isinstance(cores, dict) else 0, 1)
+    if tool > busy + slack:
+        return [
+            f"{path}: tool_ticks {tool} exceeds busy_ticks {busy} by more than "
+            f"{slack:g} jiffy of attribution slack"
+        ]
+    return []
+
+
+def run_errors(record: Any) -> list[str]:
+    """Every reason ``record``'s own fields fail the run schema; empty if none.
+
+    The schema only constrains what the runner may add to a pass —
+    ``background`` (#59) today — so old records without the field still
+    validate; the strict check remains the embedded run-scope SUT. Beyond the
+    schema, a background record's ``tool_ticks`` must not exceed the window's
+    busy jiffies by more than the per-core attribution slack (#60).
+    """
+    validator = Draft202012Validator(schema(RUN_SCHEMA))
+    errors = sorted(
+        {describe(leaf) for error in validator.iter_errors(record) for leaf in _leaf_errors(error)}
+    )
+    if isinstance(record, dict) and isinstance(record.get("passes"), list):
+        for i, p in enumerate(record["passes"]):
+            if isinstance(p, dict):
+                errors.extend(
+                    _background_consistency(p.get("background"), f"passes[{i}].background")
+                )
+    return sorted(errors)
+
+
 def _validate_run(p: Path, data: Any) -> Report:
-    """Check a run record: its embedded sut.json must validate in run scope.
+    """Check a run record: its embedded sut.json must validate in run scope,
+    and its own fields the run schema's.
 
     A run without an embedded SUT (an adapter-failure record) is checked as
     the empty record: the schema names everything that is missing.
     """
     embedded = data["sut"] if isinstance(data.get("sut"), dict) else {}
-    report = Report(str(p), "run", sut_errors(embedded))
+    report = Report(str(p), "run", sorted(sut_errors(embedded) + run_errors(data)))
     if report.ok:
         measured = [x for x in data["passes"] if x.get("kind") == "measured"]
         ok = sum(1 for x in measured if x.get("status") == "ok")
