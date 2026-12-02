@@ -73,6 +73,7 @@ class CellStats:
     bg_over: bool = False  # a measured pass went over the methodology's 5 % limit
     bg_unknown: int = 0  # measured passes too short to resolve the limit
     bg_markers: tuple[str, ...] = ()  # why passes could not account background
+    bg_warnings: tuple[str, ...] = ()  # warnings the passes' records carried
 
 
 def _is_num(value: Json) -> bool:
@@ -176,11 +177,14 @@ def cell_stats(run: RunFile) -> CellStats:
     ]
     # Per-core background over the measured passes — counted on every
     # measured pass, ok or not: a noisy pass under a broken tool still
-    # says the window was polluted. ``max`` null means "unresolvable".
+    # says the window was polluted. ``resolved: false`` means "too short
+    # to say"; a warned-only pass keeps its ``max`` null and its cause in
+    # ``warnings``.
     bg_maxes: list[float] = []
     bg_over = False
     bg_unknown = 0
     bg_markers: set[str] = set()
+    bg_warnings: set[str] = set()
     for p in measured:
         bg = p.get("background")
         if not isinstance(bg, dict):
@@ -188,10 +192,12 @@ def cell_stats(run: RunFile) -> CellStats:
         if "unavailable" in bg:
             bg_markers.add(f"{bg['unavailable']}: {bg.get('reason', '')}")
             continue
+        if isinstance(bg.get("warnings"), list):
+            bg_warnings.update(str(w) for w in bg["warnings"])
         if _is_num(bg.get("max")):
             bg_maxes.append(float(bg["max"]))
             bg_over = bg_over or bg.get("over_limit") is True
-        else:
+        elif bg.get("resolved") is False:
             bg_unknown += 1
     return CellStats(
         run=run,
@@ -210,6 +216,7 @@ def cell_stats(run: RunFile) -> CellStats:
         bg_over=bg_over,
         bg_unknown=bg_unknown,
         bg_markers=tuple(sorted(bg_markers)),
+        bg_warnings=tuple(sorted(bg_warnings)),
     )
 
 
@@ -643,6 +650,9 @@ def render(
     bg_markers = sorted({marker for stats in cells for marker in stats.bg_markers})
     if bg_markers:
         out += ["- background accounting unavailable — " + "; ".join(bg_markers), ""]
+    bg_warnings = sorted({w for stats in cells for w in stats.bg_warnings})
+    if bg_warnings:
+        out += ["- background accounting warnings — " + "; ".join(bg_warnings), ""]
     if invalid or failed:
         out += ["## Invalid and failed runs", ""]
         out += ["| run | status | detail |", "| --- | --- | --- |"]

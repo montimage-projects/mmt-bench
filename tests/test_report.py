@@ -458,6 +458,7 @@ def _bg(
     over: bool = False,
     resolved: bool = True,
     cores: dict[str, float | None] | None = None,
+    warnings: list[str] | None = None,
 ) -> dict[str, Any]:
     """A pass's background record as the runner writes it."""
     rec: dict[str, Any] = {
@@ -475,6 +476,8 @@ def _bg(
     }
     if not resolved:
         rec["reason"] = "a window of 6 jiffies cannot resolve the 5% limit"
+    if warnings is not None:
+        rec["warnings"] = warnings
     return rec
 
 
@@ -513,9 +516,39 @@ def test_a_marker_and_an_unresolvable_pass_show_dash_with_footnotes() -> None:
 
 
 def test_a_boolean_max_is_not_a_share() -> None:
-    # the bool-quirk guard applies to background.max too
+    # the bool-quirk guard applies to background.max too; a resolved pass
+    # is still not "too short" — it is malformed, not unresolvable
     run = _run("r.json", [1.0])
     run.record["passes"][1]["background"] = _bg(True)
     stats = render.cell_stats(run)
     assert stats.bg_max is None
+    assert stats.bg_unknown == 0
+
+
+def test_a_warned_only_pass_surfaces_its_warnings_not_too_short() -> None:
+    # #60: a resolved pass whose cores all warned keeps max: null — it is
+    # not "too short"; its warnings carry the real cause.
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(
+        None,
+        cores={"5": None},
+        warnings=["cpu 5: the tool's attributed 100.0 jiffies exceed the busy delta"],
+    )
+    stats = render.cell_stats(run)
+    assert stats.bg_unknown == 0
+    md = render.render({}, replay(), [run])
+    assert "were too short to resolve" not in md
+    assert "background accounting warnings — cpu 5" in md
+
+
+def test_an_unresolved_warned_pass_still_counts_as_too_short() -> None:
+    run = _run("r.json", [1.0])
+    run.record["passes"][1]["background"] = _bg(
+        None, resolved=False, warnings=["cpu 0: /proc/stat counters did not advance"]
+    )
+    stats = render.cell_stats(run)
     assert stats.bg_unknown == 1
+    assert stats.bg_warnings == ("cpu 0: /proc/stat counters did not advance",)
+    md = render.render({}, replay(), [run])
+    assert "1 measured pass(es) were too short to resolve" in md
+    assert "background accounting warnings — cpu 0" in md
