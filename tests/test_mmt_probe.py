@@ -376,6 +376,40 @@ def test_a_missing_cgroup_dir_retries_like_a_missing_id(tmp_path: Path) -> None:
     assert handle._cgroup_looked  # and the resolved answer is now cached
 
 
+def test_a_resolved_id_is_not_re_inspected_on_every_retry(tmp_path: Path) -> None:
+    # #61: a resolved container id is stable, so it is cached — when
+    # ``docker/<id>`` never appears, each retrying poll re-stats the cgroup
+    # dir and must not spawn ``docker inspect`` again inside the measured
+    # window.
+    class InspectId(RecordingDocker):
+        def run(
+            self, argv: Sequence[str], timeout: float | None = None
+        ) -> subprocess.CompletedProcess[bytes]:
+            if argv[:2] == ["inspect", "-f"]:
+                self.calls.append(list(argv))
+                return subprocess.CompletedProcess(list(argv), 0, ("cd" * 32).encode(), b"")
+            return super().run(argv, timeout)
+
+    docker = InspectId()
+    adapter, _, workdir = _prepared(tmp_path, docker)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cgroup_root = tmp_path / "cg"  # no system.slice dir: the cgroupfs layout
+    cgroup_root.mkdir()
+    handle._cgroup_root = cgroup_root
+    (workdir / "container.id").write_bytes(b"\xff\xfe garbled")  # unusable
+    docker.calls.clear()
+    for _ in range(100):
+        assert handle.cgroup is None  # ``docker/<id>`` never appears
+    inspects = [c for c in docker.calls if c[:2] == ["inspect", "-f"]]
+    assert len(inspects) == 1  # resolved once, then only re-stat
+    (cgroup_root / "docker" / ("cd" * 32)).mkdir(parents=True)
+    assert handle.cgroup == f"docker/{'cd' * 32}"
+    assert len([c for c in docker.calls if c[:2] == ["inspect", "-f"]]) == 1
+
+
 def test_no_container_outside_the_mbench_prefix_is_touched(tmp_path: Path) -> None:
     # The criterion: only mbench- named containers are started, killed or
     # mounted, whatever the adapter is asked to do.

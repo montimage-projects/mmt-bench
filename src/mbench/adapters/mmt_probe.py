@@ -317,6 +317,7 @@ class _Container:
     _tap: _LogTap | None = field(default=None, repr=False)
     _run: _Run | None = field(default=None, repr=False)
     _cid_path: Path | None = field(default=None, repr=False)
+    _cid: str | None = field(default=None, repr=False)
     _cgroup: str | None = field(default=None, repr=False)
     _cgroup_looked: bool = field(default=False, repr=False)
     _cgroup_root: Path = field(default=Path("/sys/fs/cgroup"), repr=False)
@@ -385,18 +386,25 @@ class _Container:
         writes the id at create time, so even a sub-second container is
         resolved on the watcher's first poll (#60). ``docker inspect`` is
         the fallback for a cidfile that is not there yet, is garbled, or
-        never wrote.
+        never wrote. The id is stable once known, so a resolved one is
+        cached: a retrying ``cgroup`` poll then only re-stats the cgroup
+        dir, never re-spawning ``docker inspect`` while the dir is late
+        or never appears (#61).
         """
+        if self._cid is not None:
+            return self._cid
         if self._cid_path is not None:
             try:
                 cid = self._cid_path.read_text(encoding="utf-8").strip()
             except (OSError, UnicodeDecodeError):
                 cid = ""
             if re.fullmatch(r"[0-9a-f]{64}", cid):
+                self._cid = cid
                 return cid
         found = self.docker.run(["inspect", "-f", "{{.Id}}", self.name], timeout=30)
         cid = found.stdout.decode("utf-8", "replace").strip()
         if found.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", cid):
+            self._cid = cid
             return cid
         return None
 
