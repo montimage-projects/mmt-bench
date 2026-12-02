@@ -339,6 +339,77 @@ def test_an_unwritten_cidfile_keeps_retrying(tmp_path: Path) -> None:
     assert handle._container_id() == "ef" * 32
 
 
+def test_a_corrupt_cidfile_falls_back_and_retries(tmp_path: Path) -> None:
+    # #61: non-UTF-8 bytes in the cidfile get the same retry semantics as a
+    # missing one — the id is resolved later, from a rewritten file or the
+    # inspect fallback.
+    adapter, _, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cid_path = workdir / "container.id"
+    cid_path.write_bytes(b"\xff\xfe garbled")
+    assert handle._container_id() is None  # the fake daemon's inspect refuses
+    cid_path.write_text("ef" * 32, encoding="utf-8")
+    assert handle._container_id() == "ef" * 32
+
+
+def test_a_missing_cgroup_dir_retries_like_a_missing_id(tmp_path: Path) -> None:
+    # #61: a cgroupfs-driver docker host has no ``system.slice`` — the
+    # cidfile can answer the id a beat before the daemon creates
+    # ``docker/<id>``. Caching the miss would stamp every pass's
+    # background an error marker, so it retries like a missing id.
+    adapter, _, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cgroup_root = tmp_path / "cg"  # no system.slice dir: the cgroupfs layout
+    cgroup_root.mkdir()
+    handle._cgroup_root = cgroup_root
+    cid_path = workdir / "container.id"
+    cid_path.write_text("ab" * 32, encoding="utf-8")
+    assert handle.cgroup is None  # the id resolved, the dir had not appeared
+    (cgroup_root / "docker" / ("ab" * 32)).mkdir(parents=True)
+    assert handle.cgroup == f"docker/{'ab' * 32}"
+    assert handle._cgroup_looked  # and the resolved answer is now cached
+
+
+def test_a_resolved_id_is_not_re_inspected_on_every_retry(tmp_path: Path) -> None:
+    # #61: a resolved container id is stable, so it is cached — when
+    # ``docker/<id>`` never appears, each retrying poll re-stats the cgroup
+    # dir and must not spawn ``docker inspect`` again inside the measured
+    # window.
+    class InspectId(RecordingDocker):
+        def run(
+            self, argv: Sequence[str], timeout: float | None = None
+        ) -> subprocess.CompletedProcess[bytes]:
+            if argv[:2] == ["inspect", "-f"]:
+                self.calls.append(list(argv))
+                return subprocess.CompletedProcess(list(argv), 0, ("cd" * 32).encode(), b"")
+            return super().run(argv, timeout)
+
+    docker = InspectId()
+    adapter, _, workdir = _prepared(tmp_path, docker)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    handle = adapter.run_offline(pcap, 1, [0])
+    assert isinstance(handle, mmt_probe._Container)
+    cgroup_root = tmp_path / "cg"  # no system.slice dir: the cgroupfs layout
+    cgroup_root.mkdir()
+    handle._cgroup_root = cgroup_root
+    (workdir / "container.id").write_bytes(b"\xff\xfe garbled")  # unusable
+    docker.calls.clear()
+    for _ in range(100):
+        assert handle.cgroup is None  # ``docker/<id>`` never appears
+    inspects = [c for c in docker.calls if c[:2] == ["inspect", "-f"]]
+    assert len(inspects) == 1  # resolved once, then only re-stat
+    (cgroup_root / "docker" / ("cd" * 32)).mkdir(parents=True)
+    assert handle.cgroup == f"docker/{'cd' * 32}"
+    assert len([c for c in docker.calls if c[:2] == ["inspect", "-f"]]) == 1
+
+
 def test_no_container_outside_the_mbench_prefix_is_touched(tmp_path: Path) -> None:
     # The criterion: only mbench- named containers are started, killed or
     # mounted, whatever the adapter is asked to do.

@@ -13,6 +13,7 @@ from sutfixtures import GOLDEN, replay
 
 from mbench import sut, validate
 from mbench.cli import EXIT_INVALID, EXIT_OK, EXIT_USAGE, main
+from mbench.metrics import proc
 from mbench.report import render
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -772,3 +773,155 @@ def test_a_marker_background_skips_the_consistency_check() -> None:
         }
     )
     assert validate.run_errors(record) == []
+
+
+def test_a_disclosed_over_attribution_validates() -> None:
+    # #61: the runner already marks the over-attributed core null with a
+    # warning naming the overshoot — the record is honest, so the
+    # cross-check does not stamp it invalid too.
+    background = {
+        **_background(),
+        "cores": {"5": None, "6": 0.0},
+        "max": 0.0,
+        "tool_ticks": 100.0,  # busy_ticks is 60 — impossible, but disclosed
+        "warnings": [
+            "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+            "busy delta (30) by 70.0: the share cannot be told, the core is "
+            "marked unreadable"
+        ],
+    }
+    assert validate.run_errors(_run_record(background=background)) == []
+
+
+def test_the_runner_own_over_attribution_warning_validates() -> None:
+    # end to end: the record ``proc.account`` writes for an over-attributed
+    # core — warning text included — passes the cross-check, which pins the
+    # warning's phrasing to what validate recognises as a disclosure
+    probe = proc.Probe(user_hz=100)
+    snaps = [
+        proc.TaskSnap(0.1, {1: proc.TaskJiffies(50, 1, 100, 0, 5)}, None),
+        proc.TaskSnap(1.0, {1: proc.TaskJiffies(50, 1, 100, 100, 5)}, 1_000_000),
+    ]
+    rec = probe.account(
+        proc.StatSnap(0.0, {5: proc.CpuJiffies(0, 0)}),
+        proc.StatSnap(1.0, {5: proc.CpuJiffies(30, 170)}),
+        snaps,
+        [5],
+    )
+    assert rec["cores"] == {"5": None} and rec["warnings"]
+    assert validate.run_errors(_run_record(background=rec)) == []
+
+
+def test_an_excess_the_warnings_do_not_disclose_still_fails() -> None:
+    # a warning about another problem does not disclose the impossible
+    # tool_ticks, and neither does a warning covering only part of it
+    for warnings in (
+        ["cpu 5: /proc/stat counters went backwards (wrapped or reset)"],
+        [
+            "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+            "busy delta (30) by 70.0: the share cannot be told, the core is "
+            "marked unreadable"
+        ],
+    ):
+        background = {
+            **_background(),
+            "cores": {"5": None, "6": 0.0},
+            "tool_ticks": 200.0,  # 140 over busy: at most 70 disclosed
+            "warnings": warnings,
+        }
+        errors = validate.run_errors(_run_record(background=background))
+        assert errors and "tool_ticks" in errors[0], warnings
+
+
+def test_a_warning_for_an_absent_core_does_not_disclose() -> None:
+    # a disclosure binds to a core the record itself marks null: a warning
+    # naming ``cpu 7`` — no core of this record at all — explains nothing.
+    background = {
+        **_background(),
+        "cores": {"5": None, "6": 0.0},
+        "max": 0.0,
+        "tool_ticks": 200.0,  # 140 over busy, undisclosed
+        "warnings": [
+            "cpu 7: the tool's attributed 200.0 jiffies exceed the core's "
+            "busy delta (0) by 200.0: the share cannot be told, the core is "
+            "marked unreadable"
+        ],
+    }
+    errors = validate.run_errors(_run_record(background=background))
+    assert errors and "tool_ticks" in errors[0]
+
+
+def test_the_same_disclosure_cannot_be_counted_twice() -> None:
+    # one warned core discloses its excess once: repeating the warning line
+    # must not subtract it again.
+    warning = (
+        "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+        "busy delta (30) by 70.0: the share cannot be told, the core is "
+        "marked unreadable"
+    )
+    background = {
+        **_background(),
+        "cores": {"5": None, "6": 0.0},
+        "max": 0.0,
+        "tool_ticks": 200.0,  # 140 over busy: the one 70-tick disclosure covers half
+        "warnings": [warning, warning],
+    }
+    errors = validate.run_errors(_run_record(background=background))
+    assert errors and "tool_ticks" in errors[0]
+
+
+def test_a_warning_with_an_unparseable_excess_discloses_nothing() -> None:
+    # the excess capture is tightened to the producer's ``{x:.1f}`` shape,
+    # so ``by 1.2.3`` no longer matches — and ``float()`` is guarded too:
+    # such a warning discloses nothing instead of crashing the validator.
+    background = {
+        **_background(),
+        "cores": {"5": None, "6": 0.0},
+        "max": 0.0,
+        "tool_ticks": 200.0,
+        "warnings": [
+            "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+            "busy delta (30) by 1.2.3: the share cannot be told, the core "
+            "is marked unreadable"
+        ],
+    }
+    assert validate._disclosed_excess(background) == 0.0
+    errors = validate.run_errors(_run_record(background=background))
+    assert errors and "tool_ticks" in errors[0]
+
+
+def test_a_crafted_record_is_invalid_and_the_batch_continues(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # end to end: ``mbench validate bad.json good.json`` reports the crafted
+    # record invalid and still validates the rest of the batch — before the
+    # fix the malformed ``by`` value escaped as a ValueError traceback.
+    bad = _run_record(
+        background={
+            **_background(),
+            "cores": {"5": None, "6": 0.0},
+            "max": 0.0,
+            "tool_ticks": 200.0,
+            "warnings": [
+                "cpu 5: the tool's attributed 100.0 jiffies exceed the core's "
+                "busy delta (30) by 1.2.3: the share cannot be told, the core "
+                "is marked unreadable"
+            ],
+        }
+    )
+    bad_path = write(tmp_path, bad, "bad.json")
+    good_path = write(tmp_path, _run_record(), "good.json")
+    assert main(["validate", str(bad_path), str(good_path)]) == EXIT_INVALID
+    out = capsys.readouterr().out
+    assert f"{bad_path}: INVALID" in out
+    assert f"{good_path}: valid run" in out
+
+
+def test_the_attribution_slack_pluralises_jiffy() -> None:
+    # the message says "1 jiffy" per recorded core of slack
+    two = {**_background(), "tool_ticks": 200.0}  # 2 cores -> 2 jiffies
+    errors = validate.run_errors(_run_record(background=two))
+    assert errors and "2 jiffies" in errors[0]
+    one = {**two, "cores": {"5": 0.02}}
+    errors = validate.run_errors(_run_record(background=one))
+    assert errors and "1 jiffy" in errors[0]

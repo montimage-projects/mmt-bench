@@ -24,6 +24,7 @@ Every problem is reported by the dotted path of the field, for example
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Iterator
@@ -516,6 +517,50 @@ def _validate_sweep_md(p: Path, text: str) -> Report:
     return report
 
 
+#: The warning ``metrics.proc`` records for an over-attributed core: it
+#: names the cpu and by how much the attribution overshot the core's busy
+#: delta — the share this cross-check would flag again, already disclosed.
+_OVER_ATTRIBUTED = re.compile(
+    r"cpu (\d+): the tool's attributed [\d.]+ jiffies exceed the core's "
+    r"busy delta \([\d.]+\) by (\d+(?:\.\d+)?): the share cannot be told, "
+    r"the core is marked unreadable"
+)
+
+
+def _disclosed_excess(background: dict[str, Any]) -> float:
+    """The part of ``tool_ticks`` a warned ``null`` core already owns up to.
+
+    The runner marks an over-attributed core ``null`` with a warning that
+    says by how much the attribution overshot that core's busy delta (#60).
+    That much of the ``tool_ticks`` excess is distrusted but disclosed, so
+    the cross-check only flags what the record leaves unexplained — an
+    honestly-warned record validates (#61). A disclosure binds to a core
+    the record itself marks ``null``, counted once: a warning naming an
+    absent or valued core, or repeating one already counted, explains
+    nothing away.
+    """
+    cores, warnings = background.get("cores"), background.get("warnings")
+    if not isinstance(cores, dict) or not isinstance(warnings, list):
+        return 0.0
+    disclosed = 0.0
+    seen: set[str] = set()
+    for w in warnings:
+        if not isinstance(w, str):
+            continue
+        warned = _OVER_ATTRIBUTED.fullmatch(w)
+        if warned is None:
+            continue
+        core = warned.group(1)
+        if core in seen or core not in cores or cores[core] is not None:
+            continue
+        seen.add(core)
+        # an excess float() cannot parse discloses nothing — unreachable
+        # for the tightened capture, but never crash on a crafted record
+        with contextlib.suppress(ValueError):
+            disclosed += float(warned.group(2))
+    return disclosed
+
+
 def _background_consistency(background: Any, path: str) -> list[str]:
     """The cross-checks a schema cannot express on one pass's background record.
 
@@ -523,6 +568,8 @@ def _background_consistency(background: Any, path: str) -> list[str]:
     beyond ~1 jiffy of slack per core it cannot exceed the window's
     ``busy_ticks`` — a record that says otherwise is internally inconsistent
     (#60 review: the over-attribution the runner warns and marks ``null``).
+    The excess such a warning already discloses is subtracted first, so a
+    warned record still validates (#61).
     """
     if not isinstance(background, dict) or "unavailable" in background:
         return []
@@ -536,10 +583,10 @@ def _background_consistency(background: Any, path: str) -> list[str]:
         return []  # the schema's own check reports the shape
     cores = background.get("cores")
     slack = proc.ATTRIBUTION_SLACK_TICKS * max(len(cores) if isinstance(cores, dict) else 0, 1)
-    if tool > busy + slack:
+    if tool - _disclosed_excess(background) > busy + slack:
         return [
             f"{path}: tool_ticks {tool} exceeds busy_ticks {busy} by more than "
-            f"{slack:g} jiffy of attribution slack"
+            f"{slack:g} {'jiffy' if slack == 1 else 'jiffies'} of attribution slack"
         ]
     return []
 
