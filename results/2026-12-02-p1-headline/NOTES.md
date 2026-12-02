@@ -86,7 +86,7 @@ C-small and C-large are synthetic. They show how the engine scales and give the 
 | c-large | r-all | 8 | X925 | 0.20 (0.19–0.26) | 0.50 | 0 |
 | c-large | r-all | 8 | A725 | 0.41 (0.36–0.43) | 0.69 | 0 |
 
-- Over all measured passes, processing time ranges from 0.053 s to 10.84 s. C-small and C-large R-all passes last 0.19–10.84 s, and the R0 and R0b passes 0.053–0.39 s.
+- Over all measured passes, processing time ranges from 0.054 s to 10.84 s. C-small and C-large R-all passes last 0.19–10.84 s, and the R0 and R0b passes 0.054–0.39 s.
 - At these lengths, a few tens of milliseconds of scheduling noise moves a sub-second pass by several percent. That is the likely cause of the two flagged cells below.
 
 ## Variation and the rerun

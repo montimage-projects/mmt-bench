@@ -19,7 +19,7 @@ record names the host `sut`). Each published directory has its own line in
 `.gitignore`. Local-only corpora, such as the private `c-benign` capture, appear
 only by label and sha256.
 
-- `2026-12-02-p1-headline/`: the P1 headline (#10), 36 cells on dgx-spark's
+- `2026-12-02-p1-headline/`: the P1 headline (#10), 36 cells on the SUT's
   Cortex-X925 and Cortex-A725 cores, vLLM stopped. `NOTES.md` adds what
   `REPORT.md` does not show: pass lengths, corpora, the rerun, caveats.
 - `2026-12-02-p1-headline-rerun/`: the one rerun of the two cells whose CV was
