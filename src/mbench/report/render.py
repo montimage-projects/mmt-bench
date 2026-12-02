@@ -65,6 +65,7 @@ class CellStats:
     gbps_cv: float | None = None
     gbps_ci: tuple[float, float, str] | None = None
     mpps_median: float | None = None
+    mpps_iqr: float | None = None
     cpp_median: float | None = None
     cpp_iqr: float | None = None
     detection_rate: float | None = None
@@ -208,6 +209,7 @@ def cell_stats(run: RunFile) -> CellStats:
         gbps_cv=_cv(gbps),
         gbps_ci=median_ci(gbps),
         mpps_median=_median(mpps),
+        mpps_iqr=_iqr(mpps),
         cpp_median=_median(cpps),
         cpp_iqr=_iqr(cpps),
         detection_rate=_median(rates),
@@ -450,7 +452,7 @@ def _results_table(cells: list[CellStats]) -> list[str]:
     """The results table of one core-type series (or of the whole report)."""
     lines = [
         "| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok "
-        "| Gbit/s median (IQR) | Mpps median | cycles/pkt | CV % | background | detection "
+        "| Gbit/s median (IQR) | Mpps median (IQR) | cycles/pkt | CV % | background | detection "
         "| run |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | "
         "--- | --- |",
@@ -472,7 +474,7 @@ def _results_table(cells: list[CellStats]) -> list[str]:
         )
         lines.append(
             "| {corpus} | {tool} | {ruleset} | {profile} | {threads} | {cpuset} | {core} | "
-            "{ok}/{n} | {gbps} ({iqr}) | {mpps} | {cpp} | {cv} | {bg} | {det} | "
+            "{ok}/{n} | {gbps} ({iqr}) | {mpps} ({mpps_iqr}) | {cpp} | {cv} | {bg} | {det} | "
             "`{run}` |".format(
                 corpus=corpus.get("label", "?"),
                 tool=cell.get("tool", "?"),
@@ -486,6 +488,7 @@ def _results_table(cells: list[CellStats]) -> list[str]:
                 gbps=_fmt(stats.gbps_median, "{:.4g}"),
                 iqr=_fmt(stats.gbps_iqr, "{:.4g}"),
                 mpps=_fmt(stats.mpps_median),
+                mpps_iqr=_fmt(stats.mpps_iqr),
                 cpp=cpp,
                 cv=cv_flag,
                 bg=bg_flag,
