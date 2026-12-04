@@ -200,6 +200,26 @@ def test_a_security_off_set_is_not_checked(tmp_path: Path) -> None:
     assert block["image_id"] == DIGEST
 
 
+def test_the_default_hook_never_emits_a_schema_invalid_from_image(
+    tmp_path: Path, fake_tool: None
+) -> None:
+    # The base hook — what a non-mmt adapter (the P5 ones, #14) inherits —
+    # cannot verify an image, so it never emits from_image: true: the
+    # schema wants the checked image_id and digest beside a true (#68).
+    rules = _rules(tmp_path / "rs")
+    adapter = FakeAdapter()
+    for declared in (True, False):
+        block = adapter.check_ruleset_provenance(Ruleset("rs", rules, from_image=declared))
+        assert block == {"from_image": False}
+    # and the emitted block stays schema-valid inside a tools record.
+    record = _fake_run_record(tmp_path)
+    embedded = record["sut"]
+    embedded["tools"][0]["ruleset"]["provenance"] = adapter.check_ruleset_provenance(
+        Ruleset("rs", rules)
+    )
+    assert validate.sut_errors(embedded) == []
+
+
 # --- the runner's pre-pass refusal --------------------------------------------
 
 
@@ -307,7 +327,9 @@ def test_an_opted_out_campaign_ruleset_skips_the_check(tmp_path: Path) -> None:
 
 def test_a_sweep_is_refused_the_same_way(tmp_path: Path) -> None:
     # mbench sweep delegates to run_campaign: the same refusal lands before
-    # the sweep's first measured step (#66).
+    # the sweep's first measured step (#66), and — like a refused mbench
+    # run — the sweep writes nothing: no results dir, no SWEEP summary
+    # (#68).
     doc = campaign_doc(
         [{"label": "x"}],
         tools=["mmt-probe"],
@@ -327,6 +349,24 @@ def test_a_sweep_is_refused_the_same_way(tmp_path: Path) -> None:
             out=lambda line: None,
             err=lambda line: None,
         )
+    assert not (tmp_path / "results").exists()
+
+
+def test_an_unreadable_staging_is_a_clean_refusal_not_a_traceback(tmp_path: Path) -> None:
+    # The staged .so goes away between matrix.load and the gate: the check
+    # hits FileNotFoundError — an OSError, not a ProvenanceError — and the
+    # gate still refuses cleanly; nothing runs either way (#68).
+    rules = _rules(tmp_path / "rs", names=("a.so",))
+    write_provenance(rules, DIGEST)
+    single = rules / "a.so"
+    campaign = _probe_campaign(tmp_path, single)
+    single.unlink()  # gone between the campaign's load and the gate
+    docker = RecordingDocker()
+    with pytest.raises(provenance.ProvenanceError) as exc:
+        _run(campaign, tmp_path, docker)
+    problem = exc.value.problems[0]
+    assert "ruleset rs" in problem and "a.so" in problem
+    assert docker.spawned == []  # refused before every container
 
 
 def test_mbench_run_reports_the_refusal_as_usage(
@@ -420,6 +460,27 @@ def test_a_from_image_block_without_its_ids_fails_the_schema(
     embedded = record["sut"]
     embedded["tools"][0]["ruleset"]["provenance"] = {"from_image": True}
     assert validate.sut_errors(embedded)
+
+
+def test_the_from_image_description_covers_the_unchecked_cases() -> None:
+    # The description overclaimed: a security-off set is not file-checked
+    # and a non-verifying adapter records false for a declared set (#68).
+    # Both copies of the tools item — host scope and run scope — carry
+    # the same wording (test_tools_schema_is_the_committed_one pins it).
+    root = validate.schema()
+    descriptions = {
+        item["properties"]["ruleset"]["properties"]["provenance"]["properties"]["from_image"][
+            "description"
+        ]
+        for item in (
+            root["properties"]["tools"]["anyOf"][0]["items"],
+            root["allOf"][0]["then"]["properties"]["tools"]["items"],
+        )
+    }
+    assert len(descriptions) == 1
+    (description,) = descriptions
+    assert "security-off" in description
+    assert "does not verify" in description
 
 
 # --- matrix resolution -----------------------------------------------------------

@@ -437,7 +437,9 @@ measured window:
   single `.so` staged for per-rule work. The run's tools record carries
   the flag, the verified image id and the set's digest under
   `ruleset.provenance`, and `mbench validate` cross-checks them against
-  the record's image and ruleset hash.
+  the record's image and ruleset hash. An adapter that does not check
+  image provenance records `from_image: false` — only a verifying
+  adapter may record `true` (#68).
 - Each run is capped by a timeout. A run that exceeds it is killed and
   recorded as `timeout`, never as a measurement.
 - A run's status is `ok`, `partial` (some measured passes ok), `timeout`,
