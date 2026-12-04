@@ -14,3 +14,7 @@ rules: rulesets/empty
 allow_empty: true
 security:
   enable: true
+provenance:
+  # An empty committed dir, never an image extraction: opt the set out of
+  # the run's provenance check (#66).
+  from_image: false

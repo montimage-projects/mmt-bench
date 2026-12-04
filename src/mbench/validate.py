@@ -112,6 +112,42 @@ def describe(error: ValidationError) -> str:
     return f"{format_path(path)}: {error.message}"
 
 
+def _tools_provenance_errors(record: dict[str, Any]) -> list[str]:
+    """The run's tools record cross-check (#66): a ruleset marked
+    ``from_image`` must name the run's own image digest and the digest the
+    record's ``ruleset.sha256`` carries — a record edited after the run is
+    caught by one side or the other.
+    """
+    errors: list[str] = []
+    tools = record.get("tools")
+    if not isinstance(tools, list):
+        return errors
+    for i, tool in enumerate(tools):
+        if not isinstance(tool, dict):
+            continue
+        ruleset = tool.get("ruleset")
+        if not isinstance(ruleset, dict):
+            continue
+        provenance = ruleset.get("provenance")
+        if not isinstance(provenance, dict) or provenance.get("from_image") is not True:
+            continue
+        image = tool.get("image")
+        digest = image.get("digest") if isinstance(image, dict) else None
+        if provenance.get("image_id") != digest:
+            errors.append(
+                f"tools[{i}].ruleset.provenance.image_id: "
+                f"{provenance.get('image_id')} does not match the run's image "
+                f"digest ({digest})"
+            )
+        if provenance.get("digest") != ruleset.get("sha256"):
+            errors.append(
+                f"tools[{i}].ruleset.provenance.digest: "
+                f"{provenance.get('digest')} does not match ruleset.sha256 "
+                f"({ruleset.get('sha256')})"
+            )
+    return errors
+
+
 def sut_errors(record: Any) -> list[str]:
     """Every reason ``record`` is not a complete sut.json record; empty if it is."""
     validator = Draft202012Validator(schema())
@@ -119,6 +155,7 @@ def sut_errors(record: Any) -> list[str]:
         {describe(leaf) for error in validator.iter_errors(record) for leaf in _leaf_errors(error)}
     )
     if not errors and isinstance(record, dict):
+        errors.extend(_tools_provenance_errors(record))
         expected = sut.sut_hash(record)
         if record.get("sut_hash") != expected:
             errors.append(

@@ -131,6 +131,7 @@ def test_until_marks_each_step_of_a_list_sweep(tmp_path: Path, fake_tool: None) 
     parts = layout(tmp_path, campaign_doc([{"label": "x"}], repeats=1))
     adapters = iter(
         [
+            FakeAdapter(),  # the provenance gate's adapter (#66), not a cell's
             FakeAdapter(run_counters=Counters(200, 64_000, 0)),
             FakeAdapter(run_counters=Counters(200, 64_000, 7)),
         ]
@@ -156,9 +157,15 @@ def test_binary_search_converges_to_the_lossless_rate(tmp_path: Path, fake_tool:
     # drops answer them: only 250 is lossless.
     probed: Iterator[FakeAdapter] = iter(
         [
+            # Each search step is its own run_campaign — its provenance gate
+            # (#66) builds one adapter before the step's cells do.
+            FakeAdapter(),
             FakeAdapter(run_counters=Counters(200, 64_000, 10)),
+            FakeAdapter(),
             FakeAdapter(run_counters=Counters(200, 64_000, 10)),
+            FakeAdapter(),
             FakeAdapter(run_counters=Counters(200, 64_000, 0)),
+            FakeAdapter(),
             FakeAdapter(run_counters=Counters(200, 64_000, 10)),
         ]
     )

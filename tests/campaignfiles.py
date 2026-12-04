@@ -12,6 +12,7 @@ corpus manifest resolve the way a real checkout resolves them:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -20,6 +21,7 @@ from typing import Any
 import yaml
 
 from mbench import corpus, pcap
+from mbench.adapters.base import PROVENANCE_FILE, tree_sha256
 
 
 def make_pcap(directory: Path, name: str, packets: int = 200) -> Path:
@@ -96,6 +98,8 @@ def layout(tmp_path: Path, campaign: dict[str, Any], name: str = "test") -> dict
     manifest = write_manifest(manifest_dir, entries)
 
     for ruleset in campaign.get("rulesets", []):
+        if not isinstance(ruleset, str):
+            continue  # a {id, path} item names a real path, not a fixture
         ruleset_path = rulesets_dir / f"{ruleset}.so"
         if not ruleset_path.exists():
             ruleset_path.write_bytes(b"\x7fELF fake ruleset " + ruleset.encode())
@@ -126,3 +130,35 @@ def campaign_doc(corpus_items: list[dict[str, Any]], **overrides: Any) -> dict[s
 def copy_fixture_tree(src: Path, dst: Path) -> None:
     """Copy a layout tree for the scratch-copy fault-planting tests."""
     shutil.copytree(src, dst)
+
+
+def write_provenance(
+    directory: Path, image_id: str, image: str = "mmt-bench/mmt-probe:test"
+) -> Path:
+    """The ``PROVENANCE.json`` extract-rules.sh writes beside the rules (#66):
+    the image id they came from, each ``.so`` file's sha256 and the copied
+    set's digest — the same ``<sha256>  <name>`` lines the ruleset hash
+    hashes, so a matching set verifies and any change is refused."""
+    files = {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+        for f in sorted(directory.glob("*.so"))
+        if f.is_file()
+    }
+    combined = tree_sha256(directory, exclude={PROVENANCE_FILE})
+    path = directory / PROVENANCE_FILE
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "image": image,
+                "image_id": image_id,
+                "security_commit": "0" * 40,
+                "ruleset_sha256": combined,
+                "files": files,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return path

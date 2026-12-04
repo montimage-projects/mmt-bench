@@ -43,13 +43,13 @@ def test_an_empty_ruleset_is_allowed_only_when_the_ruleset_says_so(
     )
     empty = _rules_dir(tmp_path, [])
 
-    r0 = Ruleset("r0", empty, security=False, allow_empty=True)
+    r0 = Ruleset("r0", empty, security=False, allow_empty=True, from_image=False)
     written = adapter.prepare(r0, "recommended", tmp_path / "r0")
     conf = tmp_path / "r0" / "mmt-probe.conf"
     assert conf in written
     assert "enable                  = false" in conf.read_text(encoding="utf-8")
 
-    r0b = Ruleset("r0b", empty, security=True, allow_empty=True)
+    r0b = Ruleset("r0b", empty, security=True, allow_empty=True, from_image=False)
     adapter.prepare(r0b, "recommended", tmp_path / "r0b")
     assert "enable                  = true" in (tmp_path / "r0b" / "mmt-probe.conf").read_text(
         encoding="utf-8"
@@ -64,7 +64,9 @@ def test_a_silently_missing_extraction_still_fails(tmp_path: Path) -> None:
     )
     empty = _rules_dir(tmp_path, [])
     with pytest.raises(FileNotFoundError, match=r"no \.so rule"):
-        adapter.prepare(Ruleset("r-all", empty), "recommended", tmp_path / "r-all")
+        adapter.prepare(
+            Ruleset("r-all", empty, from_image=False), "recommended", tmp_path / "r-all"
+        )
 
 
 def test_r_all_stages_every_rule_and_keeps_the_engine_on(tmp_path: Path) -> None:
@@ -73,7 +75,7 @@ def test_r_all_stages_every_rule_and_keeps_the_engine_on(tmp_path: Path) -> None
         docker=RecordingDocker(),
     )
     rules = _rules_dir(tmp_path, [f"rule-{i}.so" for i in range(3)])
-    adapter.prepare(Ruleset("r-all", rules), "recommended", tmp_path / "w")
+    adapter.prepare(Ruleset("r-all", rules, from_image=False), "recommended", tmp_path / "w")
     staged = sorted((tmp_path / "w" / "mmt-rules").glob("*.so"))
     assert [p.name for p in staged] == [f"rule-{i}.so" for i in range(3)]
     assert "enable                  = true" in (tmp_path / "w" / "mmt-probe.conf").read_text(

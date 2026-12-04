@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -117,7 +117,10 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
     The def points at where the ``.so`` files live (for r-all, the pinned
     image's rules extracted into ``local/``) and says what the tool does
     with them (``security.enable``, ``allow_empty``); the rules themselves
-    are never committed.
+    are never committed. ``provenance.from_image: false`` is the def's
+    opt-out of the run's provenance check (#66): the staged rules are not
+    extracted from the image under test and need none — the default is
+    ``true``, so a hand-made set must say so.
     """
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -130,14 +133,14 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
     problems = validate.ruleset_errors(data)
     if problems:
         raise CampaignError(f"ruleset {ident!r}: INVALID", problems)
+    provenance = data.get("provenance") or {}
     rules = Path(data["rules"])
     if not rules.is_absolute():
         rules = base / rules
     if not rules.exists():
-        provenance = data.get("provenance") or {}
         hint = f" — {provenance['extract']}" if provenance.get("extract") else ""
         raise CampaignError(f"ruleset {ident!r}: no such file or directory: {rules}{hint}")
-    expected = (data.get("provenance") or {}).get("expect_rules")
+    expected = provenance.get("expect_rules")
     if expected is not None and rules.is_dir():
         found = len(list(rules.glob("*.so")))
         if found != expected:
@@ -151,6 +154,7 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
         rules,
         security=bool(security.get("enable", True)),
         allow_empty=bool(data.get("allow_empty", False)),
+        from_image=bool(provenance.get("from_image", True)),
     )
 
 
@@ -165,22 +169,30 @@ def _resolve_ruleset(item: str | dict[str, Any], base: Path) -> tuple[Ruleset, f
     threads = frozenset(item.get("threads", ())) if isinstance(item, dict) else frozenset()
     ident = item["id"] if isinstance(item, dict) else item
     raw = item.get("path") if isinstance(item, dict) else None
+    ruleset = None
     if raw is None:
         path = base / "rulesets" / ident
         definition = path.with_suffix(".yaml")
         if definition.exists():
-            return _resolve_def(ident, definition, base), threads
-        if not path.exists():
-            alt = path.with_suffix(".so")
-            if alt.exists():
-                path = alt
+            ruleset = _resolve_def(ident, definition, base)
+        else:
+            if not path.exists():
+                alt = path.with_suffix(".so")
+                if alt.exists():
+                    path = alt
     else:
         path = Path(raw)
         if not path.is_absolute():
             path = base / path
-    if not path.exists():
-        raise CampaignError(f"ruleset {ident!r}: no such file or directory: {path}")
-    return Ruleset(ident, path), threads
+    if ruleset is None:
+        if not path.exists():
+            raise CampaignError(f"ruleset {ident!r}: no such file or directory: {path}")
+        ruleset = Ruleset(ident, path)
+    if isinstance(item, dict) and "from_image" in item:
+        # The campaign item's own word overrides the resolved default: a
+        # hand-made set opts out of the provenance check here too (#66).
+        ruleset = replace(ruleset, from_image=bool(item["from_image"]))
+    return ruleset, threads
 
 
 def _resolve_label(

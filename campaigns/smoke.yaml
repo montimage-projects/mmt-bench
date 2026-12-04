@@ -38,7 +38,9 @@ description: >-
 mode: offline
 tools: [mmt-probe]
 rulesets:
-  - {id: mmt-security-image, path: local/rulesets/mmt-security/13.datainSYN.so}
+  # One rule of the image's set, declared from_image (the default): the run
+  # checks the staged .so against the image's PROVENANCE.json (#66).
+  - {id: mmt-security-image, path: local/rulesets/mmt-security/13.datainSYN.so, from_image: true}
 config_profiles: [recommended]
 corpus: [{label: smoke}, {label: smoke-large}]
 threads: [0]
