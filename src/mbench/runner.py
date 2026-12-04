@@ -285,8 +285,13 @@ def _check_rules_provenance(
             try:
                 adapters_for[cell.tool] = factories[cell.tool]()
             except Exception:
-                # Not a provenance problem: the cell's own error path records
-                # the missing or failed adapter build as an error run (#8).
+                # Not a provenance problem, and not a hole either: the
+                # cell's own build retries the factory and records a
+                # persistent failure as an error run (#8), while a build
+                # that recovers reaches ``prepare``, which re-runs the
+                # same check before anything is staged (the base hook's
+                # contract, #70) — a transient failure here cannot let
+                # unverified rules into a pass.
                 continue
         try:
             adapters_for[cell.tool].check_ruleset_provenance(cell.ruleset)

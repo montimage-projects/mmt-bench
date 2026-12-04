@@ -434,6 +434,12 @@ class Adapter(abc.ABC):
         its image (mmt-probe's ``.so`` sets) overrides it with the real
         check. Not abstract: not every tool has an image to check
         against.
+
+        An overriding adapter must run the same check from ``prepare``
+        too: the runner's pre-pass skips a tool whose adapter fails to
+        build, leaving the per-pass ``prepare`` the barrier that keeps a
+        transient build failure from letting unverified rules run
+        (mmt_probe does, #70).
         """
         return {"from_image": False}
 
