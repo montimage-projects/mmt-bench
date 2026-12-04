@@ -68,9 +68,9 @@ from functools import partial
 from pathlib import Path
 from types import FrameType
 
-from mbench import hostsrc, sut, truth, validate
+from mbench import hostsrc, provenance, sut, truth, validate
 from mbench.adapters import ADAPTERS
-from mbench.adapters.base import Adapter, Json
+from mbench.adapters.base import Adapter, Json, Ruleset
 from mbench.matrix import Campaign, Cell
 from mbench.metrics import perf, proc
 from mbench.modes import offline
@@ -259,6 +259,41 @@ def _free_batch(directory: Path, batch: str) -> str:
             return candidate
         n += 1
         candidate = f"{batch}-{n}"
+
+
+def _check_rules_provenance(
+    cells: Sequence[Cell], factories: Mapping[str, Callable[[], Adapter]]
+) -> None:
+    """Refuse the run when a ruleset's staged files do not come from the image (#66).
+
+    It runs before the quiet-host pause, the tmpfs staging and every
+    container: each ``(tool, ruleset)`` pair is checked once through the
+    adapter's
+    :meth:`~mbench.adapters.base.Adapter.check_ruleset_provenance` — an
+    adapter whose rules are not built inside its image only reads the
+    declared flag. Every mismatch is collected, so a campaign with several
+    stale rule sets lists them all in the refusal.
+    """
+    adapters_for: dict[str, Adapter] = {}
+    seen: set[tuple[str, Ruleset]] = set()
+    problems: list[str] = []
+    for cell in cells:
+        if (cell.tool, cell.ruleset) in seen:
+            continue
+        seen.add((cell.tool, cell.ruleset))
+        if cell.tool not in adapters_for:
+            try:
+                adapters_for[cell.tool] = factories[cell.tool]()
+            except Exception:
+                # Not a provenance problem: the cell's own error path records
+                # the missing or failed adapter build as an error run (#8).
+                continue
+        try:
+            adapters_for[cell.tool].check_ruleset_provenance(cell.ruleset)
+        except provenance.ProvenanceError as exc:
+            problems.extend(exc.problems)
+    if problems:
+        raise provenance.ProvenanceError(problems)
 
 
 def core_type(record: dict[str, Json], cpuset: Sequence[int]) -> Json:
@@ -778,6 +813,10 @@ def run_campaign(
     """
     factories = dict(ADAPTERS) if adapters is None else dict(adapters)
     collect_sut = _collect_sut if collect is None else collect
+    # Before the quiet-host pause, the tmpfs staging and every container
+    # (#66): a ruleset whose staged rules did not come from the image under
+    # test refuses the run here, before anything is touched.
+    _check_rules_provenance(campaign.cells, factories)
     now = clock()
     if directory is None:
         directory = results_dir / f"{now.strftime('%Y-%m-%d')}-{campaign.name}"

@@ -106,7 +106,11 @@ def test_the_ruleset_is_one_rule_under_git_ignored_local(doc: dict[str, Any]) ->
     # of the pinned image by tools/docker/mmt-probe/extract-rules.sh into
     # the git-ignored local/, so it is never committed. One rule, not the
     # image's whole set: all of them cost more than the 10-s budget.
-    assert set(ruleset) == {"id", "path"}
+    assert set(ruleset) == {"id", "path", "from_image"}
+    # from_image (the default, written out so the smoke campaign exercises
+    # the #66 check): the extraction beside it must come from the image
+    # under test or the run is refused before any pass.
+    assert ruleset["from_image"] is True
     path = str(ruleset["path"])
     assert path.startswith("local/") and path.endswith(".so")
     # Rule 13 is the one the smoke capture's SYN-with-payload packets and

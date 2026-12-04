@@ -34,3 +34,7 @@ provenance:
     rules minus DICOM rules 206 and 212, disabled in aeacbe0428
   expect_rules: 94
   extract: tools/docker/mmt-probe/extract-rules.sh
+  # The rules are the image's own: the run checks the staged set against
+  # the image's PROVENANCE.json before any pass (#66). The default is
+  # already true — it is written here so the contract is visible.
+  from_image: true

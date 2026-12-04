@@ -27,7 +27,7 @@ import hashlib
 import ipaddress
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, runtime_checkable
@@ -47,6 +47,12 @@ CONFIG_PROFILES = ("recommended", "tuned")
 
 #: An image digest, as the sut.json schema spells it.
 DIGEST_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+#: The file ``tools/docker/mmt-probe/extract-rules.sh`` writes beside the
+#: ``.so`` rules it copies out of the probe image (#66): it describes the
+#: set — the image and commit it came from, the files' digests — it is not
+#: a rule, so the rule set's hash leaves it out.
+PROVENANCE_FILE = "PROVENANCE.json"
 
 
 class InvalidValue(ValueError):
@@ -228,20 +234,26 @@ class Ruleset:
     is a run with the engine off, R0b a run with the engine on and no rules
     to match). ``allow_empty`` marks a rule set that legitimately holds zero
     ``.so`` files, so the adapter's "no rule staged" guard still catches a
-    silently missing extraction everywhere else.
+    silently missing extraction everywhere else. ``from_image`` declares
+    the rules were extracted from the image under test — the default, so a
+    set that was not must say so (``from_image: false`` on a rulesets def or
+    a campaign item, #66).
     """
 
     id: str
     path: Path
     security: bool = True
     allow_empty: bool = False
+    from_image: bool = True
 
     def __post_init__(self) -> None:
         _text("id", self.id)
 
     def sha256(self) -> str:
-        """The rule set's hash, as :func:`tree_sha256` computes it."""
-        return tree_sha256(self.path)
+        """The rule set's hash, as :func:`tree_sha256` computes it — the
+        :data:`PROVENANCE_FILE` beside the rules is extraction metadata, not
+        a rule, so it is left out (#66)."""
+        return tree_sha256(self.path, exclude={PROVENANCE_FILE})
 
 
 @dataclass(frozen=True)
@@ -263,13 +275,15 @@ class ImageRef:
 # --- Hashes for the tools record ----------------------------------------------
 
 
-def tree_sha256(path: Path) -> str:
+def tree_sha256(path: Path, *, exclude: Collection[str] = ()) -> str:
     """The sha256 of a file, or of a directory's files.
 
     For a directory it is the sha256 of one line per regular file, sorted by
     relative path: ``<sha256 of the file>  <relative path>\\n``, the output of
     ``find . -type f | sort | xargs sha256sum`` with the ``./`` removed. So a
-    renamed, added or changed rule file changes the hash.
+    renamed, added or changed rule file changes the hash. ``exclude`` names
+    files that are not hashed — the provenance file beside a rule set is
+    metadata about the set, never a rule in it.
     """
     if path.is_file():
         return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -277,6 +291,8 @@ def tree_sha256(path: Path) -> str:
         raise FileNotFoundError(f"no such file or directory: {path}")
     lines = []
     for item in sorted(p for p in path.rglob("*") if p.is_file() and not p.is_symlink()):
+        if item.name in exclude:
+            continue
         rel = item.relative_to(path).as_posix()
         lines.append(f"{hashlib.sha256(item.read_bytes()).hexdigest()}  {rel}\n")
     return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
@@ -403,6 +419,20 @@ class Adapter(abc.ABC):
         sha256) and ``config`` (see :func:`config_record`). It must pass
         :func:`tools_record_errors`.
         """
+
+    def check_ruleset_provenance(self, ruleset: Ruleset) -> dict[str, Json]:
+        """The ``ruleset.provenance`` record of the tools record (#66).
+
+        A ruleset declared ``from_image`` is checked before the runner
+        pauses anything or starts a container: the staged rules must come
+        from the image under test — the adapter refuses the run with
+        ``mbench.provenance.ProvenanceError`` when they do not. The default
+        only records the declared flag; an adapter whose rules are built
+        inside its image (mmt-probe's ``.so`` sets) overrides it with the
+        real check. Not abstract: not every tool has an image to check
+        against.
+        """
+        return {"from_image": ruleset.from_image}
 
 
 # --- Validation of the tools record against the sut.json schema ---------------

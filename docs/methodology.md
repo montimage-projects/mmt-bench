@@ -422,6 +422,22 @@ measured window:
 
 ## Duration and safety
 
+- The staged rules come from the image under test or the run is refused
+  (#66). Before any pass — before the quiet-host pause, the tmpfs staging
+  and every container — `mbench run` and `mbench sweep` check every
+  security-on ruleset whose rules come from the image:
+  `PROVENANCE.json`, which `tools/docker/mmt-probe/extract-rules.sh` writes
+  beside the `.so` files it copies out of the image, must exist, name the
+  image id the adapter resolved, and match the staged files' digest. A
+  rebuilt image makes the extraction stale and the run is refused — the
+  message names the image and says to run `extract-rules.sh` again. A
+  ruleset that is not extracted from an image opts out:
+  `provenance.from_image: false` in its def (r0/r0b's empty dir), or
+  `from_image: false` on the campaign item for a hand-made directory or a
+  single `.so` staged for per-rule work. The run's tools record carries
+  the flag, the verified image id and the set's digest under
+  `ruleset.provenance`, and `mbench validate` cross-checks them against
+  the record's image and ruleset hash.
 - Each run is capped by a timeout. A run that exceeds it is killed and
   recorded as `timeout`, never as a measurement.
 - A run's status is `ok`, `partial` (some measured passes ok), `timeout`,

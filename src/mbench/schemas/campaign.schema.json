@@ -87,6 +87,10 @@
                   "type": "integer",
                   "minimum": 0
                 }
+              },
+              "from_image": {
+                "type": "boolean",
+                "description": "False opts the ruleset out of the run's provenance check (#66): the staged rules are not extracted from the image under test (a hand-made set, a single .so for per-rule work). Default: the ruleset def's provenance.from_image, true."
               }
             },
             "additionalProperties": false,

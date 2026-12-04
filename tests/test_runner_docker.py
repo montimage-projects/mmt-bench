@@ -23,11 +23,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from campaignfiles import write_provenance
 from sutfixtures import replay
 from test_mmt_probe_docker import RUN_PREFIX, _docker_usable, _extract
 
 from mbench import corpus, matrix, pcap, runner, validate
-from mbench.adapters.base import Ruleset
+from mbench.adapters.base import ImageRef, Ruleset
 from mbench.adapters.mmt_probe import CliDocker, MmtProbeAdapter
 from mbench.modes import offline
 
@@ -66,6 +67,9 @@ def test_a_tiny_campaign_runs_end_to_end(adapter: MmtProbeAdapter, tmp_path: Pat
     assert pcap.sha256_file(pcap_path) == PCAP_SHA256
     stats = pcap.stats(pcap_path)
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
+    image = adapter.image
+    assert isinstance(image, ImageRef)
+    write_provenance(rules_dir, image.digest, image=IMAGE)
 
     cell = matrix.Cell(
         index=0,
@@ -228,6 +232,9 @@ def test_sigint_during_a_pass_leaves_no_container(adapter: MmtProbeAdapter, tmp_
     may remain.
     """
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
+    image = adapter.image
+    assert isinstance(image, ImageRef)
+    write_provenance(rules_dir, image.digest, image=IMAGE)
     campaign = _long_campaign(tmp_path / "proj", rules_dir)
     results = tmp_path / "results"
     proc = subprocess.Popen(
@@ -265,6 +272,9 @@ def test_sigterm_and_sighup_during_a_pass_take_the_interrupted_path(
     process exiting ``128 + signum`` as an uncaught signal would.
     """
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
+    image = adapter.image
+    assert isinstance(image, ImageRef)
+    write_provenance(rules_dir, image.digest, image=IMAGE)
     campaign = _long_campaign(tmp_path / "proj", rules_dir)
     results = tmp_path / "results"
     stage_root = offline.tmpfs_dir()

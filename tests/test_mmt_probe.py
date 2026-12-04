@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 import pytest
+from campaignfiles import write_provenance
 from fakeadapter import FakeProcess
 
 from mbench import sut
@@ -78,6 +79,7 @@ def _ruleset(tmp_path: Path) -> Ruleset:
     rules.mkdir(parents=True, exist_ok=True)
     for name in ("a.so", "b.so"):
         (rules / name).write_bytes(b"\x7fELF fake " + name.encode())
+    write_provenance(rules, DIGEST)
     return Ruleset("all", rules)
 
 
@@ -217,7 +219,7 @@ def test_prepare_rejects_an_empty_ruleset(tmp_path: Path) -> None:
     empty.mkdir()
     adapter = MmtProbeAdapter(ImageRef("img", DIGEST), docker=RecordingDocker())
     with pytest.raises(FileNotFoundError, match=r"no \.so rule"):
-        adapter.prepare(Ruleset("empty", empty), "recommended", tmp_path / "work")
+        adapter.prepare(Ruleset("empty", empty, from_image=False), "recommended", tmp_path / "work")
 
 
 def test_a_ruleset_file_without_a_so_suffix_is_refused(tmp_path: Path) -> None:
@@ -227,9 +229,11 @@ def test_a_ruleset_file_without_a_so_suffix_is_refused(tmp_path: Path) -> None:
     not_a_rule.write_bytes(b"<rules/>")
     adapter = MmtProbeAdapter(ImageRef("img", DIGEST), docker=RecordingDocker())
     with pytest.raises(InvalidValue, match=r"not a \.so rule file"):
-        adapter.prepare(Ruleset("bad", not_a_rule), "recommended", tmp_path / "work")
+        adapter.prepare(
+            Ruleset("bad", not_a_rule, from_image=False), "recommended", tmp_path / "work"
+        )
     with pytest.raises(InvalidValue, match=r"not a \.so rule file"):
-        adapter.rule_inventory(Ruleset("bad", not_a_rule))
+        adapter.rule_inventory(Ruleset("bad", not_a_rule, from_image=False))
 
 
 def test_a_tag_resolved_image_runs_by_its_image_id(tmp_path: Path) -> None:

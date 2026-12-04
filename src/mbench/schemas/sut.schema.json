@@ -1911,6 +1911,50 @@
                         "$ref": "#/$defs/unavailable"
                       }
                     ]
+                  },
+                  "provenance": {
+                    "type": "object",
+                    "required": [
+                      "from_image"
+                    ],
+                    "properties": {
+                      "from_image": {
+                        "type": "boolean",
+                        "description": "True when the rules were extracted from the image under test and the staging was verified before the run (#66); false records the ruleset's opt-out."
+                      },
+                      "image_id": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "description": "The image the rules were extracted from — the run's own image id."
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$",
+                        "description": "The staged rule files' digest, as ruleset.sha256 records it."
+                      }
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "from_image": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "from_image"
+                          ]
+                        },
+                        "then": {
+                          "required": [
+                            "image_id",
+                            "digest"
+                          ]
+                        }
+                      }
+                    ],
+                    "additionalProperties": false,
+                    "description": "Where the staged rules came from and what was verified (#66)."
                   }
                 },
                 "additionalProperties": false
@@ -3007,6 +3051,50 @@
                           "$ref": "#/$defs/unavailable"
                         }
                       ]
+                    },
+                    "provenance": {
+                      "type": "object",
+                      "required": [
+                        "from_image"
+                      ],
+                      "properties": {
+                        "from_image": {
+                          "type": "boolean",
+                          "description": "True when the rules were extracted from the image under test and the staging was verified before the run (#66); false records the ruleset's opt-out."
+                        },
+                        "image_id": {
+                          "type": "string",
+                          "pattern": "^sha256:[0-9a-f]{64}$",
+                          "description": "The image the rules were extracted from — the run's own image id."
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$",
+                          "description": "The staged rule files' digest, as ruleset.sha256 records it."
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "from_image": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "from_image"
+                            ]
+                          },
+                          "then": {
+                            "required": [
+                              "image_id",
+                              "digest"
+                            ]
+                          }
+                        }
+                      ],
+                      "additionalProperties": false,
+                      "description": "Where the staged rules came from and what was verified (#66)."
                     }
                   },
                   "additionalProperties": false

@@ -357,7 +357,9 @@ def test_a_crashed_cell_is_an_error_record_and_the_campaign_continues(
     made = itertools.count()
 
     def factory() -> FakeAdapter:
-        boom = RuntimeError("planted: ruleset staging blew up") if next(made) == 0 else None
+        # The first cell's adapter is the second built: the runner's
+        # provenance gate (#66) builds the first for its pre-run check.
+        boom = RuntimeError("planted: ruleset staging blew up") if next(made) == 1 else None
         return _FlakyPrepareAdapter(boom)
 
     stage_root = tmp_path / "tmpfs"

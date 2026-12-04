@@ -63,6 +63,10 @@
         "extract": {
           "type": "string",
           "description": "The command that produces the rules path when it is missing."
+        },
+        "from_image": {
+          "type": "boolean",
+          "description": "True (the default) declares the rules come from the image under test: mbench run verifies the staging against the image's PROVENANCE.json before any pass (#66). False opts the set out — an allow_empty set, a hand-made directory, or a single .so for per-rule work."
         }
       },
       "additionalProperties": false

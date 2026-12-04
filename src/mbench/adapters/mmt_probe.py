@@ -36,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO, Protocol, runtime_checkable
 
-from mbench import sut
+from mbench import provenance, sut
 from mbench.adapters.base import (
     CONFIG_PROFILES,
     DIGEST_PATTERN,
@@ -881,6 +881,25 @@ class MmtProbeAdapter(Adapter):
 
     # -- lifecycle --------------------------------------------------------------
 
+    def check_ruleset_provenance(self, ruleset: Ruleset) -> dict[str, Json]:
+        """The ruleset's provenance record; a stale staging is refused (#66).
+
+        A security-on ruleset declared ``from_image`` is verified against
+        the ``PROVENANCE.json`` extract-rules.sh wrote: the file is there,
+        it was written for this adapter's image, and the staged files'
+        digests match. ``prepare`` runs it before anything is written or
+        staged, the runner before any pass. The record carries the declared
+        flag either way; ``from_image`` adds the checked image id and the
+        staged set's digest.
+        """
+        record: dict[str, Json] = {"from_image": ruleset.from_image}
+        if not ruleset.from_image:
+            return record
+        if ruleset.security:
+            provenance.check(ruleset, self._image)
+        record.update({"image_id": self._image.digest, "digest": ruleset.sha256()})
+        return record
+
     def prepare(self, ruleset: Ruleset, config_profile: str, workdir: Path) -> list[Path]:
         """Write ``mmt-probe.conf`` and stage the ruleset's ``.so`` files.
 
@@ -888,6 +907,7 @@ class MmtProbeAdapter(Adapter):
         ``rules``: the probe prefers ``./rules`` over its install dir, and a
         stray ``rules`` dir would silently shadow the mounted ruleset).
         """
+        rules_provenance = self.check_ruleset_provenance(ruleset)
         workdir.mkdir(parents=True, exist_ok=True)
         conf = workdir / "mmt-probe.conf"
         conf.write_text(render_config(config_profile, security=ruleset.security), encoding="utf-8")
@@ -902,6 +922,7 @@ class MmtProbeAdapter(Adapter):
             "workdir": workdir,
             "conf": conf,
             "rules_dir": rules_dir,
+            "provenance": rules_provenance,
         }
         # rule_inventory fills _rule_protos, which alerts() needs for `proto`.
         self._rule_protos = {r.id: r.protocols for r in self.rule_inventory(ruleset)}
@@ -1343,6 +1364,10 @@ class MmtProbeAdapter(Adapter):
             "build_flags": {**modules, **flags}
             if (modules or flags)
             else sut.unavailable("error", "no build flags in the probe image"),
-            "ruleset": {"id": ruleset.id, "sha256": ruleset.sha256()},
+            "ruleset": {
+                "id": ruleset.id,
+                "sha256": ruleset.sha256(),
+                "provenance": prepared["provenance"],
+            },
             "config": config_record([prepared["conf"]], prepared["workdir"]),
         }

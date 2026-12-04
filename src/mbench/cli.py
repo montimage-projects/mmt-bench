@@ -488,7 +488,7 @@ def _configure_run(p: argparse.ArgumentParser) -> None:
 
 
 def _run_run(ns: argparse.Namespace) -> int:
-    from mbench import matrix, runner
+    from mbench import matrix, provenance, runner
 
     try:
         campaign = matrix.load(ns.campaign, manifest_path=ns.manifest)
@@ -513,7 +513,15 @@ def _run_run(ns: argparse.Namespace) -> int:
             f"{results_dir}/ (tool-comparison reports are not committed)",
             file=sys.stderr,
         )
-    outcome = runner.run_campaign(campaign, results_dir=results_dir, pin_harness=True)
+    try:
+        outcome = runner.run_campaign(campaign, results_dir=results_dir, pin_harness=True)
+    except provenance.ProvenanceError as exc:
+        # The run is refused: the staged rules do not come from the image
+        # under test (#66). Nothing was paused, staged or started.
+        print("mbench run: run refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
     print(
         f"mbench run: {outcome.directory}: {len(outcome.run_files)} runs "
         f"({outcome.valid} valid, {outcome.invalid} invalid, {outcome.failed} failed); "
@@ -595,7 +603,7 @@ def _configure_sweep(p: argparse.ArgumentParser) -> None:
 def _run_sweep(ns: argparse.Namespace) -> int:
     import yaml
 
-    from mbench import matrix, sweep
+    from mbench import matrix, provenance, sweep
 
     results_dir = ns.results
     try:
@@ -625,6 +633,13 @@ def _run_sweep(ns: argparse.Namespace) -> int:
             manifest_path=ns.manifest,
             pin_harness=True,
         )
+    except provenance.ProvenanceError as exc:
+        # Same refusal as mbench run (#66): every step's ruleset check ran
+        # before the sweep paused or started anything.
+        print("mbench sweep: run refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
     except (sweep.SweepError, matrix.CampaignError) as exc:
         print(f"mbench sweep: {exc}", file=sys.stderr)
         for problem in exc.problems:

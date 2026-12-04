@@ -63,6 +63,14 @@ tools/docker/mmt-probe/extract-rules.sh [DEST] [IMAGE]
 # default: local/rulesets/mmt-security — the path campaigns/smoke.yaml uses
 ```
 
+The script also writes `PROVENANCE.json` beside the rules: the image ref
+and resolved image id, the `io.montimage.mmt-security.commit` label, the
+copied set's digest and each file's sha256. `mbench run` checks a
+security-on `from_image` ruleset against it before any pass (#66) — the
+staged rules must come from the image under test — so **re-run the script
+after every rebuild**: a rebuilt image has a new id and the stale
+extraction refuses the run, with a message saying to re-extract.
+
 ## Entrypoint
 
 `mmt-bench-tool` dispatches on its first argument:

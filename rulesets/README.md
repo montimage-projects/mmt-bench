@@ -16,9 +16,17 @@ rulesets: [r0, r0b, r-all]
 
 A definition file holds `tool`, `rules` (the `.so` file or directory,
 relative to the repo root), `security.enable`, `allow_empty`, and
-`provenance` (source, expected rule count, the extraction command). The
-schema is `src/mbench/schemas/ruleset.schema.json`; `mbench validate
-rulesets/<id>.yaml` checks it.
+`provenance` (source, expected rule count, the extraction command, and
+`from_image`). The schema is `src/mbench/schemas/ruleset.schema.json`;
+`mbench validate rulesets/<id>.yaml` checks it.
+
+`from_image` (default `true`) declares the rules were extracted from the
+image under test: before any pass the run verifies the staging against the
+`PROVENANCE.json` the extraction wrote — present, for the same image, with
+the same rule-file digests — and is refused otherwise (#66). Set
+`provenance.from_image: false` (or `from_image: false` on the campaign's
+ruleset item) for a set that is not image-extracted: `r0`/`r0b`'s empty
+dir, a hand-made directory, a single `.so` staged for per-rule work.
 
 ## The upstream snap-len crash, fixed in the fork
 
@@ -59,5 +67,8 @@ tools/docker/mmt-probe/extract-rules.sh   # image's rules -> local/rulesets/mmt-
 ```
 
 `local/` is git-ignored; a run's tools record pins the staged rule set by
-sha256 (`tree_sha256` over the `.so` files). `matrix.load` refuses to run
-`r-all` until the extracted dir holds exactly the `expect_rules` count.
+sha256 (`tree_sha256` over the `.so` files, `PROVENANCE.json` excluded).
+`matrix.load` refuses to run `r-all` until the extracted dir holds exactly
+the `expect_rules` count, and `mbench run` refuses until `PROVENANCE.json`
+matches the image under test — so re-run the script after every rebuild
+(#66).

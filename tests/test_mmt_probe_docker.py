@@ -15,6 +15,7 @@ scores the alerts against the expect-derived ground truth.
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import shutil
@@ -25,6 +26,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from campaignfiles import write_provenance
 
 from mbench import corpus, pcap, truth
 from mbench.adapters.base import ImageRef, Ruleset, tools_record_errors
@@ -102,7 +104,11 @@ def _run_ref(adapter: MmtProbeAdapter) -> str:
 
 
 def _extract(adapter: MmtProbeAdapter, name: str, image_path: str, dest: Path) -> Path:
-    """Copy ``image_path`` out of the image into ``dest`` (an mbench- container)."""
+    """Copy ``image_path`` out of the image into ``dest`` (an mbench- container).
+
+    ``--user`` is extract-rules.sh's: the copied files are owned by the
+    invoking user, so PROVENANCE.json can be written beside them (#66).
+    """
     out = dest / name
     proc = adapter.docker.run(
         [
@@ -112,6 +118,8 @@ def _extract(adapter: MmtProbeAdapter, name: str, image_path: str, dest: Path) -
             f"mbench-mmt-probe-extract-{secrets.token_hex(4)}",
             "--network",
             "none",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
             "-w",
             "/",
             "-v",
@@ -216,6 +224,9 @@ def test_offline_run_on_the_check_pcap(
     pcap_path = _extract(adapter, pcap_name, f"/opt/mmt/check/pcap/{pcap_name}", tmp_path)
     expect_path = _extract(adapter, expect_name, f"/opt/mmt/check/expect/{expect_name}", tmp_path)
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
+    image = adapter.image
+    assert isinstance(image, ImageRef)
+    write_provenance(rules_dir, image.digest, image=IMAGE)
 
     # The pcap is the pinned one.
     stats = pcap.stats(pcap_path)
@@ -304,7 +315,7 @@ def test_snap_len_zero_processes_every_1500b_packet(
     empty_rules.mkdir()
     workdir = tmp_path / "work"
     adapter.prepare(
-        Ruleset("r0-like", empty_rules, security=False, allow_empty=True),
+        Ruleset("r0-like", empty_rules, security=False, allow_empty=True, from_image=False),
         "recommended",
         workdir,
     )
@@ -349,6 +360,9 @@ def test_a_crashed_probe_is_never_an_ok_pass(adapter: MmtProbeAdapter, tmp_path:
     pcap_path = tmp_path / "big.pcap"
     corpus.generate(corpus.SETS["c-small"], 0, 750_000, 256, pcap_path)
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
+    image = adapter.image
+    assert isinstance(image, ImageRef)
+    write_provenance(rules_dir, image.digest, image=IMAGE)
     workdir = tmp_path / "work"
     adapter.prepare(Ruleset("mmt-security", rules_dir), "recommended", workdir)
 
