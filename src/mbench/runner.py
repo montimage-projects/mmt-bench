@@ -292,6 +292,12 @@ def _check_rules_provenance(
             adapters_for[cell.tool].check_ruleset_provenance(cell.ruleset)
         except provenance.ProvenanceError as exc:
             problems.extend(exc.problems)
+        except OSError as exc:
+            # The staging could not be read at all — removed or made
+            # unreadable between matrix.load and the gate. The run is
+            # refused the same way as a mismatch (#68); nothing ran
+            # either way, and a traceback would only say less.
+            problems.append(f"ruleset {cell.ruleset.id}: the staged rules cannot be read ({exc})")
     if problems:
         raise provenance.ProvenanceError(problems)
 

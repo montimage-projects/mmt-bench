@@ -1920,7 +1920,7 @@
                     "properties": {
                       "from_image": {
                         "type": "boolean",
-                        "description": "True when the rules were extracted from the image under test and the staging was verified before the run (#66); false records the ruleset's opt-out."
+                        "description": "True when the rules came from the image under test — a security-on set's staging was verified before the run, a security-off one is not file-checked (#66); false when no image check is claimed: the ruleset's opt-out, or an adapter that does not verify."
                       },
                       "image_id": {
                         "type": "string",
@@ -3060,7 +3060,7 @@
                       "properties": {
                         "from_image": {
                           "type": "boolean",
-                          "description": "True when the rules were extracted from the image under test and the staging was verified before the run (#66); false records the ruleset's opt-out."
+                          "description": "True when the rules came from the image under test — a security-on set's staging was verified before the run, a security-off one is not file-checked (#66); false when no image check is claimed: the ruleset's opt-out, or an adapter that does not verify."
                         },
                         "image_id": {
                           "type": "string",

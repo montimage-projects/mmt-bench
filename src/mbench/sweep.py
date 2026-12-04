@@ -17,7 +17,11 @@ complete SUT record; results go under
 ``results/<date>-<campaign>-sweep-<param>/`` — the runs, ``sut*.json`` and
 ``REPORT*.md`` files of every step, append-only — plus a ``SWEEP.json``
 summary (checked by ``mbench validate`` against
-``schemas/sweep.schema.json``) and the same table as ``SWEEP.md``.
+``schemas/sweep.schema.json``) and the same table as ``SWEEP.md``. A
+sweep the ruleset-provenance gate (#66) refuses before its first step
+writes nothing — no directory, no summary — the same refusal as
+``mbench run`` (#68); one refused mid-sweep still gets the interrupted
+summary over the steps that ran.
 
 Sweepable parameters
 --------------------
@@ -84,7 +88,7 @@ from typing import Any, TypeGuard
 
 import yaml
 
-from mbench import corpus, matrix, runner
+from mbench import corpus, matrix, provenance, runner
 from mbench.adapters.base import Adapter, Json
 from mbench.metrics import perf
 
@@ -624,6 +628,7 @@ def run_sweep(
     steps: list[dict[str, Json]] = []
     result: dict[str, Json] | None = None
     interrupted = False
+    refused = False
     try:
         if mode == "list":
             run = runner.run_campaign(derived, **kwargs)
@@ -652,6 +657,15 @@ def run_sweep(
                         break
             finally:
                 search_gen.close()
+    except provenance.ProvenanceError:
+        # The gate refuses before the refusing step touches anything: when
+        # no step ran the sweep is refused like an mbench run and writes
+        # nothing — no directory, no summary (#68). A refusal landing
+        # after a step ran — the staging changed mid-sweep — is an
+        # interruption like any other and still gets its summary.
+        refused = not outcome.runs
+        interrupted = not refused
+        raise
     except BaseException:
         interrupted = True
         # Like the runner's own partial campaign: the steps already on
@@ -673,37 +687,40 @@ def run_sweep(
             )
         raise
     finally:
-        outcome.summary = {
-            "schema_version": 1,
-            "kind": "sweep",
-            "campaign": base_name or path.stem,
-            "name": name,
-            "param": param,
-            "mode": mode,
-            "values": vals if mode == "list" else None,
-            "search": (
-                {"lo": lo, "hi": hi, "tolerance": tolerance, "max_steps": max_steps}
-                if mode == "search"
-                else None
-            ),
-            "until": str(condition) if condition is not None else None,
-            "started_at": runner._iso(started),
-            "ended_at": runner._iso(clock()),
-            "interrupted": interrupted,
-            "steps": steps,
-            "result": result,
-        }
-        directory.mkdir(parents=True, exist_ok=True)
-        json_file = runner._unique(directory / "SWEEP.json", batch, ".json")
-        runner.write(json_file, json.dumps(outcome.summary, indent=2, ensure_ascii=False) + "\n")
-        # The markdown form shares the JSON's stem — ``mbench validate``
-        # re-renders a ``SWEEP*.md`` from the same-named ``SWEEP*.json``.
-        md_file = json_file.with_suffix(".md")
-        if md_file.exists():
-            md_file = runner._unique(directory / "SWEEP.md", batch, ".md")
-        runner.write(md_file, render_summary_md(outcome.summary))
-        outcome.summary_json = json_file
-        outcome.summary_md = md_file
+        if not refused:
+            outcome.summary = {
+                "schema_version": 1,
+                "kind": "sweep",
+                "campaign": base_name or path.stem,
+                "name": name,
+                "param": param,
+                "mode": mode,
+                "values": vals if mode == "list" else None,
+                "search": (
+                    {"lo": lo, "hi": hi, "tolerance": tolerance, "max_steps": max_steps}
+                    if mode == "search"
+                    else None
+                ),
+                "until": str(condition) if condition is not None else None,
+                "started_at": runner._iso(started),
+                "ended_at": runner._iso(clock()),
+                "interrupted": interrupted,
+                "steps": steps,
+                "result": result,
+            }
+            directory.mkdir(parents=True, exist_ok=True)
+            json_file = runner._unique(directory / "SWEEP.json", batch, ".json")
+            runner.write(
+                json_file, json.dumps(outcome.summary, indent=2, ensure_ascii=False) + "\n"
+            )
+            # The markdown form shares the JSON's stem — ``mbench validate``
+            # re-renders a ``SWEEP*.md`` from the same-named ``SWEEP*.json``.
+            md_file = json_file.with_suffix(".md")
+            if md_file.exists():
+                md_file = runner._unique(directory / "SWEEP.md", batch, ".md")
+            runner.write(md_file, render_summary_md(outcome.summary))
+            outcome.summary_json = json_file
+            outcome.summary_md = md_file
     return outcome
 
 

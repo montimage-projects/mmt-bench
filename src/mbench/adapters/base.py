@@ -426,13 +426,16 @@ class Adapter(abc.ABC):
         A ruleset declared ``from_image`` is checked before the runner
         pauses anything or starts a container: the staged rules must come
         from the image under test — the adapter refuses the run with
-        ``mbench.provenance.ProvenanceError`` when they do not. The default
-        only records the declared flag; an adapter whose rules are built
-        inside its image (mmt-probe's ``.so`` sets) overrides it with the
-        real check. Not abstract: not every tool has an image to check
+        ``mbench.provenance.ProvenanceError`` when they do not. Only an
+        adapter that performs that check may emit ``from_image: true`` —
+        the schema wants the verified ``image_id`` and ``digest`` beside
+        it, so this default, which cannot check, records ``false`` even
+        for a declared set (#68); an adapter whose rules are built inside
+        its image (mmt-probe's ``.so`` sets) overrides it with the real
+        check. Not abstract: not every tool has an image to check
         against.
         """
-        return {"from_image": ruleset.from_image}
+        return {"from_image": False}
 
 
 # --- Validation of the tools record against the sut.json schema ---------------
