@@ -11,6 +11,7 @@ block the run record keeps.
 
 from __future__ import annotations
 
+import itertools
 import json
 import subprocess
 from collections.abc import Callable, Sequence
@@ -352,6 +353,70 @@ def test_a_sweep_is_refused_the_same_way(tmp_path: Path) -> None:
     assert not (tmp_path / "results").exists()
 
 
+def test_a_refusal_mid_sweep_writes_the_interrupted_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The refusal above is the gate's zero-runs branch. The sibling: a
+    # ProvenanceError that lands after a step ran — the staging changed
+    # mid-sweep — is an interruption like any other, so the sweep
+    # re-raises but still writes SWEEP.json/SWEEP.md over the steps that
+    # ran, marked interrupted: true (#68, #70).
+    rules = _rules(tmp_path / "rs")
+    write_provenance(rules, DIGEST)
+    doc = campaign_doc(
+        [{"label": "x"}],
+        tools=["mmt-probe"],
+        rulesets=[{"id": "rs", "path": str(rules)}],
+        threads=[1],
+    )
+    parts = layout(tmp_path, doc)
+    docker = RecordingDocker()
+
+    # The staging the first step's gate verified changes before the
+    # second run_campaign — a re-extraction mid-sweep.
+    real_run_campaign = runner.run_campaign
+    calls = itertools.count()
+
+    def tamper(campaign: matrix.Campaign, **kwargs: Any) -> runner.CampaignOutcome:
+        if next(calls) == 1:
+            (rules / "a.so").write_bytes(b"changed mid-sweep")
+        return real_run_campaign(campaign, **kwargs)
+
+    monkeypatch.setattr(runner, "run_campaign", tamper)
+    with pytest.raises(provenance.ProvenanceError, match=r"a\.so changed"):
+        sweep.run_sweep(
+            parts["campaign_path"],
+            param="rate",
+            search="0:1000",
+            # No recorded loss satisfies: the search probes a second value.
+            until="loss<0",
+            manifest_path=parts["manifest"],
+            results_dir=tmp_path / "results",
+            adapters={"mmt-probe": lambda: _adapter(docker)},
+            collect=replay,
+            clock=lambda: CLOCK,
+            out=lambda line: None,
+            err=lambda line: None,
+        )
+
+    directory = tmp_path / "results" / "2026-01-06-test-sweep-rate"
+    summary = json.loads((directory / "SWEEP.json").read_text(encoding="utf-8"))
+    assert summary["interrupted"] is True
+    assert summary["result"] is None
+    # The one step that ran is a complete result — its run file is listed
+    # in the step and on disk beside the campaign's SUT record.
+    assert [step["value"] for step in summary["steps"]] == [1000.0]
+    step = summary["steps"][0]
+    assert len(step["runs"]) == 1
+    assert (directory / "runs" / step["runs"][0]).is_file()
+    assert (directory / "sut.json").is_file()
+    assert "interrupted" in (directory / "SWEEP.md").read_text(encoding="utf-8")
+    # The interrupted summary validates like a complete one.
+    for name in ("SWEEP.json", "SWEEP.md"):
+        report = validate.validate_file(directory / name)
+        assert report.ok, report.errors
+
+
 def test_an_unreadable_staging_is_a_clean_refusal_not_a_traceback(tmp_path: Path) -> None:
     # The staged .so goes away between matrix.load and the gate: the check
     # hits FileNotFoundError — an OSError, not a ProvenanceError — and the
@@ -367,6 +432,41 @@ def test_an_unreadable_staging_is_a_clean_refusal_not_a_traceback(tmp_path: Path
     problem = exc.value.problems[0]
     assert "ruleset rs" in problem and "a.so" in problem
     assert docker.spawned == []  # refused before every container
+
+
+def test_a_factory_failure_in_the_gate_is_rechecked_at_prepare(tmp_path: Path) -> None:
+    # The gate builds one adapter per tool; a factory that raises there
+    # skips the pair — not checked, but not trusted either (#70): the
+    # cell retries the build and a verifying adapter's prepare re-runs
+    # the same check before anything is staged, so a transient build
+    # failure cannot let a stale staging reach a pass. The set below has
+    # no PROVENANCE.json; the gate's build is the one that fails.
+    campaign = _probe_campaign(tmp_path, _rules(tmp_path / "rs"))
+    docker = RecordingDocker()
+    builds = itertools.count()
+
+    def factory() -> MmtProbeAdapter:
+        if next(builds) == 0:
+            raise RuntimeError("docker daemon unreachable")
+        return _adapter(docker)  # the cell's retry succeeds
+
+    outcome = runner.run_campaign(
+        campaign,
+        results_dir=tmp_path / "results",
+        adapters={"mmt-probe": factory},
+        collect=replay,
+        clock=lambda: CLOCK,
+        out=lambda line: None,
+        err=lambda line: None,
+    )
+    # No refusal of the campaign and no measured pass on unverified
+    # rules: prepare's own check turns the stale staging into the cell's
+    # error record (#8's path), before any container ran.
+    record = outcome.runs[0]
+    assert record["status"] == "error"
+    assert "PROVENANCE.json" in record["problems"][0]
+    assert docker.spawned == []
+    assert next(builds) == 2  # the gate's failed build, then the cell's
 
 
 def test_mbench_run_reports_the_refusal_as_usage(
