@@ -20,7 +20,9 @@ come from `runs/*.json` and from the run's local logs.
 - Host during the window:
   - load average 2.38 at start, 3.95 at end;
   - the production log store at a mean of 48 % of one core, max 125 %;
-  - vLLM inactive at start and end;
+  - vLLM (`vllm-qwen.service`) inactive at start and end; REPORT.md's
+    `vllm stopped | False` is only because `vllm-health-watchdog.timer`
+    stayed active;
   - the production stack's `mmt-probe` container was paused for the window
     (`docker pause`, never stop) and unpaused after, running and healthy.
 
@@ -39,9 +41,9 @@ campaign. The run went ahead only if they were within about 3 % of 2026-12-02
 | C-small | −1.6 % | −0.6 % |
 | C-large | +5.8 % | +2.4 % |
 
-The 2026-12-02 C-large R0 baseline looks slow. The quiet A/B of 2026-12-04
-measured C-large R0 X925 at 24.95 Gbit/s (5 passes), against 21.07 on
-2026-12-02.
+The 2026-12-02 C-large R0 cells look slow: a later quiet run with the
+same 2026-12-02 image (not published) measured them faster, and this
+run's C-large R0 is +5.8 % / +2.4 % above them.
 
 ## Single-thread cells with all rules (clean: every pass under the 5 % per-core background limit)
 
@@ -58,15 +60,17 @@ Gbit/s, median of 5 passes:
 
 ## Multi-core cells (t2, t4, t8)
 
-They are 6–25 % slower than 2026-12-02. They are not clean: 21 of 24 cells have
-3 or more passes over the 5 % background limit, and the cores are not isolated
-(#75 tracks the fencing fix).
+They are 6–25 % slower than 2026-12-02. They are not clean: all 18
+multi-core cells (t2/t4/t8 × 3 corpora × 2 core types) have 3 or more
+measured passes over the 5 % background limit, and the cores are not
+isolated (#75 tracks the fencing fix).
 
 ## Reading
 
-- The rule 27 regression of mmt-security 1efc149 is fixed: C-small
-  single-thread with all rules went from 0.0025 Gbit/s (2026-12-04 A/B) to
-  0.090 Gbit/s.
+- The rule 27 regression of mmt-security 1efc149 is fixed by
+  [montimage-projects/mmt-security#75](https://github.com/montimage-projects/mmt-security/pull/75);
+  [mmt-bench #74](https://github.com/montimage-projects/mmt-bench/issues/74)
+  gives its size.
 - The remaining single-thread loss against 2026-12-02 is attributed to
   mmt-security between the two pins, tracked on the fork as
   [montimage-projects/mmt-security#76](https://github.com/montimage-projects/mmt-security/issues/76)
