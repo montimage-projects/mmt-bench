@@ -321,6 +321,7 @@ class _Container:
     _cgroup: str | None = field(default=None, repr=False)
     _cgroup_looked: bool = field(default=False, repr=False)
     _cgroup_root: Path = field(default=Path("/sys/fs/cgroup"), repr=False)
+    _cgroup_parent: str | None = field(default=None, repr=False)
     on_exit: Callable[[], None] | None = field(default=None, repr=False)
 
     def poll(self) -> int | None:
@@ -412,24 +413,35 @@ class _Container:
     def cgroup(self) -> str | None:
         """The container's cgroup, named as ``perf stat -G`` wants it.
 
-        ``system.slice/docker-<id>.scope`` under cgroup v2 (systemd),
-        resolved lazily from the container id — ``None`` when the id
-        cannot be learned (the perf session then falls back to the cpuset).
+        ``system.slice/docker-<id>.scope`` under cgroup v2 (systemd), or
+        ``<cgroup_parent>/docker-<id>.scope`` when the run was placed under
+        a fenced slice (--cgroup-parent, #75); ``<parent>/<id>`` is the
+        cgroupfs-driver layout. Resolved lazily from the container id —
+        ``None`` when the id cannot be learned (the perf session then
+        falls back to the cpuset).
         """
         if not self._cgroup_looked:
             cid = self._container_id()
             if cid is not None:
-                for candidate in (
+                parent = self._cgroup_parent
+                candidates = (
+                    [f"{parent}/docker-{cid}.scope", f"{parent}/{cid}"] if parent else []
+                ) + [
                     f"system.slice/docker-{cid}.scope",
                     f"docker/{cid}",
-                ):
+                ]
+                for candidate in candidates:
                     if (self._cgroup_root / candidate).exists():
                         self._cgroup = candidate
                         break
                 # systemd's scope name exists only while the container is
-                # up; accept it unseen on cgroup v2 hosts.
-                if self._cgroup is None and (self._cgroup_root / "system.slice").is_dir():
-                    self._cgroup = f"system.slice/docker-{cid}.scope"
+                # up; accept it unseen on cgroup v2 hosts — under the run's
+                # own parent slice when there is one, never system.slice.
+                if self._cgroup is None:
+                    if parent is not None and parent.endswith(".slice"):
+                        self._cgroup = f"{parent}/docker-{cid}.scope"
+                    elif (self._cgroup_root / "system.slice").is_dir():
+                        self._cgroup = f"system.slice/docker-{cid}.scope"
             # Only a found cgroup is cached. An unanswered id — or, on a
             # cgroupfs-driver host, an id that resolved before the daemon
             # created ``docker/<id>`` (#61) — retries at the next access;
@@ -955,12 +967,22 @@ class MmtProbeAdapter(Adapter):
             raise RuntimeError("prepare() first")
         return self._prepared
 
-    def run_offline(self, pcap: Path, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
+    def run_offline(
+        self,
+        pcap: Path,
+        threads: int,
+        cpuset: Sequence[int],
+        *,
+        cgroup_parent: str | None = None,
+    ) -> ProcessHandle:
         """Run the probe on ``pcap``; reports land in ``<workdir>/reports/``.
 
         ``threads`` is the probe's ``thread-nb`` (0 = capture and process on
         one thread); ``cpuset`` pins the container's cores
-        (``--cpuset-cpus``). The pcap and the staged rules are mounted
+        (``--cpuset-cpus``); ``cgroup_parent`` places the container under
+        that cgroup (``--cgroup-parent``, the campaign option of #75 —
+        e.g. ``mbench.slice`` for a fenced window; ``None`` keeps docker's
+        own). The pcap and the staged rules are mounted
         read-only; the workdir is the only read-write mount.
         """
         prepared = self._require_prepared()
@@ -989,6 +1011,8 @@ class MmtProbeAdapter(Adapter):
         ]
         if cpuset:
             argv += ["--cpuset-cpus", sut.format_cpulist(cpuset)]
+        if cgroup_parent:
+            argv += ["--cgroup-parent", cgroup_parent]
         argv += [
             "-v",
             f"{workdir.resolve()}:{WORKDIR_MOUNT}",
@@ -1021,12 +1045,16 @@ class MmtProbeAdapter(Adapter):
         stream = getattr(proc, "stdout", None)
         if stream is not None:
             tap = _LogTap.start(stream, log)
-        return _Container(proc, self.docker, name, log, tap, self._run, cid_path)
+        return _Container(
+            proc, self.docker, name, log, tap, self._run, cid_path, _cgroup_parent=cgroup_parent
+        )
 
     def run_online(self, iface: str, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
         raise NotImplementedError("mmt-probe online mode is not implemented yet (P4)")
 
-    def container_limits(self, cpuset: Sequence[int]) -> dict[str, Json]:
+    def container_limits(
+        self, cpuset: Sequence[int], *, cgroup_parent: str | None = None
+    ) -> dict[str, Json]:
         """The run container's cgroup limits, read inside a scratch container.
 
         ``docker run`` gives the container a private cgroup namespace on
@@ -1034,7 +1062,8 @@ class MmtProbeAdapter(Adapter):
         cgroup: this records what the run actually gets (the daemon's
         effective cpuset, not only the requested one). The scratch container
         is ``mbench-``-named and ``--rm``, like every container the adapter
-        starts.
+        starts, and takes the run's ``cgroup_parent`` too, so a fenced
+        slice's cpuset intersection is what the record shows (#75).
         """
         argv = [
             "run",
@@ -1048,6 +1077,8 @@ class MmtProbeAdapter(Adapter):
         ]
         if cpuset:
             argv += ["--cpuset-cpus", sut.format_cpulist(cpuset)]
+        if cgroup_parent:
+            argv += ["--cgroup-parent", cgroup_parent]
         argv += [
             self._run_image(),
             "sh",

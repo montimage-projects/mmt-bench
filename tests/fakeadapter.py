@@ -59,6 +59,7 @@ class Call:
     target: str
     threads: int
     cpuset: tuple[int, ...]
+    cgroup_parent: str | None = None
 
 
 @dataclass
@@ -80,6 +81,7 @@ class FakeAdapter(Adapter):
     rules: list[RuleInfo] = field(default_factory=list)
     limits: dict[str, Json] = field(default_factory=dict)
     calls: list[Call] = field(default_factory=list)
+    limits_calls: list[tuple[tuple[int, ...], str | None]] = field(default_factory=list)
     _config_files: list[Path] = field(default_factory=list)
     _last_pcap: Path | None = None
     _workdir: Path | None = None
@@ -109,23 +111,40 @@ class FakeAdapter(Adapter):
         self._ruleset = ruleset
         return list(self._config_files)
 
-    def _start(self, mode: str, target: str, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
+    def _start(
+        self,
+        mode: str,
+        target: str,
+        threads: int,
+        cpuset: Sequence[int],
+        cgroup_parent: str | None = None,
+    ) -> ProcessHandle:
         if self._workdir is None:
             raise RuntimeError("prepare() first")
-        self.calls.append(Call(mode, target, threads, tuple(cpuset)))
+        self.calls.append(Call(mode, target, threads, tuple(cpuset), cgroup_parent))
         duration = self.duration_s
         if self.durations:
             duration = self.durations[min(len(self.calls) - 1, len(self.durations) - 1)]
         return FakeProcess(duration_s=duration)
 
-    def run_offline(self, pcap: Path, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
+    def run_offline(
+        self,
+        pcap: Path,
+        threads: int,
+        cpuset: Sequence[int],
+        *,
+        cgroup_parent: str | None = None,
+    ) -> ProcessHandle:
         self._last_pcap = pcap
-        return self._start("offline", pcap.name, threads, cpuset)
+        return self._start("offline", pcap.name, threads, cpuset, cgroup_parent)
 
     def run_online(self, iface: str, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
         return self._start("online", iface, threads, cpuset)
 
-    def container_limits(self, cpuset: Sequence[int]) -> dict[str, Json]:
+    def container_limits(
+        self, cpuset: Sequence[int], *, cgroup_parent: str | None = None
+    ) -> dict[str, Json]:
+        self.limits_calls.append((tuple(cpuset), cgroup_parent))
         if self.limits:
             return dict(self.limits)
         return {

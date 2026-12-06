@@ -420,6 +420,92 @@ measured window:
   the governor, exactly as on dgx-spark — the harness prints them and
   never runs them.
 
+## Fenced cores (issue #75)
+
+The P1 multi-core cells (t2, t4, t8) are never clean while the rest of the
+host shares the measured cluster: on the DGX Spark, other workloads put
+21 of 24 cells over the 5 % per-core background limit. The fix is a
+fenced window (Luong, 2026-12-06): during a measured window the cgroup v2
+slices are restricted so that only the bench's own slice may use the
+measured cluster.
+
+**The fencing itself is root work and the harness never runs it** — no
+sudo, ever. Luong applies and undoes it with
+`systemctl set-property --runtime`; every command is `--runtime`, so a
+reboot also undoes it. To fence the X925 cluster (CPU numbers of the
+window's cluster are examples — `mbench sut` and the run record show the
+real ones):
+
+```sh
+systemctl set-property --runtime system.slice AllowedCPUs=0-4,10-14
+systemctl set-property --runtime user.slice   AllowedCPUs=0-4,10-14
+systemctl set-property --runtime init.scope   AllowedCPUs=0-4,10-14
+systemctl set-property --runtime mbench.slice AllowedCPUs=5-9,15-19
+```
+
+For the A725 cluster, swap the two lists. To undo, run the same four
+commands with `AllowedCPUs=` (empty). vLLM stays stopped for the whole
+window, exactly as for any quiet-host campaign.
+
+The order of a fenced P1 measurement is:
+
+1. fence X925 (the four commands above);
+2. run the X925 window:
+   `mbench run campaigns/p1-headline.yaml --cpuset-filter core:x925`
+   on a campaign carrying `cgroup_parent: mbench.slice`;
+3. swap: set `system.slice`, `user.slice` and `init.scope` to the X925
+   list and `mbench.slice` to the A725 list;
+4. run the A725 window: `--cpuset-filter core:a725`;
+5. undo (empty `AllowedCPUs=` on all four).
+
+What the harness does:
+
+- **`cgroup_parent` is a campaign option** (`cgroup_parent: mbench.slice`,
+  default unset = today's behaviour). The mmt-probe adapter passes it to
+  `docker run --cgroup-parent=…`, for the run container and for the
+  scratch container the `container_runtime.limits.per_run` record comes
+  from, so the recorded cpuset is the one the slice actually gave. It is
+  recorded in every run's `campaign` meta.
+- **The slice check refuses a wrong window.** Before the first pass —
+  before the quiet-host pause, the tmpfs staging and every container —
+  `mbench run` checks the slice's `cpuset.cpus.effective` against every
+  cell's cpuset and refuses the run when it does not cover one. A slice
+  that does not exist yet is fine: Docker or systemd creates it on first
+  use (checked: `mbench.slice` appears on first `--cgroup-parent` use
+  without root).
+- **One core cluster per window.** `--cpuset-filter` keeps only the cells
+  whose cpuset sits inside the filter — a cpulist or a `core:` selector —
+  so the two windows above are two runs of the same campaign file, and
+  the kept cells keep their matrix indexes. An unpinned cell never
+  matches a filter. Without the flag the full campaign runs as today.
+- **The fencing state is recorded** in the SUT record's `noise.fencing`:
+  the `cpuset.cpus` (AllowedCPUs) and `cpuset.cpus.effective` of
+  `system.slice`, `user.slice`, `init.scope` and `mbench.slice`, plus the
+  campaign's `cgroup_parent` and the slice check's outcome. A unit
+  without cgroup v2 cpuset files — `mbench.slice` before it exists —
+  records the marker, never a guess.
+- **The report marks fenced cells.** A multi-core cell whose cpuset the
+  record shows covered by `mbench.slice` and excluded from the other
+  units is marked `fenced` in the cpuset column.
+- **The background accounting is unchanged**: it still records what
+  kernel threads and IRQs leave on the measured cores; fencing only
+  stops userland from adding to it.
+
+**Rebuilding the P1 image** (the runbook relay gave as 1202m): the pinned
+image builds mmt-security and mmt-probe at pinned commits; bumping them
+is a build-arg change:
+
+```sh
+docker build -t mmt-bench/mmt-probe:local tools/docker/mmt-probe \
+  --build-arg SECURITY_COMMIT=<full-sha> --build-arg PROBE_COMMIT=<full-sha>
+tools/docker/mmt-probe/extract-rules.sh
+```
+
+A rebuild makes the staged rules stale against the image — the
+provenance gate of [Duration and safety](#duration-and-safety) then
+refuses the run and names `extract-rules.sh` — so the extraction is
+re-run every time the image is rebuilt, before the next campaign.
+
 ## Duration and safety
 
 - The staged rules come from the image under test or the run is refused

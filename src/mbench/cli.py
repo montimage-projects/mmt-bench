@@ -485,6 +485,14 @@ def _configure_run(p: argparse.ArgumentParser) -> None:
         metavar="PATH",
         help=f"corpus manifest (default: {corpus.DEFAULT_MANIFEST})",
     )
+    p.add_argument(
+        "--cpuset-filter",
+        default=None,
+        metavar="CPUSET",
+        help="run only the cells whose cpuset fits inside CPUSET — a cpulist "
+        "or a core selector like core:x925@1 (the campaign's own cpuset "
+        "syntax, #75); one fenced window measures one core cluster",
+    )
 
 
 def _run_run(ns: argparse.Namespace) -> int:
@@ -492,6 +500,8 @@ def _run_run(ns: argparse.Namespace) -> int:
 
     try:
         campaign = matrix.load(ns.campaign, manifest_path=ns.manifest)
+        if ns.cpuset_filter is not None:
+            campaign = matrix.filter_cells(campaign, ns.cpuset_filter)
     except matrix.CampaignError as exc:
         print(f"mbench run: {exc}", file=sys.stderr)
         for problem in exc.problems:
@@ -518,6 +528,14 @@ def _run_run(ns: argparse.Namespace) -> int:
     except provenance.ProvenanceError as exc:
         # The run is refused: the staged rules do not come from the image
         # under test (#66). Nothing was paused, staged or started.
+        print("mbench run: run refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except runner.SliceError as exc:
+        # Same refusal for the fenced window (#75): the cgroup_parent
+        # slice's effective cpuset does not cover a cell's, so nothing was
+        # paused, staged or started.
         print("mbench run: run refused:", file=sys.stderr)
         for problem in exc.problems:
             print(f"  {problem}", file=sys.stderr)

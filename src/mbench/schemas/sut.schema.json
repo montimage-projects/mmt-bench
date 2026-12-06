@@ -2816,6 +2816,46 @@
             }
           ],
           "description": "How the stack's probe stood during the measured window (review L2): paused by the campaign, already paused, or not paused — a not_applicable marker when no quiet-host campaign owns the record."
+        },
+        "fencing": {
+          "type": "object",
+          "required": [
+            "cgroup_parent",
+            "system.slice",
+            "user.slice",
+            "init.scope",
+            "mbench.slice"
+          ],
+          "properties": {
+            "cgroup_parent": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The campaign's cgroup_parent slice the run's containers went into (null until the runner fills it; null when the campaign sets none)."
+            },
+            "slice_check": {
+              "enum": [
+                "absent",
+                "covered"
+              ],
+              "description": "The runner's pre-pass cpuset coverage check on cgroup_parent (#75): the slice's cpuset.cpus.effective did not exist yet (Docker or systemd creates it) or covered every cell's cpuset. A refused campaign leaves no record at all."
+            },
+            "system.slice": {
+              "$ref": "#/$defs/fencing_unit"
+            },
+            "user.slice": {
+              "$ref": "#/$defs/fencing_unit"
+            },
+            "init.scope": {
+              "$ref": "#/$defs/fencing_unit"
+            },
+            "mbench.slice": {
+              "$ref": "#/$defs/fencing_unit"
+            }
+          },
+          "additionalProperties": false,
+          "description": "The cpuset fencing state of the cgroup v2 units Luong's fenced window restricts (#75): each unit's cpuset.cpus (AllowedCPUs) and cpuset.cpus.effective."
         }
       },
       "description": "Background noise during the collection. Not covered by sut_hash.",
@@ -3214,6 +3254,44 @@
     "cpulist": {
       "type": "string",
       "pattern": "^$|^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$"
+    },
+    "fencing_unit": {
+      "description": "One fenced cgroup v2 unit's cpuset state (#75): cpuset.cpus is the AllowedCPUs written on it, cpuset.cpus.effective what the kernel gives it. A unit without cpuset files — an mbench.slice not created yet — is the unavailable marker.",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "cpuset_cpus",
+            "cpuset_cpus_effective"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cpuset_cpus": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/cpulist"
+                },
+                {
+                  "$ref": "#/$defs/unavailable"
+                }
+              ]
+            },
+            "cpuset_cpus_effective": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/cpulist"
+                },
+                {
+                  "$ref": "#/$defs/unavailable"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/unavailable"
+        }
+      ]
     },
     "timestamp": {
       "type": "string",

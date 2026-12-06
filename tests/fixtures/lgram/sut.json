@@ -858,6 +858,25 @@
       "unavailable": "not_applicable",
       "reason": "no campaign owns this record; the runner fills it for a quiet-host window"
     },
+    "fencing": {
+      "cgroup_parent": null,
+      "system.slice": {
+        "unavailable": "not_supported",
+        "reason": "no cgroup v2 cpuset files for system.slice"
+      },
+      "user.slice": {
+        "unavailable": "not_supported",
+        "reason": "no cgroup v2 cpuset files for user.slice"
+      },
+      "init.scope": {
+        "unavailable": "not_supported",
+        "reason": "no cgroup v2 cpuset files for init.scope"
+      },
+      "mbench.slice": {
+        "unavailable": "not_supported",
+        "reason": "no cgroup v2 cpuset files for mbench.slice"
+      }
+    },
     "memory": {
       "available_kib": 27431904,
       "swap_used_kib": 2168064
