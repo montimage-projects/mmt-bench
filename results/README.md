@@ -24,5 +24,8 @@ only by label and sha256.
   `REPORT.md` does not show: pass lengths, corpora, the rerun, caveats.
 - `2026-12-02-p1-headline-rerun/`: the one rerun of the two cells whose CV was
   over 5 % (C-large, R-all, 8 threads), in the same quiet window.
+- `2026-12-05-p1-headline/`: the P1 headline on the newer modules (#74), 36
+  cells on the same SUT. `NOTES.md` adds the R0 quiet-window gate, the clean
+  single-thread cells, and why the multi-core cells are flagged not clean.
 
-Published 2026-12-02 (Luong).
+Published 2026-12-02 and 2026-12-06 (Luong).

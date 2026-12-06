@@ -33,6 +33,7 @@ results/*
 !results/README.md
 !results/2026-12-02-p1-headline/
 !results/2026-12-02-p1-headline-rerun/
+!results/2026-12-05-p1-headline/
 
 # Editors and OS
 .idea/
