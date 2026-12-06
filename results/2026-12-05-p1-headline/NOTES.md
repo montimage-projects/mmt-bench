@@ -69,7 +69,7 @@ isolated (#75 tracks the fencing fix).
 
 - The rule 27 regression of mmt-security 1efc149 is fixed by
   [montimage-projects/mmt-security#75](https://github.com/montimage-projects/mmt-security/pull/75);
-  [mmt-bench #74](https://github.com/montimage-projects/mmt-bench/issues/74)
+  [montimage-projects/mmt-security#74](https://github.com/montimage-projects/mmt-security/issues/74)
   gives its size.
 - The remaining single-thread loss against 2026-12-02 is attributed to
   mmt-security between the two pins, tracked on the fork as
