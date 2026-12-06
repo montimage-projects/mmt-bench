@@ -424,23 +424,30 @@ class _Container:
             cid = self._container_id()
             if cid is not None:
                 parent = self._cgroup_parent
+                # A set parent scopes the search to itself: the container
+                # is under it or the run failed, so the default-cgroup
+                # guesses are never right then.
                 candidates = (
-                    [f"{parent}/docker-{cid}.scope", f"{parent}/{cid}"] if parent else []
-                ) + [
-                    f"system.slice/docker-{cid}.scope",
-                    f"docker/{cid}",
-                ]
+                    [f"{parent}/docker-{cid}.scope", f"{parent}/{cid}"]
+                    if parent is not None
+                    else [f"system.slice/docker-{cid}.scope", f"docker/{cid}"]
+                )
                 for candidate in candidates:
                     if (self._cgroup_root / candidate).exists():
                         self._cgroup = candidate
                         break
                 # systemd's scope name exists only while the container is
-                # up; accept it unseen on cgroup v2 hosts — under the run's
-                # own parent slice when there is one, never system.slice.
+                # up; accept it unseen on a systemd-driver host (a
+                # ``system.slice`` dir proves the layout) — under the
+                # run's own ``.slice`` parent when there is one,
+                # ``system.slice`` otherwise. Any other parent waits for
+                # a real directory: a name guessed for a parent the
+                # daemon placed elsewhere would latch the wrong answer.
                 if self._cgroup is None:
-                    if parent is not None and parent.endswith(".slice"):
+                    systemd = (self._cgroup_root / "system.slice").is_dir()
+                    if parent is not None and parent.endswith(".slice") and systemd:
                         self._cgroup = f"{parent}/docker-{cid}.scope"
-                    elif (self._cgroup_root / "system.slice").is_dir():
+                    elif parent is None and systemd:
                         self._cgroup = f"system.slice/docker-{cid}.scope"
             # Only a found cgroup is cached. An unanswered id — or, on a
             # cgroupfs-driver host, an id that resolved before the daemon

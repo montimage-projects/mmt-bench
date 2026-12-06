@@ -784,3 +784,45 @@ def test_a_fenced_container_cgroup_resolves_under_its_slice(tmp_path: Path) -> N
     (cgroup_root2 / "system.slice").mkdir(parents=True)
     handle._cgroup_root = cgroup_root2
     assert handle.cgroup == f"mbench.slice/docker-{cid}.scope"
+
+
+def test_a_non_slice_parent_never_guesses_system_slice(tmp_path: Path) -> None:
+    # The schema's pattern also allows a parent without the .slice suffix
+    # (``mbench``, ``a/b``). There is no deterministic scope name for one,
+    # and latching ``system.slice/docker-<id>.scope`` would be provably
+    # wrong — the container went under the parent, not the default slice.
+    # The answer waits for a real directory under the parent.
+    adapter, _, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    cid = "ab" * 32
+    (workdir / "container.id").write_text(cid + "\n", encoding="utf-8")
+    handle = adapter.run_offline(pcap, 1, [0], cgroup_parent="mbench")
+    assert isinstance(handle, mmt_probe._Container)
+    cgroup_root = tmp_path / "cg"  # a systemd host: system.slice exists
+    (cgroup_root / "system.slice").mkdir(parents=True)
+    handle._cgroup_root = cgroup_root
+    assert handle.cgroup is None  # not system.slice/docker-<id>.scope
+    (cgroup_root / "mbench" / cid).mkdir(parents=True)
+    assert handle.cgroup == f"mbench/{cid}"
+
+
+def test_a_slice_parent_on_a_cgroupfs_host_waits_for_the_dir(tmp_path: Path) -> None:
+    # The mirror of the systemd case: a cgroupfs-driver host has no
+    # ``system.slice`` and never makes ``docker-<id>.scope`` names, so the
+    # .slice shortcut would latch a path that can never exist. Without a
+    # ``system.slice`` dir to prove the systemd layout, the answer waits
+    # for ``<parent>/<id>``.
+    adapter, _, workdir = _prepared(tmp_path)
+    pcap = tmp_path / "input.pcap"
+    pcap.write_bytes(b"pcap")
+    cid = "ab" * 32
+    (workdir / "container.id").write_text(cid + "\n", encoding="utf-8")
+    handle = adapter.run_offline(pcap, 1, [0], cgroup_parent="mbench.slice")
+    assert isinstance(handle, mmt_probe._Container)
+    cgroup_root = tmp_path / "cg"  # no system.slice dir: the cgroupfs layout
+    cgroup_root.mkdir()
+    handle._cgroup_root = cgroup_root
+    assert handle.cgroup is None  # not mbench.slice/docker-<id>.scope
+    (cgroup_root / "mbench.slice" / cid).mkdir(parents=True)
+    assert handle.cgroup == f"mbench.slice/{cid}"

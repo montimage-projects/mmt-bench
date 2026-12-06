@@ -447,12 +447,14 @@ For the A725 cluster, swap the two lists. To undo, run the same four
 commands with `AllowedCPUs=` (empty). vLLM stays stopped for the whole
 window, exactly as for any quiet-host campaign.
 
-The order of a fenced P1 measurement is:
+The order of a fenced P1 measurement is — `campaigns/p1-headline.yaml`
+already carries `cgroup_parent: mbench.slice`, so the recipe works
+verbatim (an unfenced `mbench.slice` is a no-op; the multi-core windows
+need the fenced one):
 
 1. fence X925 (the four commands above);
 2. run the X925 window:
-   `mbench run campaigns/p1-headline.yaml --cpuset-filter core:x925`
-   on a campaign carrying `cgroup_parent: mbench.slice`;
+   `mbench run campaigns/p1-headline.yaml --cpuset-filter core:x925`;
 3. swap: set `system.slice`, `user.slice` and `init.scope` to the X925
    list and `mbench.slice` to the A725 list;
 4. run the A725 window: `--cpuset-filter core:a725`;
@@ -472,7 +474,9 @@ What the harness does:
   cell's cpuset and refuses the run when it does not cover one. A slice
   that does not exist yet is fine: Docker or systemd creates it on first
   use (checked: `mbench.slice` appears on first `--cgroup-parent` use
-  without root).
+  without root). The check reads cgroup v2 only: on a cgroup v1 host the
+  file is absent, `absent` is recorded and nothing gates — a fenced
+  window needs cgroup v2.
 - **One core cluster per window.** `--cpuset-filter` keeps only the cells
   whose cpuset sits inside the filter — a cpulist or a `core:` selector —
   so the two windows above are two runs of the same campaign file, and
@@ -486,7 +490,10 @@ What the harness does:
   records the marker, never a guess.
 - **The report marks fenced cells.** A multi-core cell whose cpuset the
   record shows covered by `mbench.slice` and excluded from the other
-  units is marked `fenced` in the cpuset column.
+  units is marked `fenced` in the cpuset column. With the two windows in
+  one results directory, each window's own `REPORT-<batch>.md` carries
+  the correct marks; the newest combined report marks only the newest
+  window's cells — every run record keeps its own fence proof.
 - **The background accounting is unchanged**: it still records what
   kernel threads and IRQs leave on the measured cores; fencing only
   stops userland from adding to it.
