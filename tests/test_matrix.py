@@ -338,3 +338,90 @@ def test_the_committed_p1_synthetic_loads_on_a_two_type_host(tmp_path: Path) -> 
     assert len(campaign.cells) == 16
     assert [cell.index for cell in campaign.cells] == list(range(16))
     assert {cell.cpuset for cell in campaign.cells if cell.threads == 1} == {(0,), (10,)}
+
+
+# --- cgroup_parent and --cpuset-filter (#75) -------------------------------------
+
+
+def test_cgroup_parent_defaults_unset_and_loads(tmp_path: Path, fake_tool: None) -> None:
+    campaign = _load(layout(tmp_path, campaign_doc([{"label": "x"}])))
+    assert campaign.cgroup_parent is None
+    assert campaign.meta()["cgroup_parent"] is None
+    doc = campaign_doc([{"label": "x"}], cgroup_parent="mbench.slice")
+    campaign = _load(layout(tmp_path / "other", doc))
+    assert campaign.cgroup_parent == "mbench.slice"
+    assert campaign.meta()["cgroup_parent"] == "mbench.slice"
+
+
+def test_a_bad_cgroup_parent_is_a_schema_error(tmp_path: Path, fake_tool: None) -> None:
+    doc = campaign_doc([{"label": "x"}], cgroup_parent="..")
+    parts = layout(tmp_path, doc)
+    with pytest.raises(matrix.CampaignError):
+        _load(parts)
+
+
+def _cluster_doc() -> dict[str, Any]:
+    """A two-cluster matrix like p1-headline: pinned cells and one unpinned."""
+    return campaign_doc(
+        [{"label": "x"}],
+        cpusets=[
+            "",
+            {"cpuset": "core:x925@1", "threads": [1]},
+            {"cpuset": "core:x925@4", "threads": [4]},
+            {"cpuset": "core:a725@1", "threads": [1]},
+            {"cpuset": "core:a725@4", "threads": [4]},
+        ],
+        threads=[1, 4],
+    )
+
+
+def test_filter_cells_keeps_only_the_cluster_cells(tmp_path: Path, fake_tool: None) -> None:
+    topology = {"Cortex-A725": tuple(range(0, 10)), "Cortex-X925": tuple(range(10, 20))}
+    campaign = _load(layout(tmp_path, _cluster_doc()), topology=topology)
+    # unpinned x t1,t4 + x925 x t1,t4 + a725 x t1,t4
+    assert len(campaign.cells) == 6
+    filtered = matrix.filter_cells(campaign, "core:x925", topology)
+    assert [c.cpuset_str for c in filtered.cells] == ["10", "10-13"]
+    # The kept cells keep the matrix indexes, so the two windows' run
+    # files never collide.
+    assert [c.index for c in filtered.cells] == [1, 4]
+    assert filtered.cpuset_filter == "core:x925"
+    assert filtered.meta()["cpuset_filter"] == "core:x925"
+
+
+def test_filter_cells_takes_a_cpulist_and_drops_unpinned(tmp_path: Path, fake_tool: None) -> None:
+    topology = {"Cortex-A725": tuple(range(0, 10)), "Cortex-X925": tuple(range(10, 20))}
+    campaign = _load(layout(tmp_path, _cluster_doc()), topology=topology)
+    filtered = matrix.filter_cells(campaign, "10-19", topology)
+    assert [c.cpuset_str for c in filtered.cells] == ["10", "10-13"]
+
+
+def test_filter_cells_without_topology_resolves_live(tmp_path: Path, fake_tool: None) -> None:
+    # A cpulist filter needs no topology: the CLI passes none.
+    campaign = _load(
+        layout(tmp_path, _cluster_doc()),
+        topology={
+            "Cortex-A725": tuple(range(0, 10)),
+            "Cortex-X925": tuple(range(10, 20)),
+        },
+    )
+    filtered = matrix.filter_cells(campaign, "0")
+    assert [c.cpuset_str for c in filtered.cells] == ["0"]
+    # A window may legitimately be empty — an all-refused run list is
+    # still a recordable campaign — but the filter itself must select.
+    with pytest.raises(matrix.CampaignError, match="selects no cpu"):
+        matrix.filter_cells(campaign, "")
+
+
+def test_a_bad_filter_is_a_campaign_error(tmp_path: Path, fake_tool: None) -> None:
+    campaign = _load(
+        layout(tmp_path, _cluster_doc()),
+        topology={
+            "Cortex-A725": tuple(range(0, 10)),
+            "Cortex-X925": tuple(range(10, 20)),
+        },
+    )
+    with pytest.raises(matrix.CampaignError, match="--cpuset-filter"):
+        matrix.filter_cells(campaign, "bogus")
+    with pytest.raises(matrix.CampaignError, match="--cpuset-filter"):
+        matrix.filter_cells(campaign, "core:neoverse")

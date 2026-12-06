@@ -379,15 +379,28 @@ class Adapter(abc.ABC):
         """
 
     @abc.abstractmethod
-    def run_offline(self, pcap: Path, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
-        """Start the tool on ``pcap`` with ``threads`` threads, pinned to ``cpuset``."""
+    def run_offline(
+        self,
+        pcap: Path,
+        threads: int,
+        cpuset: Sequence[int],
+        *,
+        cgroup_parent: str | None = None,
+    ) -> ProcessHandle:
+        """Start the tool on ``pcap`` with ``threads`` threads, pinned to ``cpuset``.
+
+        ``cgroup_parent`` places the tool's container under that cgroup
+        (``docker run --cgroup-parent``, #75); ``None`` keeps docker's own.
+        """
 
     @abc.abstractmethod
     def run_online(self, iface: str, threads: int, cpuset: Sequence[int]) -> ProcessHandle:
         """Start the tool on the live interface ``iface`` (a veth end, P4)."""
 
     @abc.abstractmethod
-    def container_limits(self, cpuset: Sequence[int]) -> dict[str, Json]:
+    def container_limits(
+        self, cpuset: Sequence[int], *, cgroup_parent: str | None = None
+    ) -> dict[str, Json]:
         """The cgroup limits a run pinned to ``cpuset`` is started with.
 
         The ``{cpu_max, memory_max, cpuset_cpus}`` record (the cgroup v2
@@ -395,7 +408,9 @@ class Adapter(abc.ABC):
         the run's container, as the runner (#8) embeds it in the run's
         sut.json at ``container_runtime.limits.per_run``. A containerised
         adapter reads them inside a scratch container, so the record shows
-        what the tool actually got, not what was requested.
+        what the tool actually got, not what was requested; the scratch
+        container takes the run's ``cgroup_parent`` too, so a fenced slice's
+        intersection shows in the recorded cpuset.
         """
 
     @abc.abstractmethod

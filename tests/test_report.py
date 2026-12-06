@@ -568,3 +568,63 @@ def test_an_unresolved_warned_pass_still_counts_as_too_short() -> None:
     md = render.render({}, replay(), [run])
     assert "1 measured pass(es) were too short to resolve" in md
     assert "background accounting warnings — cpu 0" in md
+
+
+# --- Fenced cells (#75) ---------------------------------------------------------
+
+
+def _fenced_host() -> dict[str, Any]:
+    """A SUT record of a host fenced for the X925 cluster (5-9,15-19)."""
+    host = replay()
+    other = {"cpuset_cpus": "0-4,10-14", "cpuset_cpus_effective": "0-4,10-14"}
+    host["noise"]["fencing"] = {
+        "cgroup_parent": "mbench.slice",
+        "slice_check": "covered",
+        "system.slice": dict(other),
+        "user.slice": dict(other),
+        "init.scope": dict(other),
+        "mbench.slice": {
+            "cpuset_cpus": "5-9,15-19",
+            "cpuset_cpus_effective": "5-9,15-19",
+        },
+    }
+    return host
+
+
+def test_a_multi_core_cell_on_a_fenced_cluster_is_marked() -> None:
+    host = _fenced_host()
+    fenced = _run("f.json", [1.0], cell_overrides={"cpuset": "5-9", "core_type": "Cortex-X925"})
+    other_cluster = _run("u.json", [1.0], cell_overrides={"cpuset": "0-1"})
+    single_core = _run("s.json", [1.0], cell_overrides={"cpuset": "5", "core_type": "Cortex-X925"})
+    md = render.render({}, host, [fenced, other_cluster, single_core])
+    assert "5-9 (fenced)" in next(r for r in md.splitlines() if "`f.json`" in r)
+    # 0-1 sits in the cluster the other slices took — never marked —
+    # and a one-cpu cell is not a multi-core cell.
+    assert "(fenced)" not in next(r for r in md.splitlines() if "`u.json`" in r)
+    assert "(fenced)" not in next(r for r in md.splitlines() if "`s.json`" in r)
+
+
+def test_no_cgroup_parent_nothing_is_marked() -> None:
+    host = _fenced_host()
+    host["noise"]["fencing"]["cgroup_parent"] = None
+    run = _run("f.json", [1.0], cell_overrides={"cpuset": "5-9"})
+    assert "(fenced)" not in render.render({}, host, [run])
+
+
+def test_an_unreadable_unit_never_marks() -> None:
+    # A unit whose effective cpuset could not be read cannot prove the
+    # cluster was kept for the bench: nothing is marked on a guess.
+    host = _fenced_host()
+    host["noise"]["fencing"]["user.slice"] = {
+        "unavailable": "needs_root",
+        "reason": "cpuset.cpus.effective is readable by root only",
+    }
+    run = _run("f.json", [1.0], cell_overrides={"cpuset": "5-9"})
+    assert "(fenced)" not in render.render({}, host, [run])
+
+
+def test_an_old_record_without_fencing_renders_unmarked() -> None:
+    host = replay()
+    host["noise"].pop("fencing", None)
+    run = _run("f.json", [1.0], cell_overrides={"cpuset": "5-9"})
+    assert "(fenced)" not in render.render({}, host, [run])

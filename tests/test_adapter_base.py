@@ -100,7 +100,7 @@ def test_the_fake_adapter_implements_the_full_interface() -> None:
 def test_member_signatures_follow_b3() -> None:
     params = {
         "prepare": ["self", "ruleset", "config_profile", "workdir"],
-        "run_offline": ["self", "pcap", "threads", "cpuset"],
+        "run_offline": ["self", "pcap", "threads", "cpuset", "cgroup_parent"],
         "run_online": ["self", "iface", "threads", "cpuset"],
         "rule_inventory": ["self", "ruleset"],
     }

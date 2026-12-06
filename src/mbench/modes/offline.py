@@ -157,6 +157,7 @@ def run_pass(
     clock: Callable[[], float] = time.monotonic,
     perf_probe: perf.Probe | None = None,
     bg_probe: proc.Probe | None = None,
+    cgroup_parent: str | None = None,
 ) -> Outcome:
     """One measured pass: prepare, run under the timeout, read the outputs.
 
@@ -197,7 +198,7 @@ def run_pass(
         watch = None
 
     try:
-        handle = adapter.run_offline(pcap, threads, cpuset)
+        handle = adapter.run_offline(pcap, threads, cpuset, cgroup_parent=cgroup_parent)
         cgroup = getattr(handle, "cgroup", None) if (perf_probe or bg_probe) else None
         if perf_probe is not None:
             session = perf_probe.start(cpuset, cgroup)

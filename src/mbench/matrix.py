@@ -95,6 +95,14 @@ class Campaign:
     #: file), resolved: ``cpuset`` is the canonical cpulist. ``None`` leaves
     #: the verdict on the fastest measured cell.
     verdict_cell: dict[str, Any] | None = None
+    #: The cgroup the run containers are placed under (``cgroup_parent`` in
+    #: the file, #75): the adapter adds ``--cgroup-parent`` to ``docker
+    #: run``. ``None`` keeps docker's default cgroup — today's behaviour.
+    cgroup_parent: str | None = None
+    #: The ``--cpuset-filter`` the CLI applied (not a campaign-file field):
+    #: the filter text as given, recorded so a window's batch says which
+    #: core cluster it covered. ``None`` = the whole matrix ran.
+    cpuset_filter: str | None = None
 
     def meta(self) -> dict[str, Any]:
         """The campaign fields a run record and REPORT.md embed."""
@@ -108,6 +116,8 @@ class Campaign:
             "repeats": self.repeats,
             "timeout_s": self.timeout_s,
             "verdict_cell": self.verdict_cell,
+            "cgroup_parent": self.cgroup_parent,
+            "cpuset_filter": self.cpuset_filter,
         }
 
 
@@ -445,7 +455,32 @@ def expand(
         path=path if path is not None else Path("."),
         cells=tuple(cells),
         verdict_cell=verdict_cell,
+        cgroup_parent=data.get("cgroup_parent"),
     )
+
+
+def filter_cells(
+    campaign: Campaign, cpuset_filter: str, topology: TopologyArg | None = None
+) -> Campaign:
+    """The campaign with only the cells whose cpuset sits inside the filter.
+
+    ``--cpuset-filter core:x925`` runs one core cluster per window (#75):
+    the filter resolves like a ``cpusets`` item — a cpulist or a
+    ``core:<fragment>[@<n>]`` selector — and a cell survives only when its
+    cpuset is non-empty and covered by it, so an unpinned cell (``""``)
+    never slips into a fenced window. The kept cells keep the indexes the
+    full matrix gave them, so the two windows' run files never collide,
+    and the filter text is recorded on the campaign's meta. The full
+    campaign still runs as today when no filter is given.
+    """
+    try:
+        cpus = set(_cpuset(cpuset_filter, topology))
+    except (LookupError, ValueError) as exc:
+        raise CampaignError(f"--cpuset-filter: {cpuset_filter!r}: {exc}") from None
+    if not cpus:
+        raise CampaignError(f"--cpuset-filter: {cpuset_filter!r} selects no cpu")
+    cells = [c for c in campaign.cells if c.cpuset and set(c.cpuset) <= cpus]
+    return replace(campaign, cells=tuple(cells), cpuset_filter=cpuset_filter)
 
 
 def _resolve_verdict(

@@ -58,6 +58,9 @@ description: >-
   harness runs on the cores the cell does not pin.
 mode: offline
 quiet_host: true
+# The fenced-window slice (methodology "Fenced cores"): unfenced it is a
+# no-op, and the multi-core windows need it.
+cgroup_parent: mbench.slice
 perf: true
 tools: [mmt-probe]
 rulesets:

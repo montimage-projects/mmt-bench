@@ -23,7 +23,7 @@ from campaignfiles import campaign_doc, layout, make_pcap, manifest_entry, write
 from fakeadapter import FakeAdapter, FakeProcess
 from sutfixtures import replay
 
-from mbench import adapters, matrix, pcap, runner, validate
+from mbench import adapters, hostsrc, matrix, pcap, runner, sut, validate
 from mbench.adapters.base import Alert, Counters, Ruleset
 
 CLOCK = datetime(2026, 1, 5, 12, 0, 0, tzinfo=UTC)
@@ -773,3 +773,116 @@ def test_a_cleanup_step_that_always_interrupts_is_given_up_on(
     assert (directory / "REPORT.md").exists()  # the remaining cleanup ran
     # and the given-up step's target stays behind
     assert stage_dir.exists()
+
+
+# --- The fenced window: cgroup_parent, the slice check, the fencing record (#75) ---
+
+
+def _slice_dir(tmp_path: Path, effective: str | None, parent: str = "mbench.slice") -> Path:
+    """A fake cgroup v2 root with ``<parent>/cpuset.cpus.effective`` (or none)."""
+    root = tmp_path / "cgroup"
+    if effective is not None:
+        unit = root / parent
+        unit.mkdir(parents=True)
+        (unit / "cpuset.cpus.effective").write_text(effective + "\n", encoding="utf-8")
+    return root
+
+
+def test_cgroup_parent_runs_containers_under_the_slice(tmp_path: Path, fake_tool: None) -> None:
+    adapter = FakeAdapter()
+    doc = campaign_doc([{"label": "x"}], cpusets=["0-1"], cgroup_parent="mbench.slice")
+    campaign = _campaign(tmp_path, doc)
+    outcome = _run(campaign, tmp_path, adapter=adapter, cgroup_root=_slice_dir(tmp_path, "0-3"))
+    record = _load_run(outcome)
+    assert record["campaign"]["cgroup_parent"] == "mbench.slice"
+    # The run container and the limits scratch container both take the slice.
+    assert adapter.limits_calls == [((0, 1), "mbench.slice")]
+    assert adapter.calls and all(c.cgroup_parent == "mbench.slice" for c in adapter.calls)
+    assert outcome.sut_file is not None
+    sut_record = json.loads(outcome.sut_file.read_text(encoding="utf-8"))
+    fencing = sut_record["noise"]["fencing"]
+    assert fencing["cgroup_parent"] == "mbench.slice"
+    assert fencing["slice_check"] == "covered"
+    for unit in ("system.slice", "user.slice", "init.scope", "mbench.slice"):
+        assert unit in fencing
+
+
+def test_a_missing_slice_is_fine_docker_creates_it(tmp_path: Path, fake_tool: None) -> None:
+    doc = campaign_doc([{"label": "x"}], cpusets=["0-1"], cgroup_parent="mbench.slice")
+    outcome = _run(_campaign(tmp_path, doc), tmp_path, cgroup_root=_slice_dir(tmp_path, None))
+    assert outcome.sut_file is not None
+    fencing = json.loads(outcome.sut_file.read_text(encoding="utf-8"))["noise"]["fencing"]
+    assert fencing["slice_check"] == "absent"
+    assert _load_run(outcome)["status"] == "ok"
+
+
+def test_a_slice_not_covering_a_cpuset_refuses_before_anything(
+    tmp_path: Path, fake_tool: None
+) -> None:
+    doc = campaign_doc([{"label": "x"}], cpusets=["0-1", "5-6"], cgroup_parent="mbench.slice")
+    campaign = _campaign(tmp_path, doc)
+    called: list[str] = []
+
+    def docker(argv: Any) -> Any:
+        called.append("docker")
+        return None
+
+    def collect() -> dict[str, Any]:
+        called.append("collect")
+        return replay()
+
+    with pytest.raises(runner.SliceError) as caught:
+        _run(
+            campaign,
+            tmp_path,
+            cgroup_root=_slice_dir(tmp_path, "0-3"),
+            collect=collect,
+            docker_run=docker,
+        )
+    # Every uncovered cpuset is named; the covered one is not.
+    assert any("5-6" in p for p in caught.value.problems)
+    assert not any("0-1" in p for p in caught.value.problems)
+    # No pause, no collect, no results: nothing was touched.
+    assert called == []
+    assert not (tmp_path / "results").exists()
+
+
+def test_no_cgroup_parent_means_no_slice_check(tmp_path: Path, fake_tool: None) -> None:
+    # Today's default: no cgroup_parent, no check — even an unreadable
+    # cgroup root cannot refuse the run.
+    doc = campaign_doc([{"label": "x"}], cpusets=["0-1"])
+    outcome = _run(_campaign(tmp_path, doc), tmp_path, cgroup_root=tmp_path / "none")
+    assert _load_run(outcome)["status"] == "ok"
+    assert outcome.sut_file is not None
+    fencing = json.loads(outcome.sut_file.read_text(encoding="utf-8"))["noise"]["fencing"]
+    assert fencing["cgroup_parent"] is None
+    assert "slice_check" not in fencing
+
+
+def test_fencing_state_is_recorded_for_every_unit(tmp_path: Path, fake_tool: None) -> None:
+    # The collector's own record: a host whose cgroup tree is readable
+    # shows each unit's AllowedCPUs and effective cpuset; a missing unit
+    # is the marker, never a guess.
+    files = {
+        "/sys/fs/cgroup/system.slice/cpuset.cpus": "0-4,10-14",
+        "/sys/fs/cgroup/system.slice/cpuset.cpus.effective": "0-4,10-14",
+        "/sys/fs/cgroup/user.slice/cpuset.cpus": "0-4,10-14",
+        "/sys/fs/cgroup/user.slice/cpuset.cpus.effective": "0-4,10-14",
+        "/sys/fs/cgroup/init.scope/cpuset.cpus": "0-4,10-14",
+        "/sys/fs/cgroup/init.scope/cpuset.cpus.effective": "0-4,10-14",
+        # mbench.slice does not exist yet: Docker or systemd creates it.
+    }
+    src = hostsrc.SnapshotSource(
+        {
+            "snapshot_version": 1,
+            "files": {k: [v] for k, v in files.items()},
+            "constants": {"euid": 1000},
+        }
+    )
+    fencing = sut.Collector(src).fencing()
+    assert fencing["cgroup_parent"] is None
+    assert fencing["system.slice"] == {
+        "cpuset_cpus": "0-4,10-14",
+        "cpuset_cpus_effective": "0-4,10-14",
+    }
+    assert sut.is_unavailable(fencing["mbench.slice"])

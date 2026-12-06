@@ -448,7 +448,55 @@ def _hash_notes(runs: list[RunFile]) -> list[str]:
     return notes
 
 
-def _results_table(cells: list[CellStats]) -> list[str]:
+def _cell_fenced(cpuset: str, fencing: Json) -> bool:
+    """Whether the fencing record shows the cell's cluster fenced (#75).
+
+    A multi-core cell is marked ``fenced`` when the run's cgroup_parent
+    slice effectively covered its cpuset and every other recorded unit's
+    effective cpuset excluded it — Luong's fenced window keeps the
+    measured cluster for the bench. An unreadable unit's state cannot
+    prove that, so it does not mark.
+    """
+
+    def cpus_of(text: Json) -> set[int] | None:
+        if not isinstance(text, str):
+            return None
+        try:
+            return set(sut.parse_cpulist(text))
+        except ValueError:
+            return None
+
+    cpus = cpus_of(cpuset)
+    if cpus is None or len(cpus) <= 1 or not isinstance(fencing, dict):
+        return False
+    parent = fencing.get("cgroup_parent")
+    if not isinstance(parent, str) or not parent:
+        return False
+
+    def effective(unit: Json) -> set[int] | None:
+        if isinstance(unit, dict):
+            return cpus_of(unit.get("cpuset_cpus_effective"))
+        return None
+
+    parent_cpus = effective(fencing.get(parent))
+    if parent_cpus is None or not cpus <= parent_cpus:
+        return False
+    others = (
+        effective(fencing.get(unit))
+        for unit in fencing
+        if unit not in {"cgroup_parent", "slice_check", parent}
+    )
+    return all(other is not None and not (other & cpus) for other in others)
+
+
+def _fenced_cpuset(cpuset: Json, fencing: Json) -> str:
+    """The cpuset column: ``fenced`` when the record proves the cluster was."""
+    if not isinstance(cpuset, str) or not cpuset:
+        return "all"
+    return f"{cpuset} (fenced)" if _cell_fenced(cpuset, fencing) else cpuset
+
+
+def _results_table(cells: list[CellStats], fencing: Json = None) -> list[str]:
     """The results table of one core-type series (or of the whole report)."""
     lines = [
         "| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok "
@@ -481,7 +529,7 @@ def _results_table(cells: list[CellStats]) -> list[str]:
                 ruleset=cell.get("ruleset", {}).get("id", "?"),
                 profile=cell.get("config_profile", "?"),
                 threads=cell.get("threads", "?"),
-                cpuset=cell.get("cpuset") or "all",
+                cpuset=_fenced_cpuset(cell.get("cpuset"), fencing),
                 core=cell.get("core_type", "?") if isinstance(cell.get("core_type"), str) else "?",
                 ok=len(stats.ok),
                 n=len(stats.measured),
@@ -575,9 +623,11 @@ def render(
         key = core if isinstance(core, str) else "—"
         series.setdefault(key, []).append(stats)
     multi = len([k for k in series if k not in {"—", "unpinned"}]) > 1
+    noise = host.get("noise") if isinstance(host, dict) else None
+    fencing = noise.get("fencing") if isinstance(noise, dict) else None
     for name in sorted(series):
         out += [f"## Results — {name}" if multi else "## Results", ""]
-        out += _results_table(series[name])
+        out += _results_table(series[name], fencing)
     out += [
         "Median over the measured passes of each run; the warm-up pass is never "
         "counted. A cell flagged ⚠ rerun has a coefficient of variation over "

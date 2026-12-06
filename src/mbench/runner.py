@@ -98,6 +98,67 @@ PROBE_CONTAINER = "mmt-probe"
 #: pause`` (``not_paused``, with ``detail`` saying why).
 STACK_PROBE_STATES = ("paused", "already_paused", "not_paused")
 
+#: The cgroup v2 root the ``cgroup_parent`` slice check reads (#75).
+CGROUP_ROOT = Path("/sys/fs/cgroup")
+
+
+class SliceError(ValueError):
+    """A run refused: the ``cgroup_parent`` slice does not cover a cell's cpuset.
+
+    ``problems`` lists every cell cpuset the slice's
+    ``cpuset.cpus.effective`` does not cover — the same refusal semantics
+    as :class:`mbench.provenance.ProvenanceError`: raised before anything
+    is paused, staged or started.
+    """
+
+    def __init__(self, problems: Sequence[str]) -> None:
+        self.problems = list(problems)
+        super().__init__("; ".join(self.problems))
+
+
+def _check_slice_coverage(campaign: Campaign, cgroup_root: Path = CGROUP_ROOT) -> str | None:
+    """Check the campaign's ``cgroup_parent`` slice covers every cell cpuset.
+
+    Returns ``None`` when the campaign sets no ``cgroup_parent`` (today's
+    behaviour), ``"absent"`` when the slice's ``cpuset.cpus.effective``
+    does not exist yet — Docker or systemd creates the slice on first
+    use — and ``"covered"`` when it exists and covers every cell's cpuset.
+    Anything else raises :class:`SliceError` naming each uncovered cpuset:
+    the refusal lands before the quiet-host pause, the tmpfs staging and
+    every container (#75).
+    """
+    parent = campaign.cgroup_parent
+    if parent is None:
+        return None
+    path = cgroup_root / parent.strip("/") / "cpuset.cpus.effective"
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return "absent"
+    except OSError as exc:
+        raise SliceError(
+            [f"cgroup_parent {parent}: {path} cannot be read ({exc.strerror or exc})"]
+        ) from None
+    try:
+        effective = set(sut.parse_cpulist(text))
+    except ValueError:
+        raise SliceError([f"cgroup_parent {parent}: {path} is not a cpulist ({text!r})"]) from None
+    cpusets: dict[tuple[int, ...], list[int]] = {}
+    for cell in campaign.cells:
+        if cell.cpuset:
+            cpusets.setdefault(cell.cpuset, []).append(cell.index)
+    problems = [
+        f"cgroup_parent {parent}: the slice's cpuset.cpus.effective ({text!r}) "
+        f"does not cover cpuset {sut.format_cpulist(cpuset)} (cells "
+        f"{', '.join(str(i) for i in indexes)}) — fence the slice for the "
+        "measured cluster or drop cgroup_parent"
+        for cpuset, indexes in cpusets.items()
+        if not set(cpuset) <= effective
+    ]
+    if problems:
+        raise SliceError(problems)
+    return "covered"
+
 
 @dataclass
 class _StackProbePause:
@@ -529,6 +590,7 @@ def run_cell(
             # passes only, and so does their background accounting.
             perf_probe=perf_probe if kind == "measured" else None,
             bg_probe=bg_probe if kind == "measured" else None,
+            cgroup_parent=campaign.cgroup_parent,
         )
         passes.append(_pass_record(kind, n, outcome, cell.corpus.truth, adapter.name))
         if outcome.status == "invalid":
@@ -541,7 +603,7 @@ def run_cell(
         tools = []
         problems.append(f"tools record: {type(exc).__name__}: {exc}")
     try:
-        per_run = adapter.container_limits(cell.cpuset)
+        per_run = adapter.container_limits(cell.cpuset, cgroup_parent=campaign.cgroup_parent)
     except Exception as exc:
         marker = sut.unavailable("error", f"the run's container limits: {exc}")
         per_run = {"cpu_max": marker, "memory_max": marker, "cpuset_cpus": marker}
@@ -792,6 +854,7 @@ def run_campaign(
     bg_probe: proc.Probe | None = None,
     pin_harness: bool = False,
     docker_run: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]] | None = None,
+    cgroup_root: Path = CGROUP_ROOT,
     out: Callable[[str], None] = print,
     err: Callable[[str], None] = lambda line: print(line, file=sys.stderr),
 ) -> CampaignOutcome:
@@ -828,6 +891,11 @@ def run_campaign(
     # (#66): a ruleset whose staged rules did not come from the image under
     # test refuses the run here, before anything is touched.
     _check_rules_provenance(campaign.cells, factories)
+    # Same gate for the fenced window (#75): a ``cgroup_parent`` slice
+    # whose effective cpuset does not cover a cell's refuses the run
+    # before any pause or container start. The result is recorded under
+    # ``noise.fencing`` of the campaign's SUT record below.
+    slice_check = _check_slice_coverage(campaign, cgroup_root)
     now = clock()
     if directory is None:
         directory = results_dir / f"{now.strftime('%Y-%m-%d')}-{campaign.name}"
@@ -890,13 +958,20 @@ def run_campaign(
                 online = set(_getaffinity(0))
 
             host_record = collect_sut()
-            if campaign.quiet_host:
+            noise = host_record.get("noise")
+            if campaign.quiet_host and isinstance(noise, dict):
                 # The measured window says how the stack's probe stood
                 # (review L2): paused by this campaign, already paused, or
                 # not paused — so a run's record proves the window's state.
-                noise = host_record.get("noise")
-                if isinstance(noise, dict):
-                    noise["stack_probe"] = probe_pause.record()
+                noise["stack_probe"] = probe_pause.record()
+            if campaign.cgroup_parent is not None and isinstance(noise, dict):
+                # The slice the run's containers went into and whether its
+                # pre-pass cpuset check found it (#75): a record proves
+                # the window ran under the fence Luong applied.
+                fencing = noise.get("fencing")
+                if isinstance(fencing, dict):
+                    fencing["cgroup_parent"] = campaign.cgroup_parent
+                    fencing["slice_check"] = slice_check
             sut_file = _unique(directory / "sut.json", batch_id, ".json")
             write(sut_file, json.dumps(host_record, indent=2, ensure_ascii=False) + "\n")
             outcome.sut_file = sut_file

@@ -1523,6 +1523,7 @@ class Collector:
                 "not_applicable",
                 "no campaign owns this record; the runner fills it for a quiet-host window",
             ),
+            "fencing": self.fencing(),
             "memory": {
                 "available_kib": meminfo.get("MemAvailable", 0),
                 "swap_used_kib": meminfo.get("SwapTotal", 0) - meminfo.get("SwapFree", 0),
@@ -1595,6 +1596,35 @@ class Collector:
                 markers[0] if markers else format_cpulist(n for n, v in limited.items() if v)
             )
             out.append(entry)
+        return out
+
+    #: The cgroup v2 units whose cpuset files the fencing record reads
+    #: (#75): the slices Luong's fenced-window ``systemctl set-property
+    #: --runtime ... AllowedCPUs=`` commands restrict, plus the slice a
+    #: ``cgroup_parent`` campaign places its run containers in.
+    FENCED_UNITS = ("system.slice", "user.slice", "init.scope", "mbench.slice")
+
+    def fencing(self) -> dict[str, Json]:
+        """The cpuset fencing state of the units in :data:`FENCED_UNITS` (#75).
+
+        ``cpuset.cpus`` is the AllowedCPUs written on the unit,
+        ``cpuset.cpus.effective`` what the kernel then gives it — a fenced
+        host shows the measured cluster kept for the bench and out of the
+        other slices. ``cgroup_parent`` is the campaign's slice the runner
+        fills in (``null`` until then); ``slice_check`` the pre-pass
+        coverage check it records. A unit without cgroup v2 cpuset files
+        records the marker — ``mbench.slice`` normally does not exist yet:
+        Docker or systemd creates it on first use.
+        """
+        out: dict[str, Json] = {"cgroup_parent": None}
+        for unit in self.FENCED_UNITS:
+            base = f"/sys/fs/cgroup/{unit}"
+            cpus = self.text(f"{base}/cpuset.cpus")
+            effective = self.text(f"{base}/cpuset.cpus.effective")
+            if is_unavailable(cpus) and is_unavailable(effective):
+                out[unit] = unavailable("not_supported", f"no cgroup v2 cpuset files for {unit}")
+            else:
+                out[unit] = {"cpuset_cpus": cpus, "cpuset_cpus_effective": effective}
         return out
 
     def power(self) -> Json:

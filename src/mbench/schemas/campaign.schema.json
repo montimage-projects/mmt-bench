@@ -42,6 +42,11 @@
       "type": "boolean",
       "description": "True when the campaign needs vLLM stopped: the runner prints the stop and restart commands for Luong and never runs them."
     },
+    "cgroup_parent": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$",
+      "description": "The cgroup the run containers are placed under: the adapter adds `docker run --cgroup-parent=<value>` (#75), e.g. mbench.slice for a fenced window. Default unset: docker's own cgroup, today's behaviour. Before the first pass the runner checks the slice's cpuset.cpus.effective covers every cell's cpuset and refuses otherwise; a slice that does not exist yet is fine (Docker or systemd creates it)."
+    },
     "perf": {
       "type": "boolean",
       "description": "True to wrap each pass in `perf stat` on the cell's cores (cycles and instructions per packet, #10). A pass records an unavailable marker — never a fake number — where perf is refused."
