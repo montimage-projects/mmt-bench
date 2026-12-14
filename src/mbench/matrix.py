@@ -14,6 +14,7 @@ directory.
 from __future__ import annotations
 
 import itertools
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -163,8 +164,20 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
     if not rules.exists():
         hint = f" — {provenance['extract']}" if provenance.get("extract") else ""
         raise CampaignError(f"ruleset {ident!r}: no such file or directory: {rules}{hint}")
+    rule_files = data.get("rule_files")
     expected = provenance.get("expect_rules")
-    if expected is not None and rules.is_dir():
+    if rule_files is not None:
+        # A subset of the directory's .so files (#80): every name must exist
+        # and expect_rules counts the subset, not the directory.
+        missing = [name for name in rule_files if not (rules / name).is_file()]
+        if missing:
+            raise CampaignError(f"ruleset {ident!r}: {', '.join(missing)} not under {rules}")
+        if expected is not None and len(rule_files) != expected:
+            raise CampaignError(
+                f"ruleset {ident!r}: rule_files lists {len(rule_files)} .so "
+                f"rules, expected {expected} (the definition's provenance)"
+            )
+    elif expected is not None and rules.is_dir():
         found = len(list(rules.glob("*.so")))
         if found != expected:
             raise CampaignError(
@@ -178,6 +191,7 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
         security=bool(security.get("enable", True)),
         allow_empty=bool(data.get("allow_empty", False)),
         from_image=bool(provenance.get("from_image", True)),
+        rule_files=tuple(rule_files) if rule_files is not None else None,
     )
 
 
@@ -196,6 +210,18 @@ def _resolve_ruleset(item: str | dict[str, Any], base: Path) -> tuple[Ruleset, f
     if raw is None:
         path = base / "rulesets" / ident
         definition = path.with_suffix(".yaml")
+        if not definition.exists() and re.fullmatch(r"[A-Za-z0-9_-]+", ident):
+            # A bare id also resolves one level deeper: the generated P2
+            # defs live under rulesets/p2/ and rulesets/p2/rules/ (#80), so
+            # `r-5` finds rulesets/p2/r-5.yaml. More than one match is
+            # ambiguous and refused; none falls through to the plain path.
+            candidates = sorted((base / "rulesets").rglob(f"{ident}.yaml"))
+            if len(candidates) > 1:
+                raise CampaignError(
+                    f"ruleset {ident!r}: ambiguous — " + ", ".join(str(c) for c in candidates)
+                )
+            if candidates:
+                definition = candidates[0]
         if definition.exists():
             ruleset = _resolve_def(ident, definition, base)
         else:

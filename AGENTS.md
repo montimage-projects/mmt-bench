@@ -32,6 +32,8 @@ uv run mbench --help                   # smoke: the CLI lists its subcommands
 docker build -t mmt-bench/mmt-probe:local tools/docker/mmt-probe  # pinned image
 # the image's rules -> local/ (never committed):
 tools/docker/mmt-probe/extract-rules.sh
+# the committed rule classification and P2 defs match this image:
+uv run mbench rules classify --check
 uv run mbench corpus gen c-small --seed 0 --packets 20000 --flows 64 \
   --label smoke --data-in-syn 4
 uv run mbench corpus gen c-large --seed 0 --packets 500 --flows 8 \
@@ -44,8 +46,8 @@ python3 tools/ci/check_smoke_result.py "$dir"
 ```
 
 `mbench sut`, `mbench validate`, `mbench corpus`, `mbench run`, `mbench
-sweep` and `mbench report` are implemented. The 10-s
-smoke campaign (#9) — `mbench run campaigns/smoke.yaml` after
+sweep`, `mbench report` and `mbench rules` (`classify`) are implemented.
+The 10-s smoke campaign (#9) — `mbench run campaigns/smoke.yaml` after
 `tools/docker/mmt-probe/extract-rules.sh` and the two `mbench corpus gen`
 lines above, see `campaigns/README.md` — runs in CI on every PR and push to
 `main` (`smoke` job), as a pipeline check, not a benchmark. Each capture's

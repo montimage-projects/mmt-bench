@@ -14,6 +14,70 @@ rulesets: [r0, r0b, r-all]
 | `r0b` | none (`rulesets/empty/`) | `true` | the engine's fixed cost, zero rules |
 | `r-all` | the pinned image's 94 rules | `true` | the full security workload |
 
+## The P2 rule sets (`rulesets/p2/`, generated)
+
+`mbench rules classify` reads the image's `rule_info` over the extracted
+rules and writes `mmt-security.classification.yaml` — every rule's id,
+`.so` file, category, layer, protocol attributes, event count, XML
+`delay_max`, class and description — plus the rule-set definitions under
+`p2/` that a P2 campaign names by bare id:
+
+| id | rules | what it measures |
+| --- | --- | --- |
+| `r-l23` | 25 | link/network-layer rules (arp, icmp, …) |
+| `r-l4` | 27 | transport-layer rules (tcp, udp, sctp, …) |
+| `r-l7-web` | 8 | web/application rules (http, dtls, http2, …) |
+| `r-l7-dicom` | 28 | the DICOM protocol rules |
+| `r-l7-5g` | 6 | the 5G rules (ngap, nas_5g, sctp_data, …) |
+| `r-single` | 50 | simple rules: `delay_max` 0, no cross-packet state |
+| `r-temporal` | 25 | complex rules: a `delay_max` bound above zero |
+| `r-embedded-state` | 19 | `delay_max` 0 but the embedded C keeps state |
+| `r-1`/`r-5`/`r-10`/`r-25`/`r-50` | 1..50 | a nested layer-proportional sweep |
+| `r-rule-<id>` (`p2/rules/`) | 1 | one rule alone, for per-rule cost |
+
+Each generated def sets `rule_files` — the subset of `r-all`'s `.so`
+files it stages — and `expect_rules` counts the subset. The sweep is
+nested, `r-1` ⊂ `r-5` ⊂ `r-10` ⊂ `r-25` ⊂ `r-50` ⊂ `r-all`: one global
+priority order is built by Sainte-Laguë apportionment over the layer
+counts (each next slot goes to the layer with the highest
+`count/(2·taken+1)`, ties by layer name, numeric id inside a layer), and
+`r-N` takes its first N rules — house-monotone, so the Alabama paradox
+cannot break nesting, and each `r-N` stays within ±1 rule of exact layer
+proportion. Rule 84 is classified like any rule but ships no `.so`, so
+it has no per-rule set and is not in any `rule_files` (#80).
+
+How a rule classifies: its **layer** is the deepest of its protocol
+attributes — the names `rule_info` lists under `variables` — mapped by
+the adapter's `_LAYER_*` tables (link/network, transport, or the L7
+families web, DICOM and 5G). Its **class** comes from its XML, not
+`events_count` — that field counts the compiled FSM's event slots, so
+`events_count > 1` marked all 95 rules temporal (review F1). The image
+ships each rule's XML source under `/opt/mmt/security/rules-xml` and the
+extraction keeps it beside the `.so`, digested in `PROVENANCE.json`.
+`delay_max` is the maximum over every `<property>`/`<operator>`'s bound:
+
+- `temporal` — some bound above zero: mmt-security's *complex rule*
+  (`doc/rule.md`), whose FSM instances correlate events across packets.
+- `embedded-state` — `delay_max` 0 but `<embedded_functions>` keep
+  mutable cross-packet state: a non-const `static`/`__thread` variable
+  assigned outside `on_load`/`on_unload`, or `meta.utime` window logic.
+- `single` — neither: the engine's *simple rule*, verified per packet.
+
+`stateful` is `class != "single"`; without XML a rule records unknown,
+never a guess. The builtin rule 84 has no XML (it is compiled into
+mmt-security), so it is classified from a documented constant — single,
+it checks fields of one packet. Cases the deterministic detector gets
+wrong are corrected in `mmt-security.class-overrides.yaml`, a reviewed
+file of `{id, class, reason}` entries (empty on this image: the detector
+matches the manual review exactly — 25 temporal, 19 embedded-state, 51
+single including builtin 84).
+
+The generated files are never edited by hand: `mbench rules classify`
+rewrites them from the image, and `--check` — which the smoke job runs
+after the extraction — fails when a committed file differs from a fresh
+generation, so a rules update in a rebuilt image is caught before any
+run.
+
 A definition file holds `tool`, `rules` (the `.so` file or directory,
 relative to the repo root), `security.enable`, `allow_empty`, and
 `provenance` (source, expected rule count, the extraction command, and
@@ -67,7 +131,8 @@ tools/docker/mmt-probe/extract-rules.sh   # image's rules -> local/rulesets/mmt-
 ```
 
 `local/` is git-ignored; a run's tools record pins the staged rule set by
-sha256 (`tree_sha256` over the `.so` files, `PROVENANCE.json` excluded).
+sha256 (the `.so` files' digest lines — the `.xml` sources and
+`PROVENANCE.json` excluded).
 `matrix.load` refuses to run `r-all` until the extracted dir holds exactly
 the `expect_rules` count, and `mbench run` refuses until `PROVENANCE.json`
 matches the image under test — so re-run the script after every rebuild

@@ -21,7 +21,7 @@ from typing import Any
 import yaml
 
 from mbench import corpus, pcap
-from mbench.adapters.base import PROVENANCE_FILE, tree_sha256
+from mbench.adapters.base import PROVENANCE_FILE
 
 
 def make_pcap(directory: Path, name: str, packets: int = 200) -> Path:
@@ -136,15 +136,24 @@ def write_provenance(
     directory: Path, image_id: str, image: str = "mmt-bench/mmt-probe:test"
 ) -> Path:
     """The ``PROVENANCE.json`` extract-rules.sh writes beside the rules (#66):
-    the image id they came from, each ``.so`` file's sha256 and the copied
-    set's digest — the same ``<sha256>  <name>`` lines the ruleset hash
-    hashes, so a matching set verifies and any change is refused."""
+    the image id they came from, each ``.so`` file's sha256, each ``.xml``
+    rule source's sha256 and the copied set's digest — the digest the
+    ruleset hash computes over the ``<sha256>  <name>`` lines of the
+    ``.so`` files alone, so a matching set verifies and any change is
+    refused."""
     files = {
         f.name: hashlib.sha256(f.read_bytes()).hexdigest()
         for f in sorted(directory.glob("*.so"))
         if f.is_file()
     }
-    combined = tree_sha256(directory, exclude={PROVENANCE_FILE})
+    xml_files = {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+        for f in sorted(directory.glob("*.xml"))
+        if f.is_file()
+    }
+    combined = hashlib.sha256(
+        "".join(f"{digest}  {name}\n" for name, digest in sorted(files.items())).encode("utf-8")
+    ).hexdigest()
     path = directory / PROVENANCE_FILE
     path.write_text(
         json.dumps(
@@ -155,6 +164,7 @@ def write_provenance(
                 "security_commit": "0" * 40,
                 "ruleset_sha256": combined,
                 "files": files,
+                "xml_files": xml_files,
             },
             indent=2,
         )

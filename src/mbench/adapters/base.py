@@ -189,20 +189,40 @@ class Counters:
         return {"packets": self.packets, "bytes": self.bytes, "drops": self.drops, **self.extra}
 
 
+#: A rule's temporal class, derived from its mmt-security XML (#80 review):
+#: ``temporal`` — some ``<property>``/``<operator>`` has ``delay_max`` > 0
+#: (the engine's complex rule: FSM instances correlate events across
+#: packets); ``embedded-state`` — ``delay_max`` is 0 but the rule's
+#: ``<embedded_functions>`` keep mutable cross-packet state; ``single`` —
+#: neither (the engine's simple rule: verified per packet, no instances).
+RULE_CLASSES = ("single", "temporal", "embedded-state")
+
+
 @dataclass(frozen=True)
 class RuleInfo:
     """One rule of a rule set, as :meth:`Adapter.rule_inventory` lists it.
 
     ``layer`` is the layer table of plan P2 (``L2/3``, ``L4``, ``L7-web``...),
-    ``protocols`` the protocols the rule reads, and ``stateful`` whether it
-    correlates several events (a temporal rule) rather than one packet.
+    ``protocols`` the protocols the rule reads, ``events`` how many event
+    slots its compiled FSM has. ``rule_class`` is the temporal class the
+    rule's XML gives (:data:`RULE_CLASSES`) and ``stateful`` is
+    ``rule_class != "single"`` — both ``None`` when the rule has no XML to
+    classify: an honest unknown, never the ``events > 1`` guess
+    (``events_count`` counts FSM slots, not cross-packet correlation —
+    every compiled rule reports at least 2, #80 review). ``delay_max`` is
+    the XML's highest ``delay_max`` bound. ``description`` is the rule's
+    own text, when the tool reports one (mmt-security's ``rule_info``).
     """
 
     id: str
     category: str
     layer: str
     protocols: tuple[str, ...]
-    stateful: bool
+    stateful: bool | None
+    events: int = 1
+    description: str = ""
+    rule_class: str | None = None
+    delay_max: float | None = None
 
     def __post_init__(self) -> None:
         _text("id", self.id)
@@ -212,8 +232,26 @@ class RuleInfo:
             raise InvalidValue("protocols: must be a list of protocol names")
         protocols = tuple(normalise_proto("protocols", p) for p in self.protocols)
         object.__setattr__(self, "protocols", protocols)
-        if not isinstance(self.stateful, bool):
-            raise InvalidValue("stateful: must be true or false")
+        if self.stateful is not None and not isinstance(self.stateful, bool):
+            raise InvalidValue("stateful: must be true, false or null (unknown)")
+        if isinstance(self.events, bool) or not isinstance(self.events, int) or self.events < 1:
+            raise InvalidValue(f"events: must be an integer >= 1, not {self.events!r}")
+        if not isinstance(self.description, str):
+            raise InvalidValue("description: must be a string")
+        if self.rule_class is not None and self.rule_class not in RULE_CLASSES:
+            raise InvalidValue(
+                f"rule_class: must be one of {RULE_CLASSES} or null (unknown), "
+                f"not {self.rule_class!r}"
+            )
+        if self.delay_max is not None:
+            if isinstance(self.delay_max, bool) or not isinstance(self.delay_max, int | float):
+                raise InvalidValue(
+                    f"delay_max: must be a number or null, not {type(self.delay_max).__name__}"
+                )
+            if not math.isfinite(self.delay_max) or self.delay_max < 0:
+                raise InvalidValue(
+                    f"delay_max: must be a finite number >= 0, not {self.delay_max!r}"
+                )
 
     def to_dict(self) -> dict[str, Json]:
         return {
@@ -222,6 +260,10 @@ class RuleInfo:
             "layer": self.layer,
             "protocols": list(self.protocols),
             "stateful": self.stateful,
+            "events": self.events,
+            "description": self.description,
+            "rule_class": self.rule_class,
+            "delay_max": self.delay_max,
         }
 
 
@@ -238,6 +280,12 @@ class Ruleset:
     the rules were extracted from the image under test — the default, so a
     set that was not must say so (``from_image: false`` on a rulesets def or
     a campaign item, #66).
+
+    ``rule_files`` names a subset of a directory rule set's ``.so`` files
+    (the P2 layer, N-sweep and per-rule sets, #80): the adapter stages only
+    those, and the provenance check verifies each against the extraction's
+    recorded digests. ``None`` means the whole directory — or the file
+    itself when ``path`` is a single ``.so``.
     """
 
     id: str
@@ -245,15 +293,52 @@ class Ruleset:
     security: bool = True
     allow_empty: bool = False
     from_image: bool = True
+    rule_files: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         _text("id", self.id)
+        if self.rule_files is None:
+            return
+        names = tuple(self.rule_files)
+        for name in names:
+            if not isinstance(name, str) or Path(name).name != name or not name.endswith(".so"):
+                raise InvalidValue(f"rule_files: {name!r} is not a plain .so file name")
+        if len(set(names)) != len(names):
+            raise InvalidValue("rule_files: duplicate file names")
+        object.__setattr__(self, "rule_files", names)
 
     def sha256(self) -> str:
-        """The rule set's hash, as :func:`tree_sha256` computes it — the
-        :data:`PROVENANCE_FILE` beside the rules is extraction metadata, not
-        a rule, so it is left out (#66)."""
-        return tree_sha256(self.path, exclude={PROVENANCE_FILE})
+        """The rule set's hash — the rules alone.
+
+        For a directory it is the same digest ``extract-rules.sh`` records:
+        one sorted ``<sha256>  <name>`` line per rule file — the extraction
+        also holds the rules' ``.xml`` sources and the
+        :data:`PROVENANCE_FILE` beside them, neither of which is a compiled
+        rule, so neither is hashed (#80 review: the XML sits in the same
+        dir). For a ``rule_files`` subset it is the same hash over the
+        named files alone."""
+        if self.rule_files is None:
+            if self.path.is_file():
+                return tree_sha256(self.path)
+            if not self.path.is_dir():
+                raise FileNotFoundError(f"no such file or directory: {self.path}")
+            lines = []
+            for item in sorted(
+                p
+                for p in self.path.rglob("*")
+                if p.is_file()
+                and not p.is_symlink()
+                and p.name != PROVENANCE_FILE
+                and p.suffix != ".xml"
+            ):
+                rel = item.relative_to(self.path).as_posix()
+                lines.append(f"{hashlib.sha256(item.read_bytes()).hexdigest()}  {rel}\n")
+            return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+        lines = []
+        for name in sorted(self.rule_files):
+            digest = hashlib.sha256((self.path / name).read_bytes()).hexdigest()
+            lines.append(f"{digest}  {name}\n")
+        return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)

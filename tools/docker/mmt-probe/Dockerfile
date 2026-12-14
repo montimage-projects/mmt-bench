@@ -26,7 +26,10 @@ ARG DPI_SHA256SUMS_SHA256=f7f7a80990bdb3c98f48978ff2bf00fa649a5c70633c906bd66654
 # /opt/mmt/VERSIONS either way).
 ARG SECURITY_REPO=https://github.com/montimage-projects/mmt-security.git
 ARG SECURITY_TAG=
-ARG SECURITY_COMMIT=1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4   # branch main
+# The pin the 2026-12-05 published P1 results and the P2 rule
+# classification (#80) were generated under; it adds the rule-27
+# events-order fix (mmt-security #74/#75) on top of 1efc1493.
+ARG SECURITY_COMMIT=129ce57c356dc5a0f6f495051c1198e2257be0df   # branch main
 # mmt-probe's source repo and commit: the fork's main by default.
 # intact-new-features fixed the two bugs the P1 review (#10) found
 # upstream — the pcap worker ring overflowing at snap-len = 0 (fork #1)
@@ -147,6 +150,11 @@ LABEL org.opencontainers.image.title="mmt-bench probe" \
       io.montimage.mmt-security.repo="${SECURITY_REPO}" \
       io.montimage.mmt-probe.commit="${PROBE_COMMIT}" \
       io.montimage.mmt-probe.repo="${PROBE_REPO}"
+# The rules' XML sources — mmt-security's top-level rules/*.xml (the
+# compiled set, not properties_all/) — architecture-independent unlike the
+# .so. extract-rules.sh copies them beside the .so so the classification
+# derives each rule's class from them (#80 review).
+COPY --from=fetch /fetch/mmt-security/rules/*.xml /opt/mmt/security/rules-xml/
 # mmt-security's check captures and expected alerts: the integration test
 # runs the probe on them and compares with the expects and mmt_sec_standalone
 # (all from the same pinned commit). No capture leaves the image or the repo.

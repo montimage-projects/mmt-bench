@@ -700,6 +700,148 @@ def _run_sweep(ns: argparse.Namespace) -> int:
     return EXIT_OK if outcome.valid else EXIT_INVALID
 
 
+# --- mbench rules --------------------------------------------------------------
+
+
+def _configure_rules(p: argparse.ArgumentParser) -> None:
+    from mbench import rules
+    from mbench.adapters import mmt_probe
+
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    classify = actions.add_parser(
+        "classify",
+        help="write the mmt-security rule classification and the P2 rule sets",
+        description="Classify the image's mmt-security rules via `rule_info` "
+        "over the extracted rules (local/rulesets/mmt-security): each rule's "
+        "class comes from its XML — temporal when some delay_max bound is "
+        "above zero, embedded-state when the embedded C keeps cross-packet "
+        "state, single otherwise — with the committed overrides file the "
+        "reviewed correction. Writes the classification file and the P2 "
+        "rule-set defs (layer, class, the nested N-sweep and per-rule sets) "
+        "derived from it. With --check nothing is written: exits non-zero "
+        "when a committed file's rule content differs from a fresh "
+        "generation (ruleset_sha256 and image.id — the generating host's — "
+        "aside).",
+    )
+    classify.add_argument(
+        "--rules-dir",
+        type=Path,
+        default=Path("local/rulesets/mmt-security"),
+        metavar="DIR",
+        help="the extracted rules + PROVENANCE.json (default: local/rulesets/mmt-security)",
+    )
+    classify.add_argument(
+        "--image",
+        default=mmt_probe.DEFAULT_IMAGE,
+        metavar="REF",
+        help=f"the image to classify (default: {mmt_probe.DEFAULT_IMAGE})",
+    )
+    classify.add_argument(
+        "--image-ref",
+        default=None,
+        metavar="REF",
+        help="the ref the classification records (default: --image); the tag "
+        "is the generating host's choice, so a host on its own tag passes "
+        "the canonical name the committed file and CI use",
+    )
+    classify.add_argument(
+        "--rules-path",
+        default=None,
+        metavar="PATH",
+        help="the rules path the generated defs record (default: "
+        "--rules-dir); the extraction may sit in a scratch dir while the "
+        "defs name the canonical local/rulesets/mmt-security",
+    )
+    classify.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=Path("rulesets") / rules.CLASSIFICATION_BASENAME,
+        metavar="PATH",
+        help=f"the classification file (default: rulesets/{rules.CLASSIFICATION_BASENAME})",
+    )
+    classify.add_argument(
+        "--defs-dir",
+        type=Path,
+        default=Path("rulesets") / "p2",
+        metavar="DIR",
+        help="where the generated rule-set defs go (default: rulesets/p2)",
+    )
+    classify.add_argument(
+        "--overrides",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="the reviewed class overrides (default: "
+        f"{rules.OVERRIDES_BASENAME} beside the classification file)",
+    )
+    classify.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the committed files match a fresh generation; write nothing",
+    )
+    p.set_defaults(rules_help=p.format_help)
+
+
+def _run_rules(ns: argparse.Namespace) -> int:
+    if ns.action == "classify":
+        return _rules_classify(ns)
+    print(ns.rules_help(), file=sys.stderr)
+    return EXIT_USAGE
+
+
+def _rules_classify(ns: argparse.Namespace) -> int:
+    from mbench import provenance, rules
+    from mbench.adapters import mmt_probe
+    from mbench.adapters.base import InvalidValue
+
+    try:
+        adapter = mmt_probe.MmtProbeAdapter(ns.image)
+    except InvalidValue as exc:
+        print(f"mbench rules classify: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        outcome = rules.classify(
+            adapter,
+            ns.rules_dir,
+            ns.output,
+            ns.defs_dir,
+            check=ns.check,
+            overrides_path=ns.overrides,
+            image_ref=ns.image_ref,
+            rules_path=ns.rules_path,
+        )
+    except provenance.ProvenanceError as exc:
+        print("mbench rules classify: extraction refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except (rules.ClassifyError, OSError, RuntimeError, ValueError) as exc:
+        print(f"mbench rules classify: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    if ns.check:
+        if outcome.diffs:
+            print(
+                f"mbench rules classify: {len(outcome.diffs)} file(s) differ "
+                "from a fresh generation:",
+                file=sys.stderr,
+            )
+            for diff in outcome.diffs:
+                print(f"  {diff}", file=sys.stderr)
+            return EXIT_INVALID
+        print("mbench rules classify: the committed files are up to date")
+        return EXIT_OK
+    counts = outcome.counts
+    print(
+        f"mbench rules classify: {counts['rules']} rules "
+        f"({counts['staged']} staged), by_layer {counts['by_layer']}, "
+        f"by_class {counts['by_class']} — {len(outcome.written)} file(s) written"
+    )
+    for orphan in outcome.orphans:
+        print(f"  warning: {orphan} is staged but no listed rule names it", file=sys.stderr)
+    return EXIT_OK
+
+
 # --- mbench report -------------------------------------------------------------
 
 
@@ -804,6 +946,13 @@ SUBCOMMANDS: tuple[Subcommand, ...] = (
         17,
         _configure_sweep,
         _run_sweep,
+    ),
+    Subcommand(
+        "rules",
+        "classify a tool's rules and generate the P2 rule sets",
+        80,
+        _configure_rules,
+        _run_rules,
     ),
     Subcommand(
         "report",

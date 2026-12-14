@@ -223,11 +223,60 @@ def test_rule_info_lists_the_b3_fields() -> None:
         "layer": "L4",
         "protocols": ["ip", "tcp"],
         "stateful": True,
+        "events": 1,
+        "description": "",
+        "rule_class": None,
+        "delay_max": None,
     }
     with pytest.raises(InvalidValue, match="protocols"):
         RuleInfo("10", "attack", "L4", "tcp", stateful=False)  # type: ignore[arg-type]
     with pytest.raises(InvalidValue, match="stateful"):
         RuleInfo("10", "attack", "L4", ("tcp",), stateful=1)  # type: ignore[arg-type]
+    with pytest.raises(InvalidValue, match="events"):
+        RuleInfo("10", "attack", "L4", ("tcp",), stateful=True, events=0)
+
+
+def test_rule_info_unknown_class_and_delay_bounds() -> None:
+    # No XML: an honest unknown — never the events_count guess (review F1).
+    unknown = RuleInfo("84", "attack", "L4", ("ip", "tcp"), stateful=None)
+    assert unknown.rule_class is None and unknown.delay_max is None
+    cls = RuleInfo(
+        "1",
+        "attack",
+        "L4",
+        ("tcp",),
+        stateful=True,
+        rule_class="temporal",
+        delay_max=10,
+    )
+    assert cls.to_dict()["rule_class"] == "temporal"
+    with pytest.raises(InvalidValue, match="rule_class"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, rule_class="sometimes")
+    with pytest.raises(InvalidValue, match="delay_max"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, delay_max=-1)
+    with pytest.raises(InvalidValue, match="delay_max"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, delay_max="ten")  # type: ignore[arg-type]
+
+
+def test_a_ruleset_subset_lists_plain_so_names(tmp_path: Path) -> None:
+    rules = tmp_path / "set"
+    rules.mkdir()
+    for name in ("a.so", "b.so", "c.so"):
+        (rules / name).write_bytes(b"\x7fELF fake " + name.encode())
+    subset = Ruleset("sub", rules, rule_files=("b.so", "c.so"))
+    assert subset.rule_files == ("b.so", "c.so")
+    # The subset hash is the tree hash over the named files alone.
+    whole = rules / "whole"
+    whole.mkdir()
+    for name in ("b.so", "c.so"):
+        (whole / name).write_bytes(b"\x7fELF fake " + name.encode())
+    assert subset.sha256() == tree_sha256(whole)
+    with pytest.raises(InvalidValue, match="rule_files"):
+        Ruleset("bad", rules, rule_files=("sub/x.so",))
+    with pytest.raises(InvalidValue, match="rule_files"):
+        Ruleset("bad", rules, rule_files=("x.rules",))
+    with pytest.raises(InvalidValue, match="duplicate"):
+        Ruleset("bad", rules, rule_files=("x.so", "x.so"))
 
 
 def test_image_ref_needs_a_sha256_digest() -> None:
