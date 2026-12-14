@@ -165,7 +165,7 @@ Every pcap carries its sha256, source, licence, size, packet count, average pack
 
 - Each phase becomes GitHub issues in mmt-bench, through the idd plan-to-issues skill, with one PR per issue.
 - Claude Code implements, a separate Claude Code session reviews, and merges happen after PASS and green CI, as with the other repos.
-- Benchmark campaigns that need vLLM stopped are announced first. Luong stops `vllm-qwen.service` and its watchdog timer with sudo (I have no sudo), the campaign runs, then he restarts them. A script prints the exact commands.
+- Benchmark campaigns that need the model servers stopped are announced first. Luong stops the model units with sudo (I have no sudo), the campaign runs, then he restarts them. The harness prints the exact commands and refuses a `quiet_host: true` campaign while a listed unit or model-server process is still up (#78).
 - Results and reports are committed to `results/`. Large pcaps stay outside git, listed in the manifest. The private capture stays local only.
 
 ## B10. Risks

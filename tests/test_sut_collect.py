@@ -9,6 +9,8 @@ import re
 from typing import Any
 
 import pytest
+from modelsrc import ModelSource
+from modelsrc import quiet as quiet_source
 from sutfixtures import ALIAS, GOLDEN, SOURCES, replay, snapshot
 
 from mbench import hostsrc, sut, validate
@@ -149,6 +151,14 @@ def test_vllm_state_and_top_processes(record: dict[str, Any]) -> None:
     assert services["vllm-qwen.service"]["active_state"] == "active"
     assert services["vllm-health-watchdog.timer"]["active_state"] == "active"
     assert noise["vllm_stopped"] is False
+    # #78: the model units are watched too — the snapshot predates the
+    # llama.cpp/gemma commands, so they record the missing_tool marker
+    # rather than a state, and model_stopped cannot claim "stopped".
+    assert services["qwen4-llamacpp.service"]["active_state"]["unavailable"] == "missing_tool"
+    assert services["vllm-gemma.service"]["active_state"]["unavailable"] == "missing_tool"
+    assert noise["model_processes"] == []
+    assert noise["model_stopped"]["unavailable"] == "error"
+    assert noise["quiet_host"]["unavailable"] == "not_applicable"
     assert 1 <= len(noise["top_cpu"]) <= 10 and 1 <= len(noise["top_memory"]) <= 10
     cpu = [p["cpu_percent"] for p in noise["top_cpu"]]
     assert cpu == sorted(cpu, reverse=True)
@@ -168,6 +178,9 @@ def test_vllm_stopped_when_units_inactive() -> None:
                 )
     record = sut.collect(hostsrc.SnapshotSource(data), _options())
     assert record["noise"]["vllm_stopped"] is True
+    # model_stopped still fails closed: the llama.cpp unit's commands
+    # predate this snapshot, so its state is unreadable — never "true".
+    assert record["noise"]["model_stopped"]["unavailable"] == "error"
 
 
 PROPS = "--property=Id,LoadState,ActiveState,SubState,UnitFileState"
@@ -180,11 +193,15 @@ def test_unit_not_found_anywhere_is_recorded() -> None:
     for scope in ([], ["--user"]):
         key = hostsrc.command_key(["systemctl", *scope, "show", unit, PROPS, "--no-pager"])
         data["commands"][key] = [answer]
-    record = sut.collect(hostsrc.SnapshotSource(data), _options(watch_units=(unit,)))
+    record = sut.collect(
+        hostsrc.SnapshotSource(data), _options(watch_units=(unit,), model_units=())
+    )
     (service,) = record["noise"]["services"]
     assert service["load_state"] == "not-found"
     assert service["scope"]["unavailable"] == "not_applicable"
     assert record["noise"]["vllm_stopped"]["unavailable"] == "not_applicable"
+    # no listed unit and no model-server process: model_stopped can say it
+    assert record["noise"]["model_stopped"] is True
 
 
 def test_user_bus_unreachable_is_unknown_not_stopped() -> None:
@@ -203,15 +220,20 @@ def test_user_bus_unreachable_is_unknown_not_stopped() -> None:
             ]
     record = sut.collect(hostsrc.SnapshotSource(data), _options())
     for service in record["noise"]["services"]:
-        assert service["active_state"]["unavailable"] == "error"
-        assert "Failed to connect to bus" in service["active_state"]["reason"]
+        if service["unit"] in sut.VLLM_UNITS:
+            assert service["active_state"]["unavailable"] == "error"
+            assert "Failed to connect to bus" in service["active_state"]["reason"]
+        else:
+            # the llama.cpp/gemma units' commands predate the snapshot
+            assert service["active_state"]["unavailable"] == "missing_tool"
     assert record["noise"]["vllm_stopped"]["unavailable"] == "error"
+    assert record["noise"]["model_stopped"]["unavailable"] == "error"
     assert validate.sut_errors(record) == []
 
 
 def test_unit_state_unreadable_without_systemctl() -> None:
     record = replay(watch_units=("other.service",))  # never recorded: systemctl "absent"
-    (service,) = record["noise"]["services"]
+    (service,) = [s for s in record["noise"]["services"] if s["unit"] == "other.service"]
     assert service["active_state"]["unavailable"] == "missing_tool"
 
 
@@ -838,3 +860,212 @@ def test_permission_denied_as_root_is_an_error_not_needs_root() -> None:
     record = sut.collect(hostsrc.SnapshotSource(data), _options())
     kinds = {path: kind for path, kind, _ in sut.unavailable_fields(record)}
     assert kinds["os.sysctl_net_core.bpf_jit_harden"] == "error"
+
+
+# --- The model gate's units and processes (#78) ---------------------------------
+
+
+def _collector(source: ModelSource) -> sut.Collector:
+    return sut.Collector(source, _options())
+
+
+def _services(source: ModelSource) -> list[dict[str, Any]]:
+    return _collector(source).services()
+
+
+def test_services_cover_the_model_units_in_both_scopes() -> None:
+    services = {
+        s["unit"]: s
+        for s in _services(
+            ModelSource(
+                units={
+                    "qwen4-llamacpp.service": {
+                        "scope": "system",
+                        "active": "active",
+                        "sub": "running",
+                    },
+                    "vllm-qwen.service": {
+                        "scope": "user",
+                        "active": "inactive",
+                        "sub": "dead",
+                    },
+                    "vllm-gemma.service": None,
+                    "vllm-health-watchdog.timer": {
+                        "scope": "user",
+                        "active": "active",
+                        "sub": "waiting",
+                    },
+                }
+            )
+        )
+    }
+    assert services["qwen4-llamacpp.service"]["scope"] == "system"
+    assert services["qwen4-llamacpp.service"]["active_state"] == "active"
+    assert services["vllm-qwen.service"]["scope"] == "user"
+    assert services["vllm-gemma.service"]["load_state"] == "not-found"
+    assert services["vllm-health-watchdog.timer"]["active_state"] == "active"
+
+
+def test_model_processes_match_by_comm_and_carry_gpu_memory() -> None:
+    collector = _collector(
+        ModelSource(
+            processes={
+                4242: {"comm": "llama-server", "ticks": 100, "rss_pages": 16},
+                1001: {
+                    "comm": "python3",
+                    "cmdline": ["python3", "/opt/tabbyAPI/main.py", "--port", "5000"],
+                    "rss_pages": 8,
+                },
+                7: {"comm": "kworker"},
+            },
+            gpu={4242: 5120},
+        )
+    )
+    rows = {r["comm"]: r for r in collector.model_processes()}
+    assert set(rows) == {"llama-server", "python3"}
+    llama = rows["llama-server"]
+    assert llama["pid"] == 4242 and llama["pattern"] == "llama-server"
+    assert llama["rss_kib"] == 64  # 16 pages * 4 KiB
+    assert llama["gpu_mib"] == 5120
+    # a single sample cannot rate the CPU: the marker, never a guess
+    assert llama["cpu_percent"]["unavailable"] == "not_applicable"
+    tabby = rows["python3"]
+    assert tabby["pattern"] == "tabbyAPI"  # matched a cmdline path component
+    assert tabby["gpu_mib"]["unavailable"] == "not_supported"
+
+
+def test_model_processes_without_nvidia_smi_record_the_marker() -> None:
+    collector = _collector(ModelSource(processes={4242: {"comm": "llama-server"}}, gpu=None))
+    (row,) = collector.model_processes()
+    assert row["gpu_mib"]["unavailable"] == "missing_tool"
+
+
+def test_model_processes_only_match_the_patterns() -> None:
+    collector = _collector(ModelSource(processes={1: {"comm": "bash"}, 2: {"comm": "vim"}}))
+    assert collector.model_processes() == []
+
+
+def test_an_unreadable_process_list_is_a_marker() -> None:
+    class NoProc(ModelSource):
+        def listdir(self, path: str) -> list[str]:
+            raise PermissionError(13, "denied", path)
+
+    assert sut.is_unavailable(_collector(NoProc()).model_processes())
+
+
+def test_noise_records_the_model_fields() -> None:
+    collector = _collector(
+        ModelSource(
+            units={
+                "qwen4-llamacpp.service": {"scope": "user", "active": "active"},
+                "vllm-qwen.service": {"scope": "user", "active": "inactive", "sub": "dead"},
+                "vllm-gemma.service": None,
+                "vllm-health-watchdog.timer": None,
+            },
+            processes={4242: {"comm": "llama-server", "rss_pages": 16}},
+            gpu={4242: 1024},
+        )
+    )
+    first = collector.process_sample()
+    second = collector.process_sample()
+    noise = collector.noise([], first, second)
+    assert noise["model_stopped"] is False
+    (proc,) = noise["model_processes"]
+    assert proc["comm"] == "llama-server" and proc["gpu_mib"] == 1024
+    assert proc["cpu_percent"] == 0.0  # same window, no ticks spent
+    # the deprecated field keeps its meaning: the two vLLM units are stopped
+    assert noise["vllm_stopped"] is True
+    assert noise["quiet_host"]["unavailable"] == "not_applicable"
+
+
+def test_model_stopped_is_true_on_a_quiet_host() -> None:
+    collector = _collector(quiet_source())
+    first = collector.process_sample()
+    second = collector.process_sample()
+    noise = collector.noise([], first, second)
+    assert noise["model_stopped"] is True
+    assert noise["model_processes"] == []
+
+
+# --- model_gate(): the pure findings the runner refuses on --------------------
+
+
+def test_the_gate_passes_on_a_quiet_host_and_names_the_commands() -> None:
+    gate = sut.model_gate(_services(quiet_source()), [], sut.MODEL_UNITS, ())
+    assert gate.problems == ()
+    units = "qwen4-llamacpp.service vllm-qwen.service vllm-gemma.service vllm-health-watchdog.timer"
+    assert gate.stop_commands == (f"systemctl --user stop {units}",)
+    assert gate.start_commands == (f"systemctl --user start {units}",)
+
+
+def test_the_gate_refuses_an_active_or_unreadable_model_unit() -> None:
+    services = _services(
+        ModelSource(
+            units={
+                "qwen4-llamacpp.service": {"scope": "user", "active": "active"},
+                "vllm-qwen.service": {"error": "Failed to connect to bus"},
+            }
+        )
+    )
+    gate = sut.model_gate(services, [], sut.MODEL_UNITS, ())
+    assert any("qwen4-llamacpp.service is active" in p for p in gate.problems)
+    assert any("vllm-qwen.service" in p and "could not be read" in p for p in gate.problems)
+
+
+def test_the_gate_fails_closed_when_the_required_unit_is_missing() -> None:
+    services = _services(ModelSource(units=dict.fromkeys(sut.MODEL_UNITS)))
+    gate = sut.model_gate(services, [], sut.MODEL_UNITS, ())
+    assert len(gate.problems) == 1
+    assert "qwen4-llamacpp.service" in gate.problems[0]
+    assert "not loaded" in gate.problems[0]
+    # the optional units' not-found is fine — they name no problem
+    assert not any("vllm" in p for p in gate.problems)
+
+
+def test_the_gate_refuses_a_running_model_server_process() -> None:
+    processes = [{"pid": 7, "comm": "ollama", "pattern": "ollama"}]
+    gate = sut.model_gate(_services(quiet_source()), processes, sut.MODEL_UNITS, ())
+    assert gate.problems
+    assert "ollama" in gate.problems[0] and "pid 7" in gate.problems[0]
+
+
+def test_the_gate_refuses_an_unreadable_process_list() -> None:
+    marker = sut.unavailable("error", "/proc went away")
+    gate = sut.model_gate(_services(quiet_source()), marker, sut.MODEL_UNITS, ())
+    assert any("process list could not be read" in p for p in gate.problems)
+
+
+def test_the_gate_excuses_allow_named_units_and_processes() -> None:
+    services = _services(
+        ModelSource(units={"qwen4-llamacpp.service": {"scope": "user", "active": "active"}})
+    )
+    processes = [{"pid": 7, "comm": "ollama", "pattern": "ollama"}]
+    gate = sut.model_gate(
+        services, processes, sut.MODEL_UNITS, ("qwen4-llamacpp.service", "ollama")
+    )
+    assert gate.problems == ()
+    assert gate.excused_units == ("qwen4-llamacpp.service",)
+    assert gate.excused_processes == ({"pid": 7, "comm": "ollama", "pattern": "ollama"},)
+    assert len(gate.warnings) == 2
+    assert "qwen4-llamacpp.service" not in " ".join(gate.stop_commands)
+
+
+def test_the_gate_groups_the_commands_by_scope() -> None:
+    services = _services(
+        ModelSource(
+            units={
+                "qwen4-llamacpp.service": {
+                    "scope": "system",
+                    "active": "inactive",
+                    "sub": "dead",
+                },
+                "vllm-qwen.service": {"scope": "user", "active": "inactive", "sub": "dead"},
+            }
+        )
+    )
+    gate = sut.model_gate(services, [], ("qwen4-llamacpp.service", "vllm-qwen.service"), ())
+    assert gate.problems == ()
+    assert gate.stop_commands == (
+        "systemctl stop qwen4-llamacpp.service",
+        "systemctl --user stop vllm-qwen.service",
+    )

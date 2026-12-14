@@ -29,6 +29,7 @@ from typing import Any
 import pytest
 from campaignfiles import campaign_doc, layout
 from fakeadapter import FakeAdapter
+from modelsrc import quiet as quiet_source
 from sutfixtures import replay
 
 from mbench import adapters, matrix, runner
@@ -187,6 +188,7 @@ def _run(campaign: matrix.Campaign, tmp_path: Path, **kwargs: Any) -> runner.Cam
         results_dir=tmp_path / "results",
         adapters={"fake": FakeAdapter},
         collect=replay,
+        model_source=kwargs.pop("model_source", quiet_source()),
         clock=lambda: CLOCK,
         monotonic=iter(range(10**6)).__next__,
         out=logs.append,

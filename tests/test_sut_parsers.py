@@ -329,3 +329,45 @@ def test_raw_dmidecode_of_dgx_spark_is_recorded_as_the_fixture() -> None:
 def test_cpuinfo_serial_is_never_parsed() -> None:
     text = "processor\t: 0\nCPU part\t: 0xd85\nSerial\t\t: 00000000c0ffee01\n"
     assert sut.parse_cpuinfo(text) == {0: {"processor": "0", "cpu part": "0xd85"}}
+
+
+# --- The model-server process parsing (#78) --------------------------------------
+
+
+def test_parse_cmdline_tokens_splits_on_nul() -> None:
+    assert sut.parse_cmdline_tokens("python3\0/opt/tabbyAPI/main.py\0--port\0") == [
+        "python3",
+        "/opt/tabbyAPI/main.py",
+        "--port",
+    ]
+    assert sut.parse_cmdline_tokens("") == []
+
+
+def test_parse_nvidia_compute_apps_reads_pid_and_mib() -> None:
+    assert sut.parse_nvidia_compute_apps("4242, 5120\n43, 128\n") == {4242: 5120, 43: 128}
+    assert sut.parse_nvidia_compute_apps("") == {}
+    # a header or a malformed row counts for no process
+    assert sut.parse_nvidia_compute_apps("pid, used_memory\nnot-a-pid, x\n") == {}
+
+
+def test_match_model_process_by_comm() -> None:
+    patterns = sut.MODEL_SERVER_PATTERNS
+    assert sut.match_model_process("llama-server", [], patterns) == "llama-server"
+    assert sut.match_model_process("ollama", [], patterns) == "ollama"
+    assert sut.match_model_process("VLLM::EngineCore", [], patterns) == "VLLM::EngineCore"
+    # the kernel's 15-char comm truncation still names its pattern
+    assert sut.match_model_process("VLLM::EngineCor", [], patterns) == "VLLM::EngineCore"
+    assert sut.match_model_process("bash", [], patterns) is None
+
+
+def test_match_model_process_by_cmdline_token() -> None:
+    patterns = sut.MODEL_SERVER_PATTERNS
+    # the comm of a wrapped server is generic — the cmdline names it
+    assert (
+        sut.match_model_process("python3", ["python3", "/opt/tabbyAPI/main.py"], patterns)
+        == "tabbyAPI"
+    )
+    assert sut.match_model_process("python3", ["/usr/bin/vllm", "serve"], patterns) == "vllm"
+    # the ollama runner keeps its own name
+    assert sut.match_model_process("ollama_llama_server", [], patterns) == "ollama"
+    assert sut.match_model_process("python3", ["python3", "train.py"], patterns) is None

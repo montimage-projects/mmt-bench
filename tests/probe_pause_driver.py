@@ -29,6 +29,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from campaignfiles import campaign_doc, layout
 from fakeadapter import FakeAdapter
+from modelsrc import quiet as quiet_source
 from sutfixtures import replay
 
 from mbench import adapters, matrix, runner
@@ -157,6 +158,7 @@ try:
         results_dir=tmp / "results",
         adapters={"fake": FakeAdapter},
         collect=collect,
+        model_source=quiet_source(),
         clock=lambda: datetime(2026, 1, 5, tzinfo=UTC),
         monotonic=iter(range(10**6)).__next__,
         out=lambda s: print("OUT", s),

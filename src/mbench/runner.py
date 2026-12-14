@@ -78,11 +78,6 @@ from mbench.modes import offline
 #: Where results go, relative to the working directory.
 DEFAULT_RESULTS = Path("results")
 
-#: The vLLM units a quiet-host campaign needs stopped/started, and the
-#: commands printed for Luong (user units: `systemctl --user`, never sudo).
-QUIET_STOP = "systemctl --user stop vllm-qwen.service vllm-health-watchdog.timer"
-QUIET_START = "systemctl --user start vllm-qwen.service vllm-health-watchdog.timer"
-
 #: The central mmt-stack's probe container on the bench host (#57). A
 #: quiet-host campaign pauses it for the measured window — ``docker
 #: pause`` only, never stop — so its processing adds no noise, and
@@ -109,6 +104,22 @@ class SliceError(ValueError):
     ``cpuset.cpus.effective`` does not cover — the same refusal semantics
     as :class:`mbench.provenance.ProvenanceError`: raised before anything
     is paused, staged or started.
+    """
+
+    def __init__(self, problems: Sequence[str]) -> None:
+        self.problems = list(problems)
+        super().__init__("; ".join(self.problems))
+
+
+class QuietHostError(ValueError):
+    """A ``quiet_host`` campaign refused: a model unit is active or a
+    model-server process runs (#78).
+
+    ``problems`` lists each finding — the same refusal semantics as
+    :class:`mbench.provenance.ProvenanceError`: raised before anything is
+    paused, staged or started. A name on the campaign's
+    ``quiet_host_allow`` excuses its finding instead — warned about and
+    recorded, never silent.
     """
 
     def __init__(self, problems: Sequence[str]) -> None:
@@ -158,6 +169,38 @@ def _check_slice_coverage(campaign: Campaign, cgroup_root: Path = CGROUP_ROOT) -
     if problems:
         raise SliceError(problems)
     return "covered"
+
+
+def _check_model_gate(
+    campaign: Campaign,
+    source: hostsrc.Source | None,
+    *,
+    err: Callable[[str], None],
+) -> sut.ModelGate:
+    """The quiet-host model gate (#78), before any pause, staging or container.
+
+    Refuses — raises :class:`QuietHostError` — while a listed model unit is
+    active, a required unit is not loaded, a unit or the process list
+    cannot be read, or a model-server process runs. A ``quiet_host_allow``
+    name excuses its finding instead: warned about, recorded by the caller
+    under ``noise.quiet_host``, never silent. A non-quiet campaign never
+    reaches here — it records the same fields, without refusing.
+    """
+    collector = sut.Collector(
+        source if source is not None else hostsrc.LiveSource(),
+        sut.Options(model_units=campaign.model_units),
+    )
+    gate = sut.model_gate(
+        collector.services(),
+        collector.model_processes(),
+        campaign.model_units,
+        campaign.quiet_host_allow,
+    )
+    for warning in gate.warnings:
+        err(warning)
+    if gate.problems:
+        raise QuietHostError(gate.problems)
+    return gate
 
 
 @dataclass
@@ -685,13 +728,15 @@ class CampaignOutcome:
         return sum(1 for r in self.runs if r["status"] in ("timeout", "error", "interrupted"))
 
 
-def _collect_sut() -> dict[str, Json]:
+def _collect_sut(model_units: Sequence[str]) -> dict[str, Json]:
     """The campaign's host-scope record, collected as the invoking user.
 
     The hostname is anonymised to ``sut`` (results are committed to a public
-    repository); the collector never uses sudo.
+    repository); the collector never uses sudo. ``model_units`` is the
+    campaign's model-unit list — the units ``noise.services`` records and
+    ``noise.model_stopped`` counts (#78).
     """
-    return sut.collect(hostsrc.LiveSource(), sut.Options(alias="sut"))
+    return sut.collect(hostsrc.LiveSource(), sut.Options(alias="sut", model_units=model_units))
 
 
 #: The signals ``mbench run`` turns into :class:`SignalExit`. The
@@ -855,6 +900,7 @@ def run_campaign(
     pin_harness: bool = False,
     docker_run: Callable[[Sequence[str]], subprocess.CompletedProcess[bytes]] | None = None,
     cgroup_root: Path = CGROUP_ROOT,
+    model_source: hostsrc.Source | None = None,
     out: Callable[[str], None] = print,
     err: Callable[[str], None] = lambda line: print(line, file=sys.stderr),
 ) -> CampaignOutcome:
@@ -866,6 +912,8 @@ def run_campaign(
     ``mbench sweep`` pins it so every step of one sweep lands in the same
     directory even across a date change). ``adapters`` maps tool
     names to adapter factories (default: ``mbench.adapters.ADAPTERS``).
+    ``model_source`` is the host the quiet-host gate inspects (default:
+    the live host; tests inject a fake).
     ``tmpfs`` selects the staging directory: ``None`` or ``True``
     auto-detects, a :class:`Path` forces one, ``False`` disables tmpfs
     staging (recorded as ``tmpfs: false``). ``perf_probe`` wraps each pass
@@ -886,7 +934,7 @@ def run_campaign(
     installed in the main thread; a worker-thread call installs none.
     """
     factories = dict(ADAPTERS) if adapters is None else dict(adapters)
-    collect_sut = _collect_sut if collect is None else collect
+    collect_sut = partial(_collect_sut, campaign.model_units) if collect is None else collect
     # Before the quiet-host pause, the tmpfs staging and every container
     # (#66): a ruleset whose staged rules did not come from the image under
     # test refuses the run here, before anything is touched.
@@ -896,6 +944,11 @@ def run_campaign(
     # before any pause or container start. The result is recorded under
     # ``noise.fencing`` of the campaign's SUT record below.
     slice_check = _check_slice_coverage(campaign, cgroup_root)
+    # And the model gate (#78): a quiet-host run is refused while a listed
+    # model unit is active or a model-server process runs — before any
+    # pause, staging or container. What it excused is recorded under
+    # ``noise.quiet_host`` below; a non-quiet campaign only records.
+    model_gate = _check_model_gate(campaign, model_source, err=err) if campaign.quiet_host else None
     now = clock()
     if directory is None:
         directory = results_dir / f"{now.strftime('%Y-%m-%d')}-{campaign.name}"
@@ -918,10 +971,19 @@ def run_campaign(
         propagating: BaseException | None = None
         try:
             if campaign.quiet_host:
+                assert model_gate is not None
                 out("mbench run: this campaign asks for a quiet host — run this first:")
-                out(f"    {QUIET_STOP}")
+                stops = model_gate.stop_commands or (
+                    "# no loaded unexcused model unit — nothing to stop",
+                )
+                for command in stops:
+                    out(f"    {command}")
                 out("mbench run: and when it finishes:")
-                out(f"    {QUIET_START}")
+                starts = model_gate.start_commands or (
+                    "# no loaded unexcused model unit — nothing to start",
+                )
+                for command in starts:
+                    out(f"    {command}")
                 err("mbench run: the harness does not run these itself (no sudo).")
                 # The stack's probe the harness may manage itself: paused
                 # for the measured window, unpaused in the finally below
@@ -964,6 +1026,15 @@ def run_campaign(
                 # (review L2): paused by this campaign, already paused, or
                 # not paused — so a run's record proves the window's state.
                 noise["stack_probe"] = probe_pause.record()
+                # And what the model gate excused for it (#78): the allow
+                # list and the active units/processes it let run — a
+                # deliberate exception is never silent in the record.
+                assert model_gate is not None
+                noise["quiet_host"] = {
+                    "allow": list(campaign.quiet_host_allow),
+                    "excused_units": list(model_gate.excused_units),
+                    "excused_processes": list(model_gate.excused_processes),
+                }
             if campaign.cgroup_parent is not None and isinstance(noise, dict):
                 # The slice the run's containers went into and whether its
                 # pre-pass cpuset check found it (#75): a record proves

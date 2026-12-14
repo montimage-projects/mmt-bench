@@ -19,7 +19,11 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 1
+      "description": "2 adds noise.model_processes, noise.model_stopped and noise.quiet_host (#78) and watches the model units in noise.services; a version-1 record still validates — the additions are optional.",
+      "enum": [
+        1,
+        2
+      ]
     },
     "scope": {
       "enum": [
@@ -2238,6 +2242,133 @@
           "anyOf": [
             {
               "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/unavailable"
+            }
+          ]
+        },
+        "model_processes": {
+          "description": "The model-server processes running (#78), matched by name against the configurable pattern list (llama-server, vllm, VLLM::EngineCore, ollama, tabbyAPI, exllama). Each row: pid, comm, the matched pattern, cpu% over the sample window, RSS, and the process's GPU memory when nvidia-smi --query-compute-apps lists it, else an unavailable marker.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "pid",
+                  "comm",
+                  "pattern",
+                  "cpu_percent",
+                  "rss_kib",
+                  "gpu_mib"
+                ],
+                "properties": {
+                  "pid": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "comm": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "cpu_percent": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "$ref": "#/$defs/unavailable"
+                      }
+                    ]
+                  },
+                  "rss_kib": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "gpu_mib": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "$ref": "#/$defs/unavailable"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            {
+              "$ref": "#/$defs/unavailable"
+            }
+          ]
+        },
+        "model_stopped": {
+          "description": "#78: true only when no listed model unit is active and no model-server process runs; deprecated vllm_stopped keeps its old meaning for old records.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/unavailable"
+            }
+          ]
+        },
+        "quiet_host": {
+          "description": "The quiet-host gate's excused exceptions for the measured window (#78): the campaign's quiet_host_allow list and which active units/processes it excused. A marker when no quiet-host campaign owns the record.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "allow",
+                "excused_units",
+                "excused_processes"
+              ],
+              "properties": {
+                "allow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "excused_units": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "excused_processes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "pid",
+                      "comm",
+                      "pattern"
+                    ],
+                    "properties": {
+                      "pid": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "comm": {
+                        "type": "string"
+                      },
+                      "pattern": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
             },
             {
               "$ref": "#/$defs/unavailable"

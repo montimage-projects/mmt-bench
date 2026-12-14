@@ -444,8 +444,8 @@ systemctl set-property --runtime mbench.slice AllowedCPUs=5-9,15-19
 ```
 
 For the A725 cluster, swap the two lists. To undo, run the same four
-commands with `AllowedCPUs=` (empty). vLLM stays stopped for the whole
-window, exactly as for any quiet-host campaign.
+commands with `AllowedCPUs=` (empty). The model units stay stopped for
+the whole window, exactly as for any quiet-host campaign.
 
 The order of a fenced P1 measurement is — `campaigns/p1-headline.yaml`
 already carries `cgroup_parent: mbench.slice`, so the recipe works
@@ -560,7 +560,18 @@ re-run every time the image is rebuilt, before the next campaign.
 - A tool-comparison report (mmt vs Suricata vs Snort, P5) is not committed
   to `results/`. It stays local, under the git-ignored `local/`, until it
   passes a licence and fairness review (design, decision 1).
-- Quiet host: when a campaign needs vLLM stopped, the harness prints the exact
-  commands to stop and later restart `vllm-qwen.service` and
-  `vllm-health-watchdog.timer`, and Luong runs them. The harness never runs
-  sudo itself. The SUT record says whether vLLM was stopped.
+- Quiet host (#78): when a campaign needs the model servers stopped, the
+  harness checks them before any pause, staging or container and *refuses*
+  the run while one is up — a listed model unit active (`model_units:`,
+  default `qwen4-llamacpp.service`, required, plus the optional
+  `vllm-qwen.service`, `vllm-gemma.service` and `vllm-health-watchdog.timer`)
+  or a model-server process running (`llama-server`, `vllm`,
+  `VLLM::EngineCore`, `ollama`, `tabbyAPI`/`exllama` — ollama, acemusic and
+  tabbyAPI show as processes the gate refuses on, not units). The refusal
+  names each unit and process, with the unit's stop command; the printed
+  stop/restart commands name the units found loaded, and Luong runs them —
+  the harness never runs sudo itself. `quiet_host_allow:` excuses a named
+  unit or process: excused, warned about and recorded under
+  `noise.quiet_host`, never silent, and `model_stopped` stays false while
+  anything excused runs. The SUT record says whether the model servers
+  were stopped (`noise.model_stopped`).

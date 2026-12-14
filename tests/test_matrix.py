@@ -425,3 +425,47 @@ def test_a_bad_filter_is_a_campaign_error(tmp_path: Path, fake_tool: None) -> No
         matrix.filter_cells(campaign, "bogus")
     with pytest.raises(matrix.CampaignError, match="--cpuset-filter"):
         matrix.filter_cells(campaign, "core:neoverse")
+
+
+# --- The quiet-host options (#78) -----------------------------------------------
+
+
+def test_model_units_default_and_overrides(tmp_path: Path, fake_tool: None) -> None:
+    campaign = _load(layout(tmp_path, campaign_doc([{"label": "x"}])))
+    assert campaign.model_units == sut.MODEL_UNITS
+    assert campaign.quiet_host_allow == ()
+    assert campaign.meta()["model_units"] == list(sut.MODEL_UNITS)
+    assert campaign.meta()["quiet_host_allow"] == []
+
+    doc = campaign_doc(
+        [{"label": "x"}],
+        model_units=["qwen4-llamacpp.service"],
+        quiet_host_allow=["vllm-qwen.service", "ollama"],
+    )
+    campaign = _load(layout(tmp_path, doc))
+    assert campaign.model_units == ("qwen4-llamacpp.service",)
+    assert campaign.quiet_host_allow == ("vllm-qwen.service", "ollama")
+    assert campaign.meta()["model_units"] == ["qwen4-llamacpp.service"]
+    assert campaign.meta()["quiet_host_allow"] == ["vllm-qwen.service", "ollama"]
+
+
+def test_an_empty_model_units_list_watches_no_unit(tmp_path: Path, fake_tool: None) -> None:
+    doc = campaign_doc([{"label": "x"}], model_units=[])
+    campaign = _load(layout(tmp_path, doc))
+    assert campaign.model_units == ()
+    assert campaign.meta()["model_units"] == []
+
+
+def test_the_schema_accepts_the_quiet_host_options(tmp_path: Path, fake_tool: None) -> None:
+    # campaign.schema.json admits the new options — matrix.load runs the
+    # same schema check `mbench validate` does.
+    doc = campaign_doc(
+        [{"label": "x"}],
+        quiet_host=True,
+        model_units=["qwen4-llamacpp.service"],
+        quiet_host_allow=["ollama"],
+    )
+    campaign = _load(layout(tmp_path, doc))
+    assert campaign.quiet_host is True
+    assert campaign.model_units == ("qwen4-llamacpp.service",)
+    assert campaign.quiet_host_allow == ("ollama",)
