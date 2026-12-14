@@ -23,7 +23,7 @@ import json
 import os
 import platform
 import re
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,7 +39,7 @@ from mbench.hostsrc import (
     Source,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 #: Kinds of unavailable marker. ``needs_root``: readable by root only.
 #: ``not_supported``: this host, kernel or driver does not expose it.
@@ -59,8 +59,52 @@ UNAVAILABLE_KINDS = (
 #: Sections covered by :func:`sut_hash`: the hardware and the OS.
 HASHED_SECTIONS = ("host", "os", "nics")
 
-#: Units recorded by default, to say whether vLLM was stopped for the run.
+#: Units recorded by default, to say whether vLLM was stopped for the run
+#: (deprecated, #78: ``model_units``/``model_stopped`` cover every model
+#: server). Kept so old records' ``vllm_stopped`` keeps its meaning.
 VLLM_UNITS = ("vllm-qwen.service", "vllm-health-watchdog.timer")
+
+#: The model-server units the quiet-host gate watches by default (#78):
+#: ``qwen4-llamacpp.service``, today's model unit on the bench host, plus
+#: the legacy vLLM units. A listed unit refuses only while it is active or
+#: unreadable — a unit not loaded on a host is not running, so
+#: ``not-found`` never refuses (there is no required tier: the default
+#: list works on hosts without the llama.cpp unit). A campaign's
+#: ``model_units`` replaces this list.
+MODEL_UNITS = (
+    "qwen4-llamacpp.service",
+    "vllm-qwen.service",
+    "vllm-gemma.service",
+    "vllm-health-watchdog.timer",
+)
+
+#: The process-name patterns a model server is recognised by (#78): the
+#: llama.cpp server, vLLM and its EngineCore children, ollama (and its
+#: ``ollama_llama_server`` runners), tabbyAPI and exllama. Matching is on
+#: the comm, the cmdline's names and the resolved ``exe``/``cwd`` paths —
+#: see :func:`match_model_process`.
+MODEL_SERVER_PATTERNS = (
+    "llama-server",
+    "vllm",
+    "VLLM::EngineCore",
+    "ollama",
+    "tabbyAPI",
+    "exllama",
+)
+
+#: The pattern recorded when a process holds a GPU context but matched no
+#: name pattern (#78's GPU-context rule): any pid in
+#: ``nvidia-smi --query-compute-apps`` the bench does not own is a
+#: model-server candidate — it catches renamed binaries, wrapped servers
+#: and containerised ones the name list cannot see. "Not owned" is
+#: decided from ``/proc/<pid>/cgroup``: a pid inside an ``mbench-*``
+#: container is the harness's own.
+GPU_COMPUTE_PATTERN = "gpu-compute"
+
+#: ``systemctl`` ActiveStates in which a unit keeps a model server up.
+RUNNING_UNIT_STATES = ("active", "activating", "reloading", "deactivating")
+
+_COMM_LEN = 15  # TASK_COMM_LEN - 1: the kernel keeps the first 15 chars of comm.
 
 #: The sysfs files that split one model name into hardware classes on a
 #: hybrid Intel host (#57): ``cpu_core`` lists the P-class CPUs,
@@ -475,6 +519,60 @@ def parse_pid_stat(text: str) -> PidStat:
     return PidStat(pid, comm, int(rest[11]) + int(rest[12]), int(rest[21]))
 
 
+def parse_cmdline_tokens(text: str) -> list[str]:
+    """``/proc/PID/cmdline`` (NUL-separated) -> its argument tokens."""
+    return [token for token in text.strip("\0").split("\0") if token]
+
+
+def parse_nvidia_compute_apps(text: str) -> dict[int, int]:
+    """``nvidia-smi --query-compute-apps=pid,used_memory`` -> ``{pid: MiB}``."""
+    apps: dict[int, int] = {}
+    for line in text.splitlines():
+        pid, _, mib = line.partition(",")
+        try:
+            apps[int(pid.strip())] = int(mib.strip())
+        except ValueError:
+            continue  # a header or a malformed row counts for no process
+    return apps
+
+
+def _name_matches(name: str, pattern: str) -> bool:
+    """One process name vs one pattern.
+
+    Exact, the kernel's 15-char ``comm`` truncation, or a ``_``/``.``
+    suffix the known servers use (``ollama_llama_server``,
+    ``vllm.entrypoints``).
+    """
+    return (
+        name == pattern
+        or (len(name) == _COMM_LEN and pattern.startswith(name))
+        or name.startswith(pattern + "_")
+        or name.startswith(pattern + ".")
+    )
+
+
+def match_model_process(comm: str, tokens: Sequence[str], patterns: Sequence[str]) -> list[str]:
+    """Every ``patterns`` entry this process matches, in pattern order.
+
+    ``comm`` is ``/proc/PID/stat``'s name; ``tokens`` are the cmdline's
+    plus the resolved ``exe``/``cwd`` paths. A token matches on its
+    basename (``/usr/bin/vllm`` -> ``vllm``) or on a path component
+    (``/opt/tabbyAPI/main.py`` -> ``tabbyAPI``), so a server launched
+    under Python is still recognised.
+    """
+    hits: list[str] = []
+    for pattern in patterns:
+        if _name_matches(comm, pattern):
+            hits.append(pattern)
+            continue
+        if any(
+            _name_matches(token.rsplit("/", 1)[-1], pattern) or pattern in token.split("/")
+            for token in tokens
+        ):
+            hits.append(pattern)
+    return hits
+
+
 def parse_dmidecode_memory(text: str) -> dict[str, Json]:
     """``dmidecode -t 17`` -> populated memory devices with their types and speeds."""
     devices: list[dict[str, str]] = []
@@ -587,7 +685,13 @@ class Options:
 
     alias: str | None = None  # --anonymise: replace the hostname with this alias
     extra_nics: Sequence[str] = ()  # --nic: the NICs under test (a virtual one: a veth)
-    watch_units: Sequence[str] = VLLM_UNITS  # services whose state is recorded
+    #: The model-server units whose state is recorded — the set the
+    #: quiet-host gate watches (#78); a campaign's ``model_units``
+    #: replaces it.
+    model_units: Sequence[str] = MODEL_UNITS
+    watch_units: Sequence[str] = ()  # --watch: extra units recorded beside the model units
+    #: The process-name patterns a model server is recognised by (#78).
+    model_patterns: Sequence[str] = MODEL_SERVER_PATTERNS
     sample_seconds: float = DEFAULT_SAMPLE_SECONDS
     top_n: int = DEFAULT_TOP_N
     harness: HarnessInfo | None = None
@@ -1425,6 +1529,134 @@ class Collector:
         by_mem = sorted(rows, key=lambda r: (-r["rss_kib"], r["pid"]))[:n]
         return by_cpu, by_mem
 
+    def _cmdline_tokens(self, pid: int) -> list[str]:
+        """``/proc/<pid>/cmdline``'s tokens; unreadable -> comm matches only."""
+        text = self.text(f"/proc/{pid}/cmdline")
+        if isinstance(text, dict):
+            return []
+        return parse_cmdline_tokens(text)
+
+    def _proc_link(self, pid: int, name: str) -> str | None:
+        """``/proc/<pid>/<name>`` (``exe``/``cwd``) resolved; None when unreadable."""
+        try:
+            return self.src.realpath(f"/proc/{pid}/{name}")
+        except OSError:
+            return None  # another user's process: degrade to comm/cmdline
+
+    def _proc_cgroup(self, pid: int) -> str:
+        """``/proc/<pid>/cgroup``'s text; empty when unreadable."""
+        text = self.text(f"/proc/{pid}/cgroup")
+        return "" if isinstance(text, dict) else text
+
+    def _bench_container_ids(self) -> list[str]:
+        """The full docker ids of the running ``mbench-*`` containers.
+
+        A pid whose ``/proc/<pid>/cgroup`` names one of these is the
+        bench's own — the GPU-context rule skips it.
+        """
+        result = self.command(
+            ["docker", "ps", "--no-trunc", "--format", "{{.ID}}", "--filter", "name=mbench-"]
+        )
+        if isinstance(result, dict):
+            return []  # docker unreadable: nothing provably owned -> flag everything
+        return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+    def _gpu_memory_mib(self) -> dict[int, int] | Marker:
+        """pid -> GPU MiB from ``nvidia-smi --query-compute-apps``, or a marker."""
+        result = self.command(
+            [
+                "nvidia-smi",
+                "--query-compute-apps=pid,used_memory",
+                "--format=csv,noheader,nounits",
+            ]
+        )
+        if isinstance(result, dict):
+            return result
+        return parse_nvidia_compute_apps(result.stdout)
+
+    def model_processes(
+        self,
+        first: dict[int, PidStat] | Marker | None = None,
+        second: dict[int, PidStat] | Marker | None = None,
+    ) -> Json:
+        """The model-server processes running (#78).
+
+        Two rules, unioned — a process found by both is listed once with
+        every pattern it matched:
+
+        * **Name rule** — ``comm``, the cmdline's tokens and the resolved
+          ``/proc/<pid>/exe``/``cwd`` paths matched against
+          ``opts.model_patterns`` (unreadable links degrade quietly to
+          comm/cmdline matching). ``exe``/``cwd`` catch a server with no
+          GPU context yet (a CPU-only ollama, a server before its first
+          inference).
+        * **GPU-context rule** — any pid in
+          ``nvidia-smi --query-compute-apps`` the bench does not own gets
+          :data:`GPU_COMPUTE_PATTERN`, recording comm and GPU memory.
+          Ownership is decided from ``/proc/<pid>/cgroup``: a pid whose
+          cgroup names a running ``mbench-*`` container is the harness's
+          own; an unreadable cgroup counts as not owned (fail toward
+          flagging).
+
+        The record carries every matched pattern plus ``pattern`` (the
+        first match, kept for old records' shape) and ``comm`` — never a
+        path. With ``first``/``second`` the cpu% is over the same window
+        as ``top_processes``; with neither it scans ``/proc`` once — the
+        quiet-host gate's use.
+        """
+        if second is None:
+            second = self.process_sample()
+        if is_unavailable(second):
+            return second
+        ticks = self.consts["clock_ticks"] * self.opts.sample_seconds
+        page_kib = self.consts["page_size"] // 1024
+        before_sample: dict[int, PidStat] = {}
+        if isinstance(first, dict) and not is_unavailable(first):
+            before_sample = first  # type: ignore[assignment]
+        after_sample: dict[int, PidStat] = second  # type: ignore[assignment]
+        gpu: dict[int, int] | Marker = self._gpu_memory_mib()
+        gpu_pids = gpu if isinstance(gpu, dict) and not is_unavailable(gpu) else {}
+        container_ids: list[str] | None = None  # lazy: the first GPU pid triggers it
+        rows: list[dict[str, Json]] = []
+        for pid, stat in after_sample.items():
+            cmdline = self._cmdline_tokens(pid)
+            links = [p for p in (self._proc_link(pid, "exe"), self._proc_link(pid, "cwd")) if p]
+            patterns = match_model_process(stat.comm, [*cmdline, *links], self.opts.model_patterns)
+            if pid in gpu_pids:
+                if container_ids is None:
+                    container_ids = self._bench_container_ids()
+                cgroup = self._proc_cgroup(pid)
+                if not any(cid in cgroup for cid in container_ids):
+                    patterns.append(GPU_COMPUTE_PATTERN)
+            if not patterns:
+                continue
+            before = before_sample.get(pid)
+            if before is not None and before.comm == stat.comm and stat.ticks >= before.ticks:
+                cpu: Json = round(100.0 * (stat.ticks - before.ticks) / ticks, 1)
+            else:
+                cpu = unavailable("not_applicable", "the process started inside the sample window")
+            if is_unavailable(gpu):
+                mib: Json = gpu
+            elif pid in gpu:
+                mib = gpu[pid]  # type: ignore[index]
+            else:
+                mib = unavailable(
+                    "not_supported",
+                    "nvidia-smi --query-compute-apps lists no GPU context for this pid",
+                )
+            rows.append(
+                {
+                    "pid": pid,
+                    "comm": stat.comm or (cmdline[0].rsplit("/", 1)[-1] if cmdline else "?"),
+                    "pattern": patterns[0],
+                    "patterns": patterns,
+                    "cpu_percent": cpu,
+                    "rss_kib": stat.rss_pages * page_kib,
+                    "gpu_mib": mib,
+                }
+            )
+        return rows
+
     def services(self) -> list[dict[str, Json]]:
         props = "--property=Id,LoadState,ActiveState,SubState,UnitFileState"
         user_bus = ["systemctl", "--user"]
@@ -1433,7 +1665,8 @@ class Collector:
             # invoking user's bus, reached through `systemctl -M <user>@`.
             user_bus = ["systemctl", "--user", "-M", f"{self.opts.sudo_user}@"]
         records = []
-        for unit in self.opts.watch_units:
+        units = dict.fromkeys([*self.opts.model_units, *self.opts.watch_units])
+        for unit in units:
             found: dict[str, Json] | None = None
             errors = []
             for scope, argv in (
@@ -1494,6 +1727,9 @@ class Collector:
     ) -> dict[str, Json]:
         by_cpu, by_mem = self.top_processes(first, second)
         services = self.services()
+        running = set(RUNNING_UNIT_STATES)
+        # ``vllm_stopped`` is deprecated (#78): it keeps its old meaning —
+        # no watched vLLM unit is active — so old records still compare.
         vllm = [s for s in services if s["unit"] in VLLM_UNITS]
         vllm_stopped: Json
         if any(is_unavailable(s["active_state"]) for s in vllm):
@@ -1501,8 +1737,20 @@ class Collector:
         elif not vllm:
             vllm_stopped = unavailable("not_applicable", "no vLLM unit is watched")
         else:
-            running = {"active", "activating", "reloading", "deactivating"}
             vllm_stopped = not any(s["active_state"] in running for s in vllm)
+        # The #78 field: true only when no listed model unit is active AND
+        # no model-server process runs — unreadable states fail closed to
+        # a marker, never to a quiet "true".
+        model_units = set(self.opts.model_units)
+        model = [s for s in services if s["unit"] in model_units]
+        processes = self.model_processes(first, second)
+        model_stopped: Json
+        if is_unavailable(processes) or any(is_unavailable(s["active_state"]) for s in model):
+            model_stopped = unavailable(
+                "error", "a model unit's state or the process list could not be read"
+            )
+        else:
+            model_stopped = not any(s["active_state"] in running for s in model) and not processes
         meminfo_text = self.text("/proc/meminfo")
         meminfo = {} if isinstance(meminfo_text, dict) else parse_meminfo(meminfo_text)
         info = self.parsed(["docker", "info", "--format", "{{json .}}"], parse_docker_info)
@@ -1512,6 +1760,16 @@ class Collector:
             "sample_seconds": self.opts.sample_seconds,
             "services": services,
             "vllm_stopped": vllm_stopped,
+            "model_processes": processes,
+            "model_stopped": model_stopped,
+            # The collector does not run a campaign: the runner replaces
+            # this marker with the quiet-host gate's allow list and what
+            # it excused for the measured window (#78).
+            "quiet_host": unavailable(
+                "not_applicable",
+                "no quiet-host campaign owns this record; the runner fills "
+                "it for a quiet-host window (#78)",
+            ),
             "containers_running": info if is_unavailable(info) else info["containers_running"],
             "containers": self.parsed(
                 ["docker", "ps", "--format", "{{.Names}}"], parse_docker_ps_names
@@ -1735,6 +1993,129 @@ def _suffix(name: str) -> int:
 def collect(source: Source, options: Options | None = None) -> dict[str, Json]:
     """The sut.json record of the host behind ``source``."""
     return Collector(source, options).collect()
+
+
+# --- The quiet-host model gate (#78) -----------------------------------------
+
+
+@dataclass(frozen=True)
+class ModelGate:
+    """What a ``quiet_host`` campaign's pre-run gate found (#78).
+
+    ``problems`` are the refusal reasons — empty when the host is quiet.
+    A name on ``quiet_host_allow`` moves a finding to ``warnings`` and the
+    ``excused_*`` lists instead: excused, recorded, never silent.
+    ``stop_commands``/``start_commands`` are the printed "keep these
+    stopped" reminders for the units found loaded — never run by the
+    harness.
+    """
+
+    problems: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+    excused_units: tuple[str, ...] = ()
+    excused_processes: tuple[dict[str, Json], ...] = ()
+    stop_commands: tuple[str, ...] = ()
+    start_commands: tuple[str, ...] = ()
+
+
+def _unit_commands(units: Mapping[str, str], verb: str) -> tuple[str, ...]:
+    """``systemctl ... <verb> <units>`` lines, grouped by scope."""
+    by_scope: dict[str, list[str]] = {}
+    for unit, scope in units.items():
+        by_scope.setdefault(scope, []).append(unit)
+    return tuple(
+        f"systemctl {'--user ' if scope == 'user' else ''}{verb} {' '.join(names)}"
+        for scope, names in by_scope.items()
+    )
+
+
+def model_gate(
+    services: Sequence[Json],
+    processes: Sequence[dict[str, Json]] | Marker,
+    model_units: Sequence[str],
+    allow: Sequence[str],
+) -> ModelGate:
+    """The quiet-host gate's findings over one services/processes snapshot.
+
+    A listed unit refuses only while it is active or its state cannot be
+    read — a unit not loaded on this host is not running, so ``not-found``
+    never refuses (no required tier: the default ``model_units`` work on a
+    host without the llama.cpp unit). A running model-server process
+    refuses. A name on ``allow`` — a unit name or a matched pattern —
+    excuses the finding instead of refusing it; a process that matched
+    several patterns is excused only when every one is allowed, and a
+    bare comm never excuses.
+    """
+    allowed = set(allow)
+    problems: list[str] = []
+    warnings: list[str] = []
+    excused_units: list[str] = []
+    excused_processes: list[dict[str, Json]] = []
+    stops: dict[str, str] = {}
+    records = {s["unit"]: s for s in services if isinstance(s, dict)}
+    for unit in model_units:
+        record = records.get(unit)
+        if record is None:
+            continue  # not recorded: nothing to prove
+        scope, active = record.get("scope"), record.get("active_state")
+        loaded = isinstance(scope, str)
+        detail: str | None
+        problem: str | None
+        if is_unavailable(active):
+            detail = f"its state could not be read ({active['reason']})"
+            problem = (
+                f"model unit {unit}'s state could not be read ({active['reason']})"
+                " — the gate cannot prove it stopped"
+            )
+        elif loaded and active in RUNNING_UNIT_STATES:
+            detail = f"it is {active} ({scope} scope)"
+            problem = (
+                f"model unit {unit} is {active} ({scope} scope) — stop it first: "
+                f"systemctl {'--user ' if scope == 'user' else ''}stop {unit}"
+            )
+        else:
+            detail = problem = None
+        if problem is not None:
+            if unit in allowed:
+                excused_units.append(unit)
+                warnings.append(f"mbench run: quiet_host_allow excuses model unit {unit}: {detail}")
+            else:
+                problems.append(problem)
+        elif loaded and unit not in allowed:
+            stops[unit] = str(scope)
+    if is_unavailable(processes):
+        problems.append(
+            "the model-server process list could not be read "
+            f"({processes['reason']}) — the gate cannot prove no model server runs"
+        )
+    else:
+        procs: Sequence[dict[str, Json]] = processes  # type: ignore[assignment]
+        for proc in procs:
+            pid, comm = proc["pid"], proc["comm"]
+            patterns = proc.get("patterns")
+            if not isinstance(patterns, list) or not patterns:
+                single = proc.get("pattern")
+                patterns = [single] if isinstance(single, str) else []
+            if patterns and all(p in allowed for p in patterns):
+                excused_processes.append(
+                    {"pid": pid, "comm": comm, "pattern": patterns[0], "patterns": patterns}
+                )
+                warnings.append(
+                    f"mbench run: quiet_host_allow excuses {comm} (pid {pid})"
+                    " — a model-server process stays up, not refused"
+                )
+            else:
+                problems.append(
+                    f"model-server process {comm} is running (pid {pid}, matched {patterns!r})"
+                )
+    return ModelGate(
+        problems=tuple(problems),
+        warnings=tuple(warnings),
+        excused_units=tuple(excused_units),
+        excused_processes=tuple(excused_processes),
+        stop_commands=_unit_commands(stops, "stop"),
+        start_commands=_unit_commands(stops, "start"),
+    )
 
 
 # --- sut_hash ----------------------------------------------------------------

@@ -260,6 +260,16 @@ def load_dir(directory: Path) -> tuple[dict[str, Json] | None, list[RunFile]]:
     return host, runs
 
 
+def _has(record: dict[str, Json] | None, path: str) -> bool:
+    """Whether ``path`` resolves inside ``record`` (a marker counts as present)."""
+    value: Json = record or {}
+    for part in path.split("."):
+        if not isinstance(value, dict) or part not in value:
+            return False
+        value = value[part]
+    return True
+
+
 def _get(record: dict[str, Json] | None, path: str, default: str = "—") -> str:
     """A field of the SUT record for the setup table; markers shown as their kind."""
     value: Json = record or {}
@@ -316,7 +326,12 @@ def _setup_table(host: dict[str, Json] | None) -> list[str]:
         "distro": _get(host, "os.distro"),
         "kernel": f"{_get(host, 'os.kernel.release')} ({_get(host, 'os.kernel.version', '?')})",
         "docker": _get(host, "container_runtime.docker.server_version"),
-        "vllm stopped": _get(host, "noise.vllm_stopped"),
+        # #78: model_stopped is the field now; records without it (schema
+        # version 1) show their vllm_stopped under its own name.
+        ("model stopped" if _has(host, "noise.model_stopped") else "vllm stopped"): _get(
+            host,
+            "noise.model_stopped" if _has(host, "noise.model_stopped") else "noise.vllm_stopped",
+        ),
     }
     lines = ["| field | value |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in rows.items()]

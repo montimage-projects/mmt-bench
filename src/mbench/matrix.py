@@ -103,6 +103,17 @@ class Campaign:
     #: the filter text as given, recorded so a window's batch says which
     #: core cluster it covered. ``None`` = the whole matrix ran.
     cpuset_filter: str | None = None
+    #: The ``model_units`` of the file (#78): the model-server units the
+    #: quiet-host gate watches and ``noise.services``/``model_stopped``
+    #: record — default :data:`mbench.sut.MODEL_UNITS`; ``[]`` watches no
+    #: unit (the gate then only watches processes).
+    model_units: tuple[str, ...] = sut.MODEL_UNITS
+    #: The ``quiet_host_allow`` of the file (#78): unit names or matched
+    #: patterns the quiet-host gate excuses — a process is excused only
+    #: when every pattern it matched is allowed; a bare comm never
+    #: excuses. Recorded under ``noise.quiet_host`` and warned about,
+    #: never silent. Default ``()``.
+    quiet_host_allow: tuple[str, ...] = ()
 
     def meta(self) -> dict[str, Any]:
         """The campaign fields a run record and REPORT.md embed."""
@@ -118,6 +129,8 @@ class Campaign:
             "verdict_cell": self.verdict_cell,
             "cgroup_parent": self.cgroup_parent,
             "cpuset_filter": self.cpuset_filter,
+            "model_units": list(self.model_units),
+            "quiet_host_allow": list(self.quiet_host_allow),
         }
 
 
@@ -456,6 +469,10 @@ def expand(
         cells=tuple(cells),
         verdict_cell=verdict_cell,
         cgroup_parent=data.get("cgroup_parent"),
+        model_units=(
+            tuple(sut.MODEL_UNITS) if "model_units" not in data else tuple(data["model_units"])
+        ),
+        quiet_host_allow=tuple(data.get("quiet_host_allow") or ()),
     )
 
 

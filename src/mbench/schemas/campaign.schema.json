@@ -40,7 +40,23 @@
     },
     "quiet_host": {
       "type": "boolean",
-      "description": "True when the campaign needs vLLM stopped: the runner prints the stop and restart commands for Luong and never runs them."
+      "description": "True when the campaign needs the model units and servers stopped: the runner refuses before any pause, staging or container while a listed model unit is active or a model-server process runs (#78), and prints the stop and restart commands for Luong — never runs them."
+    },
+    "model_units": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The systemd units the quiet-host gate watches (#78). Default: qwen4-llamacpp.service (required — must be loaded and stopped) plus vllm-qwen.service, vllm-gemma.service and vllm-health-watchdog.timer (optional — recorded if present, not-found is fine). Replaces the whole list; [] watches no unit, the gate then only watches model-server processes. Recorded under noise.services either way."
+    },
+    "quiet_host_allow": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Unit or model-server process names the quiet-host gate excuses (default []): an excused entry is not refused but is recorded under noise.quiet_host and warned about — never silent; model_stopped stays false while anything excused runs (#78)."
     },
     "cgroup_parent": {
       "type": "string",

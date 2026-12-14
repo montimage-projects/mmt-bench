@@ -25,7 +25,7 @@ uv run mbench validate sut.json          # exit 0 complete, 1 incomplete, 2 unre
 | `-o PATH` | Write the record to `PATH` (default: standard output). |
 | `--anonymise [ALIAS]` | Record `ALIAS` (default `sut`) instead of the hostname. |
 | `--nic IFACE` | The interface under test (`nics[].under_test`): its link state is hashed. A virtual one, for example the veth under test in P4, is recorded only when named here. Repeatable. Physical NICs are always recorded. |
-| `--watch UNIT` | Also record this systemd unit's state. `vllm-qwen.service` and `vllm-health-watchdog.timer` are always recorded. Repeatable. |
+| `--watch UNIT` | Also record this systemd unit's state. The model units — `qwen4-llamacpp.service` plus `vllm-qwen.service`, `vllm-gemma.service` and `vllm-health-watchdog.timer` when present — are always recorded (#78). Repeatable. |
 | `--sample-seconds S` | Window over which the top CPU processes are measured (default 1). |
 | `--top N` | Number of top CPU and top memory processes listed (default 10). |
 | `--record-sources PATH` | Also write every source read, sanitised, as a replayable snapshot (how the test fixtures are captured). |
@@ -46,6 +46,9 @@ inspection commands, none of which changes host state:
 `lscpu -p=CPU,MODELNAME`, `lscpu -J -C`, `uname -m`, `ethtool -i/-k/-l/-g/-x IFACE`,
 `lspci -s ADDR -nn`, `docker version --format '{{json .}}'`,
 `docker info --format '{{json .}}'`, `docker ps --format '{{.Names}}'`,
+`docker ps --no-trunc --format '{{.ID}}' --filter name=mbench-` (the ids the
+GPU-context rule's ownership check uses),
+`nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits`,
 `systemctl [--user] show UNIT --property=...`,
 `dmidecode -t 17` only when the SMBIOS table is readable (that is, as root),
 and, for `harness.mbench_commit` and `harness.mbench_dirty`,
@@ -135,7 +138,7 @@ never an empty list.
 | `nics` | Per NIC: whether it is under test (`--nic`), PCI ids and description, driver, driver version, firmware, link state and speed, MTU, queues and RPS, channels, ring sizes, offloads (GRO, LRO, TSO, GSO, every `ethtool -k` feature), RSS, IRQs with their affinity | `/sys/class/net`, `ethtool`, `lspci`, `/proc/irq` |
 | `container_runtime` | Docker client, server, API, containerd and runc versions, storage and cgroup drivers, runtimes, limit support; cgroup version and controllers; the harness's own cgroup limits; per-run limits (filled by the runner) | `docker version`, `docker info`, `/sys/fs/cgroup`, `/proc/self/cgroup` |
 | `tools` | Tools under test: image digest, version strings, build flags, rule-set id and hash, config hash and content. Filled from the adapter at run time (#5) | the adapter |
-| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units and whether vLLM was stopped, running container count and publishable names (the `mbench-*`/`mmt-*` ones; the rest counted), the stack probe's pause state for a quiet-host window, power supplies and the derived power source, thermal zones and cooling devices, thermal-throttle counters per core type, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `systemctl show`, `docker info`, `docker ps`, `/sys/class/power_supply`, `/sys/class/thermal`, `cpufreq` |
+| `noise` | Load average before and after, top CPU and memory processes over a sample window, watched units, the model-server processes — name-matched on comm, cmdline and the resolved `/proc/PID/exe`/`cwd` paths (`llama-server`, `vllm`, `VLLM::EngineCore`, `ollama`, `tabbyAPI`/`exllama`) plus the GPU-context rule (any pid in `nvidia-smi --query-compute-apps` the bench does not own records `gpu-compute`; ownership is decided from `/proc/PID/cgroup`, a pid inside an `mbench-*` container is ours) — and whether the model units and servers were stopped (`model_stopped`), running container count and publishable names (the `mbench-*`/`mmt-*` ones; the rest counted), the stack probe's pause state for a quiet-host window, power supplies and the derived power source, thermal zones and cooling devices, thermal-throttle counters per core type, current frequency per core type and `perf_limited` CPUs | `/proc/loadavg`, `/proc/PID/stat`, `/proc/PID/cmdline`, `/proc/PID/exe`, `/proc/PID/cwd`, `/proc/PID/cgroup`, `systemctl show`, `nvidia-smi`, `docker info`, `docker ps`, `/sys/class/power_supply`, `/sys/class/thermal`, `cpufreq` |
 | `harness` | mbench version, commit and dirty flag, Python version, collection start and end; run start and end and pcap sha256s (filled by the runner, #8) | the running mbench, `git` |
 
 A CPU field that differs between CPUs of one core type keeps the first CPU's
@@ -180,6 +183,8 @@ adds its link state, so it changes the hash. Runs are compared only when their
 
 An unavailable marker is hashed like any value, so a record collected as root
 (memory speed readable) and one collected without root have different hashes.
+`schema_version` is hashed too, so a version-1 and a version-2 record of the
+same host differ in hash even though nothing about the hardware changed.
 
 `mbench validate` re-computes the hash and reports a record whose `sut_hash`
 does not match its content.
@@ -214,6 +219,8 @@ added by #8.
 Never recorded: MAC addresses, IP addresses, DMI and DIMM serial numbers,
 asset tags and part numbers, the product UUID, the board serial number of
 `/proc/cpuinfo`, the RSS hash key, process arguments (only the command name),
+the resolved `/proc/<pid>/exe`, `cwd` and `cgroup` paths used by model-server
+detection (only the matched pattern names are recorded),
 the names of interfaces that are not recorded, the names of containers that
 are not the bench's or the stack's, and the path
 of the mbench checkout. `noise.containers` names only the bench's own
@@ -295,9 +302,11 @@ names — the values documentation may quote.
 
 ## dgx-spark notes
 
-- `vllm-qwen.service` and `vllm-health-watchdog.timer` are **user** units
-  (`systemctl --user`), not system units. The collector looks in both scopes
-  and records which one it found (`noise.services[].scope`).
+- The model units — `vllm-qwen.service` and `vllm-health-watchdog.timer`
+  among them — are **user** units (`systemctl --user`), not system units.
+  The collector looks in both scopes and records which one it found
+  (`noise.services[].scope`); a unit absent on the host records `not-found`
+  — not found is not running, so the quiet-host gate does not refuse on it.
 - The four ConnectX-7 ports have no cable, so their `link.speed_mbps` is a
   `not_applicable` marker; enP7s7 (r8127) reports no firmware version and does
   not support `ethtool -x`.

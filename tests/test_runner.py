@@ -21,6 +21,8 @@ import pytest
 import yaml
 from campaignfiles import campaign_doc, layout, make_pcap, manifest_entry, write_manifest
 from fakeadapter import FakeAdapter, FakeProcess
+from modelsrc import ModelSource
+from modelsrc import quiet as quiet_source
 from sutfixtures import replay
 
 from mbench import adapters, hostsrc, matrix, pcap, runner, sut, validate
@@ -233,10 +235,17 @@ def test_quiet_host_prints_the_user_commands_and_never_sudo(
 ) -> None:
     doc = campaign_doc([{"label": "x"}], quiet_host=True)
     campaign = _campaign(tmp_path, doc)
-    outcome = _run(campaign, tmp_path)
+    outcome = _run(campaign, tmp_path, model_source=quiet_source())
     logs = "\n".join(outcome.logs + outcome.errs)  # type: ignore[attr-defined]
-    assert "systemctl --user stop vllm-qwen.service vllm-health-watchdog.timer" in logs
-    assert "systemctl --user start vllm-qwen.service vllm-health-watchdog.timer" in logs
+    # the commands name every loaded model unit, unexcused (#78)
+    assert (
+        "systemctl --user stop qwen4-llamacpp.service vllm-qwen.service "
+        "vllm-gemma.service vllm-health-watchdog.timer" in logs
+    )
+    assert (
+        "systemctl --user start qwen4-llamacpp.service vllm-qwen.service "
+        "vllm-gemma.service vllm-health-watchdog.timer" in logs
+    )
     # the printed commands are user-scoped: no sudo, and nothing is run
     for line in logs.splitlines():
         if "systemctl" in line:
@@ -886,3 +895,143 @@ def test_fencing_state_is_recorded_for_every_unit(tmp_path: Path, fake_tool: Non
         "cpuset_cpus_effective": "0-4,10-14",
     }
     assert sut.is_unavailable(fencing["mbench.slice"])
+
+
+# --- The quiet-host model gate (#78) ------------------------------------------
+
+
+def test_quiet_host_refuses_while_a_model_unit_is_active(tmp_path: Path, fake_tool: None) -> None:
+    # qwen4-llamacpp.service up: the gate refuses before any pause, staging
+    # or container — like the provenance and slice refusals above.
+    campaign = _campaign(tmp_path, campaign_doc([{"label": "x"}], quiet_host=True))
+    called: list[str] = []
+
+    def docker(argv: Any) -> Any:
+        called.append("docker")
+        return None
+
+    def collect() -> dict[str, Any]:
+        called.append("collect")
+        return replay()
+
+    source = quiet_source({"qwen4-llamacpp.service": {"scope": "user", "active": "active"}})
+    with pytest.raises(runner.QuietHostError) as caught:
+        _run(campaign, tmp_path, model_source=source, docker_run=docker, collect=collect)
+    assert any("qwen4-llamacpp.service" in p for p in caught.value.problems)
+    assert any("systemctl --user stop qwen4-llamacpp.service" in p for p in caught.value.problems)
+    assert called == []
+    assert not (tmp_path / "results").exists()
+
+
+def test_quiet_host_refuses_while_a_model_server_process_runs(
+    tmp_path: Path, fake_tool: None
+) -> None:
+    # llama-server running without its unit being up still refuses: the
+    # process check is the backstop for a server started by hand.
+    campaign = _campaign(tmp_path, campaign_doc([{"label": "x"}], quiet_host=True))
+    called: list[str] = []
+    source = quiet_source(processes={4242: {"comm": "llama-server", "rss_pages": 1024}})
+
+    def collect() -> dict[str, Any]:
+        called.append("collect")
+        return replay()
+
+    with pytest.raises(runner.QuietHostError) as caught:
+        _run(
+            campaign,
+            tmp_path,
+            model_source=source,
+            docker_run=lambda argv: called.append("docker"),
+            collect=collect,
+        )
+    assert any("llama-server" in p and "4242" in p for p in caught.value.problems)
+    assert called == []
+    assert not (tmp_path / "results").exists()
+
+
+def test_quiet_host_does_not_refuse_when_a_listed_unit_is_not_loaded(
+    tmp_path: Path, fake_tool: None
+) -> None:
+    # qwen4-llamacpp.service absent entirely: not loaded is not running —
+    # no required tier, so the gate passes and the run proceeds (F3; the
+    # campaign then works on hosts without the llama.cpp unit).
+    campaign = _campaign(tmp_path, campaign_doc([{"label": "x"}], quiet_host=True))
+    source = quiet_source({"qwen4-llamacpp.service": None})
+    outcome = _run(campaign, tmp_path, model_source=source)
+    assert outcome.valid == 1
+
+
+def test_quiet_host_allow_excuses_a_unit_and_records_it(tmp_path: Path, fake_tool: None) -> None:
+    # quiet_host_allow lets the named unit stay up — warned about and
+    # recorded under noise.quiet_host, never silent (#78).
+    doc = campaign_doc(
+        [{"label": "x"}],
+        quiet_host=True,
+        quiet_host_allow=["qwen4-llamacpp.service"],
+    )
+    campaign = _campaign(tmp_path, doc)
+    source = quiet_source({"qwen4-llamacpp.service": {"scope": "user", "active": "active"}})
+    outcome = _run(campaign, tmp_path, model_source=source)
+    assert outcome.valid == 1
+    assert any(
+        "quiet_host_allow excuses model unit qwen4-llamacpp.service" in e
+        for e in outcome.errs  # type: ignore[attr-defined]
+    )
+    host_record = json.loads(outcome.sut_file.read_text(encoding="utf-8"))  # type: ignore[union-attr]
+    assert host_record["noise"]["quiet_host"] == {
+        "allow": ["qwen4-llamacpp.service"],
+        "excused_units": ["qwen4-llamacpp.service"],
+        "excused_processes": [],
+    }
+    # an excused unit is not part of the printed keep-stopped commands
+    logs = "\n".join(outcome.logs)  # type: ignore[attr-defined]
+    assert "stop qwen4-llamacpp.service" not in logs
+
+
+def test_quiet_host_allow_excuses_a_process_and_records_it(tmp_path: Path, fake_tool: None) -> None:
+    doc = campaign_doc([{"label": "x"}], quiet_host=True, quiet_host_allow=["llama-server"])
+    campaign = _campaign(tmp_path, doc)
+    source = quiet_source(processes={4242: {"comm": "llama-server", "rss_pages": 1024}})
+    outcome = _run(campaign, tmp_path, model_source=source)
+    assert outcome.valid == 1
+    assert any(
+        "quiet_host_allow excuses llama-server (pid 4242)" in e
+        for e in outcome.errs  # type: ignore[attr-defined]
+    )
+    host_record = json.loads(outcome.sut_file.read_text(encoding="utf-8"))  # type: ignore[union-attr]
+    assert host_record["noise"]["quiet_host"] == {
+        "allow": ["llama-server"],
+        "excused_units": [],
+        "excused_processes": [
+            {
+                "pid": 4242,
+                "comm": "llama-server",
+                "pattern": "llama-server",
+                "patterns": ["llama-server"],
+            }
+        ],
+    }
+
+
+def test_a_non_quiet_campaign_never_asks_the_model_gate(tmp_path: Path, fake_tool: None) -> None:
+    # Non-quiet campaigns only record: the gate is not even consulted.
+    class Exploding:
+        def constants(self) -> dict[str, int]:
+            raise AssertionError("the gate inspected a non-quiet campaign")
+
+    campaign = _campaign(tmp_path, campaign_doc([{"label": "x"}]))
+    outcome = _run(campaign, tmp_path, model_source=Exploding())
+    assert outcome.valid == 1
+
+
+def test_quiet_host_with_no_loaded_units_prints_the_fallback(
+    tmp_path: Path, fake_tool: None
+) -> None:
+    # model_units: [] watches no unit; no model-server process runs, so
+    # the gate passes and the printed commands are the fallback comments.
+    doc = campaign_doc([{"label": "x"}], quiet_host=True, model_units=[])
+    campaign = _campaign(tmp_path, doc)
+    outcome = _run(campaign, tmp_path, model_source=ModelSource(gpu={}))
+    logs = "\n".join(outcome.logs)  # type: ignore[attr-defined]
+    assert "nothing to stop" in logs and "nothing to start" in logs
+    assert outcome.valid == 1

@@ -1,8 +1,8 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scope": "host",
   "collected_at": "2026-11-28T22:00:00Z",
-  "sut_hash": "sha256:5371c4f3471f61b805dc870e5bc8058dd7f56b280203e54463a1b41f09b9e872",
+  "sut_hash": "sha256:6ebce7c4fcb77fa78e55d290c595baba761a7b2d2b7bfcb0782e1f76056d41cd",
   "host": {
     "hostname": "lgram",
     "hostname_anonymised": true,
@@ -813,6 +813,29 @@
     "sample_seconds": 1.0,
     "services": [
       {
+        "unit": "qwen4-llamacpp.service",
+        "scope": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show qwen4-llamacpp.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "load_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show qwen4-llamacpp.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "active_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show qwen4-llamacpp.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "sub_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show qwen4-llamacpp.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "unit_file_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show qwen4-llamacpp.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        }
+      },
+      {
         "unit": "vllm-qwen.service",
         "scope": {
           "unavailable": "not_applicable",
@@ -824,6 +847,29 @@
         "unit_file_state": {
           "unavailable": "not_applicable",
           "reason": "unit not found in system or user scope"
+        }
+      },
+      {
+        "unit": "vllm-gemma.service",
+        "scope": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show vllm-gemma.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "load_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show vllm-gemma.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "active_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show vllm-gemma.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "sub_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show vllm-gemma.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
+        },
+        "unit_file_state": {
+          "unavailable": "missing_tool",
+          "reason": "systemctl show vllm-gemma.service --property=Id,LoadState,ActiveState,SubState,UnitFileState --no-pager: the recorded snapshot predates this command"
         }
       },
       {
@@ -842,6 +888,15 @@
       }
     ],
     "vllm_stopped": true,
+    "model_processes": [],
+    "model_stopped": {
+      "unavailable": "error",
+      "reason": "a model unit's state or the process list could not be read"
+    },
+    "quiet_host": {
+      "unavailable": "not_applicable",
+      "reason": "no quiet-host campaign owns this record; the runner fills it for a quiet-host window (#78)"
+    },
     "containers_running": 12,
     "containers": {
       "names": [

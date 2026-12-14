@@ -444,8 +444,8 @@ systemctl set-property --runtime mbench.slice AllowedCPUs=5-9,15-19
 ```
 
 For the A725 cluster, swap the two lists. To undo, run the same four
-commands with `AllowedCPUs=` (empty). vLLM stays stopped for the whole
-window, exactly as for any quiet-host campaign.
+commands with `AllowedCPUs=` (empty). The model units stay stopped for
+the whole window, exactly as for any quiet-host campaign.
 
 The order of a fenced P1 measurement is — `campaigns/p1-headline.yaml`
 already carries `cgroup_parent: mbench.slice`, so the recipe works
@@ -560,7 +560,28 @@ re-run every time the image is rebuilt, before the next campaign.
 - A tool-comparison report (mmt vs Suricata vs Snort, P5) is not committed
   to `results/`. It stays local, under the git-ignored `local/`, until it
   passes a licence and fairness review (design, decision 1).
-- Quiet host: when a campaign needs vLLM stopped, the harness prints the exact
-  commands to stop and later restart `vllm-qwen.service` and
-  `vllm-health-watchdog.timer`, and Luong runs them. The harness never runs
-  sudo itself. The SUT record says whether vLLM was stopped.
+- Quiet host (#78): when a campaign needs the model servers stopped, the
+  harness checks them before any pause, staging or container and *refuses*
+  the run while one is up — a listed model unit active or unreadable
+  (`model_units:`, default `qwen4-llamacpp.service`, `vllm-qwen.service`,
+  `vllm-gemma.service` and `vllm-health-watchdog.timer`; a unit not loaded
+  on the host is not running, so `not-found` never refuses — there is no
+  required tier) or a model-server process running. Detection unions two
+  rules: the name patterns (`llama-server`, `vllm`, `VLLM::EngineCore`,
+  `ollama`, `tabbyAPI`/`exllama`) matched on the comm, cmdline and the
+  resolved `/proc/<pid>/exe`/`cwd` paths — a server with no GPU context
+  yet is still caught — plus the GPU-context rule: any pid in
+  `nvidia-smi --query-compute-apps` the bench does not own records
+  `gpu-compute`. "Not owned" is decided from `/proc/<pid>/cgroup`: a pid
+  inside an `mbench-*` container is the harness's own; an unreadable
+  cgroup counts as not owned. A process found by both rules is listed
+  once with every matched pattern. The refusal names each unit and
+  process, with the unit's stop command; the printed stop/restart
+  commands name the units found loaded, and Luong runs them — the
+  harness never runs sudo itself. `quiet_host_allow:` excuses a named
+  unit or a matched pattern — a process matching several patterns is
+  excused only when every one is allowed; a bare comm never excuses.
+  Excused findings are warned about and recorded under
+  `noise.quiet_host`, never silent, and `model_stopped` stays false while
+  anything excused runs. The SUT record says whether the model servers
+  were stopped (`noise.model_stopped`).

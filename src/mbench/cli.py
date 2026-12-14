@@ -95,7 +95,8 @@ def _configure_sut(p: argparse.ArgumentParser) -> None:
         action="append",
         default=[],
         metavar="UNIT",
-        help="also record this systemd unit's state (the vLLM units always are); repeatable",
+        help="also record this systemd unit's state (the model units — "
+        "qwen4-llamacpp.service and the vLLM units — always are); repeatable",
     )
     p.add_argument(
         "--sample-seconds",
@@ -120,11 +121,10 @@ def _run_sut(ns: argparse.Namespace) -> int:
     if ns.sample_seconds <= 0 or ns.top < 1:
         print("mbench sut: --sample-seconds must be > 0 and --top >= 1", file=sys.stderr)
         return EXIT_USAGE
-    units = list(dict.fromkeys([*sut.VLLM_UNITS, *ns.watch]))
     options = sut.Options(
         alias=ns.anonymise,
         extra_nics=ns.nic,
-        watch_units=units,
+        watch_units=ns.watch,
         sample_seconds=ns.sample_seconds,
         top_n=ns.top,
     )
@@ -540,6 +540,14 @@ def _run_run(ns: argparse.Namespace) -> int:
         for problem in exc.problems:
             print(f"  {problem}", file=sys.stderr)
         return EXIT_USAGE
+    except runner.QuietHostError as exc:
+        # And the model gate (#78): a listed model unit active or a
+        # model-server process running refuses before any pause, staging
+        # or container — nothing was touched.
+        print("mbench run: run refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
     print(
         f"mbench run: {outcome.directory}: {len(outcome.run_files)} runs "
         f"({outcome.valid} valid, {outcome.invalid} invalid, {outcome.failed} failed); "
@@ -621,7 +629,7 @@ def _configure_sweep(p: argparse.ArgumentParser) -> None:
 def _run_sweep(ns: argparse.Namespace) -> int:
     import yaml
 
-    from mbench import matrix, provenance, sweep
+    from mbench import matrix, provenance, runner, sweep
 
     results_dir = ns.results
     try:
@@ -654,6 +662,13 @@ def _run_sweep(ns: argparse.Namespace) -> int:
     except provenance.ProvenanceError as exc:
         # Same refusal as mbench run (#66): every step's ruleset check ran
         # before the sweep paused or started anything.
+        print("mbench sweep: run refused:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except runner.QuietHostError as exc:
+        # And the model gate (#78): the refusing step ran before any pause
+        # or container, like the provenance refusal above.
         print("mbench sweep: run refused:", file=sys.stderr)
         for problem in exc.problems:
             print(f"  {problem}", file=sys.stderr)

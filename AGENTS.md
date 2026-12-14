@@ -56,10 +56,9 @@ regression covered.
 
 ## Operating rules
 
-- **No sudo for agents.** Anything that needs root (stopping
-  `vllm-qwen.service` and `vllm-health-watchdog.timer`, setting the performance
-  governor) is printed by the harness for Luong to run. Never run sudo, and
-  never work around a missing permission.
+- **No sudo for agents.** Anything that needs root (stopping the model
+  units, setting the performance governor) is printed by the harness for
+  Luong to run. Never run sudo, and never work around a missing permission.
 - **Never touch the production mmt-stack containers.** The harness starts,
   stops and mounts only its own containers, with their own names and data
   dirs.

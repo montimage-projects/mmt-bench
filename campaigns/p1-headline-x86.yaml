@@ -28,7 +28,8 @@
 # cell does not use.
 #
 # This campaign needs Luong's root-only steps first — the runner prints
-# them (quiet_host: vLLM stop/start; perf access for cycles/pkt —
+# them (quiet_host: refuses while a model unit or server is up and names
+# each; perf access for cycles/pkt —
 # perf_event_paranoid is 4 on this host, see docs/methodology.md — and
 # the C-benign capture runbook, tools/capture/c-benign.sh). The runner
 # also pauses the central stack's mmt-probe for the measured window.
