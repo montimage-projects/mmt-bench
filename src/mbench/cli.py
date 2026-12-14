@@ -712,11 +712,16 @@ def _configure_rules(p: argparse.ArgumentParser) -> None:
         "classify",
         help="write the mmt-security rule classification and the P2 rule sets",
         description="Classify the image's mmt-security rules via `rule_info` "
-        "over the extracted rules (local/rulesets/mmt-security): writes the "
-        "classification file and the P2 rule-set defs (layer, single/temporal, "
-        "the nested N-sweep and per-rule sets) derived from it. With --check "
-        "nothing is written: exits non-zero when a committed file differs from "
-        "a fresh generation (the classification's image.id aside).",
+        "over the extracted rules (local/rulesets/mmt-security): each rule's "
+        "class comes from its XML — temporal when some delay_max bound is "
+        "above zero, embedded-state when the embedded C keeps cross-packet "
+        "state, single otherwise — with the committed overrides file the "
+        "reviewed correction. Writes the classification file and the P2 "
+        "rule-set defs (layer, class, the nested N-sweep and per-rule sets) "
+        "derived from it. With --check nothing is written: exits non-zero "
+        "when a committed file's rule content differs from a fresh "
+        "generation (ruleset_sha256 and image.id — the generating host's — "
+        "aside).",
     )
     classify.add_argument(
         "--rules-dir",
@@ -732,6 +737,22 @@ def _configure_rules(p: argparse.ArgumentParser) -> None:
         help=f"the image to classify (default: {mmt_probe.DEFAULT_IMAGE})",
     )
     classify.add_argument(
+        "--image-ref",
+        default=None,
+        metavar="REF",
+        help="the ref the classification records (default: --image); the tag "
+        "is the generating host's choice, so a host on its own tag passes "
+        "the canonical name the committed file and CI use",
+    )
+    classify.add_argument(
+        "--rules-path",
+        default=None,
+        metavar="PATH",
+        help="the rules path the generated defs record (default: "
+        "--rules-dir); the extraction may sit in a scratch dir while the "
+        "defs name the canonical local/rulesets/mmt-security",
+    )
+    classify.add_argument(
         "-o",
         "--output",
         type=Path,
@@ -745,6 +766,14 @@ def _configure_rules(p: argparse.ArgumentParser) -> None:
         default=Path("rulesets") / "p2",
         metavar="DIR",
         help="where the generated rule-set defs go (default: rulesets/p2)",
+    )
+    classify.add_argument(
+        "--overrides",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="the reviewed class overrides (default: "
+        f"{rules.OVERRIDES_BASENAME} beside the classification file)",
     )
     classify.add_argument(
         "--check",
@@ -772,7 +801,16 @@ def _rules_classify(ns: argparse.Namespace) -> int:
         print(f"mbench rules classify: {exc}", file=sys.stderr)
         return EXIT_USAGE
     try:
-        outcome = rules.classify(adapter, ns.rules_dir, ns.output, ns.defs_dir, check=ns.check)
+        outcome = rules.classify(
+            adapter,
+            ns.rules_dir,
+            ns.output,
+            ns.defs_dir,
+            check=ns.check,
+            overrides_path=ns.overrides,
+            image_ref=ns.image_ref,
+            rules_path=ns.rules_path,
+        )
     except provenance.ProvenanceError as exc:
         print("mbench rules classify: extraction refused:", file=sys.stderr)
         for problem in exc.problems:
@@ -797,7 +835,7 @@ def _rules_classify(ns: argparse.Namespace) -> int:
     print(
         f"mbench rules classify: {counts['rules']} rules "
         f"({counts['staged']} staged), by_layer {counts['by_layer']}, "
-        f"by_state {counts['by_state']} — {len(outcome.written)} file(s) written"
+        f"by_class {counts['by_class']} — {len(outcome.written)} file(s) written"
     )
     for orphan in outcome.orphans:
         print(f"  warning: {orphan} is staged but no listed rule names it", file=sys.stderr)

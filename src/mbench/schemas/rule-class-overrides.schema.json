@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/montimage-projects/mmt-bench/schemas/rule-class-overrides.schema.json",
+  "title": "mmt-bench mmt-security rule class overrides",
+  "description": "The committed rulesets/mmt-security.class-overrides.yaml (#80): the reviewed corrections to the XML-derived rule class — one entry per rule id, each with a one-line reason for the review trail.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "tool",
+    "overrides"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "rule-class-overrides"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "class",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The numeric rule id."
+          },
+          "class": {
+            "enum": [
+              "single",
+              "temporal",
+              "embedded-state"
+            ],
+            "description": "The class the rule takes, whatever the detector derived."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One line saying why the XML-derived class is wrong — the review trail."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "One entry per rule id the deterministic detector gets wrong; an empty list means it gets every rule right."
+    }
+  },
+  "additionalProperties": false
+}

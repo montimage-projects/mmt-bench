@@ -1,0 +1,22 @@
+# The reviewed corrections to the XML-derived rule class (#80).
+#
+# `mbench rules classify` derives each rule's class from its XML —
+# temporal when some <property>/<operator>'s delay_max bound is above
+# zero (mmt-security's complex rule: FSM instances correlate events
+# across packets), embedded-state when delay_max is zero but the rule's
+# <embedded_functions> keep mutable cross-packet state (a non-const
+# static/__thread variable assigned outside on_load/on_unload, or
+# meta.utime window logic), single otherwise (the engine's simple rule,
+# verified per packet). A case the deterministic detector gets wrong is
+# corrected here — one entry per numeric rule id, each with the class
+# and a one-line reason for the review trail. A stale or impossible
+# entry fails `mbench rules classify` and `mbench validate`.
+#
+# Entry shape:
+#   - id: 223
+#     class: embedded-state
+#     reason: why the XML-derived class is wrong
+schema_version: 1
+kind: rule-class-overrides
+tool: mmt-probe
+overrides: []

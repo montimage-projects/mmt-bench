@@ -9,6 +9,8 @@ file (#26, ``<pcap>.truth.json``) against
 :func:`mbench.truth.parse`, a campaign file (#8,
 ``campaigns/<name>.yaml``) against ``src/mbench/schemas/campaign.schema.json``
 plus checks a schema cannot express (known tools, resolved corpus labels),
+the rule classification and its class-overrides file (#80) against
+``rule-classification.schema.json`` / ``rule-class-overrides.schema.json``,
 and a results directory's ``REPORT.md`` or ``REPORT-<batch>.md`` (#9) against
 a fresh render over its own batch's run files. A ``runs/*.json`` record's
 embedded SUT is checked in run scope, and its own fields against
@@ -47,6 +49,8 @@ CAMPAIGN_SCHEMA = "campaign.schema.json"
 RULESET_SCHEMA = "ruleset.schema.json"
 SWEEP_SCHEMA = "sweep.schema.json"
 RUN_SCHEMA = "run.schema.json"
+CLASSIFICATION_SCHEMA = "rule-classification.schema.json"
+CLASS_OVERRIDES_SCHEMA = "rule-class-overrides.schema.json"
 
 
 @cache
@@ -315,6 +319,22 @@ def is_ruleset(path: Path, data: Any) -> bool:
     return path.parent.name == "rulesets"
 
 
+def is_classification(path: Path, data: Any) -> bool:
+    """The generated rule classification: ``kind: rule-classification``,
+    or a ``*.classification.yaml`` name."""
+    return (isinstance(data, dict) and data.get("kind") == "rule-classification") or (
+        path.name.endswith(".classification.yaml")
+    )
+
+
+def is_class_overrides(path: Path, data: Any) -> bool:
+    """The reviewed class overrides: ``kind: rule-class-overrides``, or a
+    ``*.class-overrides.yaml`` name."""
+    return (isinstance(data, dict) and data.get("kind") == "rule-class-overrides") or (
+        path.name.endswith(".class-overrides.yaml")
+    )
+
+
 def ruleset_errors(definition: Any) -> list[str]:
     """Every reason ``definition`` is not a valid ruleset def; empty if it is."""
     validator = Draft202012Validator(schema(RULESET_SCHEMA))
@@ -325,6 +345,40 @@ def ruleset_errors(definition: Any) -> list[str]:
             for leaf in _leaf_errors(error)
         }
     )
+
+
+def classification_errors(document: Any) -> list[str]:
+    """Every reason ``document`` is not a valid rule classification; empty if it is."""
+    validator = Draft202012Validator(schema(CLASSIFICATION_SCHEMA))
+    return sorted(
+        {
+            describe(leaf)
+            for error in validator.iter_errors(document)
+            for leaf in _leaf_errors(error)
+        }
+    )
+
+
+def class_overrides_errors(document: Any) -> list[str]:
+    """Every reason ``document`` is not a valid class-overrides file; empty if it is."""
+    validator = Draft202012Validator(schema(CLASS_OVERRIDES_SCHEMA))
+    errors = sorted(
+        {
+            describe(leaf)
+            for error in validator.iter_errors(document)
+            for leaf in _leaf_errors(error)
+        }
+    )
+    if not errors and isinstance(document, dict):
+        seen: dict[int, int] = {}
+        for i, entry in enumerate(document["overrides"]):
+            if entry["id"] in seen:
+                errors.append(
+                    f"overrides[{i}].id: duplicate {entry['id']} "
+                    f"(also overrides[{seen[entry['id']]}])"
+                )
+            seen[entry["id"]] = i
+    return errors
 
 
 def campaign_errors(campaign: Any, manifest_path: Path | None = None) -> list[str]:
@@ -686,6 +740,21 @@ def _validate_yaml(p: Path, text: str) -> Report:
             local = sum(1 for e in entries if e["local_only"])
             report.summary = f"{len(entries)} entries, {local} local-only"
         return report
+    if is_classification(p, data):
+        report = Report(str(p), "rule classification", classification_errors(data))
+        if report.ok:
+            by_class = data["counts"]["by_class"]
+            report.summary = (
+                f"{data['counts']['rules']} rules "
+                f"({data['counts']['staged']} staged), classes "
+                + ", ".join(f"{cls} {by_class[cls]}" for cls in sorted(by_class))
+            )
+        return report
+    if is_class_overrides(p, data):
+        report = Report(str(p), "rule class overrides", class_overrides_errors(data))
+        if report.ok:
+            report.summary = f"{len(data['overrides'])} override(s)"
+        return report
     if is_ruleset(p, data):
         report = Report(str(p), "ruleset", ruleset_errors(data))
         if report.ok:
@@ -717,7 +786,7 @@ def _validate_yaml(p: Path, text: str) -> Report:
             )
         return report
     raise UnsupportedRecord(
-        f"{p}: not a corpus manifest, campaign or ruleset def "
-        "(no entries, question or kind: ruleset); it also checks sut.json "
-        "and <pcap>.truth.json"
+        f"{p}: not a corpus manifest, campaign, ruleset def, rule "
+        "classification or class-overrides file (no entries, question or "
+        "known kind); it also checks sut.json and <pcap>.truth.json"
     )

@@ -45,7 +45,9 @@ __all__ = [
     "PROVENANCE_FILE",
     "ProvenanceError",
     "check",
+    "check_xml",
     "provenance_path",
+    "xml_digests",
 ]
 
 #: The command every refusal message names (#66).
@@ -86,6 +88,52 @@ def _so_digests(directory: Path) -> dict[str, str]:
         for item in directory.glob("*.so")
         if item.is_file() and not item.is_symlink()
     }
+
+
+def xml_digests(ruleset: Ruleset) -> dict[str, str]:
+    """``name -> sha256`` of the ``.xml`` rule sources beside a ruleset's
+    ``.so`` files — the extraction keeps them in the same dir, and
+    ``PROVENANCE.json``'s ``xml_files`` records their digests (#80 review).
+    An empty dict means the extraction has no XML (an old ``extract`` or a
+    non-image set): classes then record unknown, never a guess."""
+    directory = ruleset.path if ruleset.path.is_dir() else ruleset.path.parent
+    return {
+        item.name: hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in sorted(directory.glob("*.xml"))
+        if item.is_file() and not item.is_symlink()
+    }
+
+
+def check_xml(
+    ruleset: Ruleset, recorded: Mapping[str, Json] | None, staged: Mapping[str, str]
+) -> None:
+    """The staged rule XML must be exactly the XML the extraction recorded.
+
+    ``recorded`` is the ``xml_files`` map ``extract-rules.sh`` wrote —
+    ``None`` for an extraction that predates it. An absent record only
+    passes when the staged dir has no XML either; any XML on either side
+    that the other does not have, or a changed file, refuses the
+    classification so the recorded digests never describe other XML.
+    """
+    if recorded is None:
+        if staged:
+            raise ProvenanceError(
+                [
+                    f"ruleset {ruleset.id}: the staged rules hold XML "
+                    f"({len(staged)} files) but {PROVENANCE_FILE} records none — "
+                    f"re-run {EXTRACT_COMMAND} so the extraction records them"
+                ]
+            )
+        return
+    if not isinstance(recorded, Mapping) or dict(staged) != dict(recorded):
+        diff = _first_diff(dict(staged), recorded if isinstance(recorded, Mapping) else {})
+        raise ProvenanceError(
+            [
+                f"ruleset {ruleset.id}: the staged rule XML differs from the "
+                f"extraction{diff} — re-run {EXTRACT_COMMAND} so the "
+                f"extraction records them"
+            ]
+        )
 
 
 def _first_diff(staged: Mapping[str, str], recorded: Mapping[str, Json]) -> str:

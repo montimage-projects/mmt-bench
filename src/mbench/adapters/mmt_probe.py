@@ -31,7 +31,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO, Protocol, runtime_checkable
@@ -648,7 +648,11 @@ def _parse_rule_info(text: str) -> list[RuleInfo]:
                     category=fields["type"] or "unknown",
                     layer=_layer(protos),
                     protocols=tuple(dict.fromkeys(protos)),
-                    stateful=fields["events"] > 1,
+                    # ``stateful`` stays unknown here: ``events_count`` counts
+                    # the compiled FSM's event slots — every rule reports at
+                    # least 2 — not cross-packet correlation (#80 review F1).
+                    # ``rule_inventory`` fills it from the rule's XML.
+                    stateful=None,
                     events=fields["events"],
                     description=fields["description"],
                 )
@@ -679,6 +683,142 @@ def _parse_rule_info(text: str) -> list[RuleInfo]:
         elif fields is not None and line.startswith("- description"):
             fields["description"] = line.split(":", 1)[1].strip()
     return rules
+
+
+# --- the rule XML: delay_max and the temporal class -------------------------
+
+#: The class of the engine's builtin rule — it has no ``.so`` and no XML
+#: (mmt-security compiles it in). Rule 84, "SYNful Knock implant answer",
+#: checks fields of a single packet, so it is ``single`` by the same
+#: definition the XML gives the staged rules (#80 review F1).
+BUILTIN_RULE_CLASS: dict[str, tuple[str, float]] = {"84": ("single", 0.0)}
+
+#: A ``<property>``/``<operator>``'s ``delay_max`` bound — the engine's own
+#: simple/complex line (mmt-security doc/rule.md: ``delay_max = 0`` is a
+#: simple rule, verified per packet with no rule instances; a non-zero
+#: bound is a complex rule, whose FSM instances correlate events across
+#: packets — the documented cost driver). Values are ``N`` or ``N+``/``N-``
+#: (a bound may carry a strictness sign).
+_DELAY_MAX = re.compile(r"<(?:property|operator)\b[^>]*\bdelay_max=\"([^\"]+)\"")
+
+#: The rule's embedded C, a CDATA block.
+_EMBEDDED = re.compile(r"<embedded_functions>(.*?)</embedded_functions>", re.S)
+
+#: A non-const ``static`` or ``__thread`` storage declaration. ``static
+#: const`` tables and ``static`` functions are not storage.
+_STATIC_VAR = re.compile(
+    r"\bstatic\s+(?!const\b)(?:__thread\s+)?[\w\s\*]+?\b(\w+)\s*"
+    r"(?:\[[^\];{}]*\])?\s*(?:=[^;{}]*)?;"
+    r"|\b__thread\s+[\w\s\*]+?\b(\w+)\s*(?:\[[^\];{}]*\])?\s*(?:=[^;{}]*)?;"
+)
+
+
+def _strip_c(text: str) -> str:
+    """C code minus comments and string/char literals, so their words cannot
+    match the detector's patterns."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    text = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+    text = re.sub(r"'(?:\\.|[^'\\])*'", "''", text)
+    return text
+
+
+def _lifecycle_spans(code: str) -> list[tuple[int, int]]:
+    """The source spans of the rule's lifecycle functions (``on_load``,
+    ``on_unload``): storage assigned only there is load-time setup or
+    teardown, not cross-packet state."""
+    spans = []
+    for name in ("on_load", "on_unload"):
+        m = re.search(r"\b" + name + r"\s*\([^;{}]*\)\s*\{", code)
+        if m is None:
+            continue
+        depth = 0
+        for j in range(m.end() - 1, len(code)):
+            if code[j] == "{":
+                depth += 1
+            elif code[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    spans.append((m.start(), j + 1))
+                    break
+    return spans
+
+
+def _embedded_state(text: str) -> bool:
+    """Whether a rule's XML keeps mutable cross-packet state (#80 review F1).
+
+    Deterministic: ``meta.utime`` window logic, or a non-const
+    ``static``/``__thread`` variable assigned outside ``on_load``/
+    ``on_unload`` — a declaration and its initialiser, and load-time
+    setup, do not count.
+    """
+    if "meta.utime" in text:
+        return True
+    embedded = _EMBEDDED.search(text)
+    if embedded is None:
+        return False
+    code = _strip_c(embedded.group(1))
+    for a, b in sorted(_lifecycle_spans(code), reverse=True):
+        code = code[:a] + " " + code[b:]
+    decls: list[str] = []
+    decl_spans: list[tuple[int, int]] = []
+    for decl in _STATIC_VAR.finditer(code):
+        name = decl.group(1) or decl.group(2)
+        # a name followed by "(" is a static function, not storage
+        if re.search(r"\b" + re.escape(name) + r"\s*\(", decl.group(0)):
+            continue
+        decls.append(name)
+        decl_spans.append((decl.start(), decl.end()))
+    if not decls:
+        return False
+    for a, b in sorted(decl_spans, reverse=True):
+        code = code[:a] + " " + code[b:]
+    for name in decls:
+        assigned = (
+            r"\b" + re.escape(name) + r"\b\s*(?:\[[^\]]*\])?\s*"
+            r"(?:(?:\.|->)\s*\w+\s*(?:\[[^\]]*\])?)*\s*"
+            r"(?:(?<![=!<>])=(?!=)|\+\+|--|[-+*/%&|^]=|<<=|>>=)"
+            r"|(?:\+\+|--)\s*\b" + re.escape(name) + r"\b"
+            r"|\bmemset\s*\(\s*&?\s*\b" + re.escape(name) + r"\b"
+        )
+        if re.search(assigned, code):
+            return True
+    return False
+
+
+def rule_xml_class(text: str) -> tuple[float, str]:
+    """``(delay_max, class)`` of a rule's XML (#80 review F1).
+
+    ``delay_max`` is the maximum over every ``<property>``/``<operator>``'s
+    ``delay_max`` bound. ``class`` is ``temporal`` when the bound is above
+    zero (the engine's complex rule), ``embedded-state`` when it is zero
+    but the embedded functions keep mutable cross-packet state, and
+    ``single`` otherwise.
+    """
+    bounds = [0.0]
+    for raw in _DELAY_MAX.findall(text):
+        try:
+            bounds.append(float(raw.strip().rstrip("+-")))
+        except ValueError:
+            continue
+    delay_max = max(bounds)
+    if delay_max > 0:
+        return delay_max, "temporal"
+    if _embedded_state(text):
+        return delay_max, "embedded-state"
+    return delay_max, "single"
+
+
+def _rule_xml_paths(ruleset: Ruleset) -> dict[int, Path]:
+    """``numeric rule id -> .xml path``: the rule sources the extraction
+    keeps beside the ``.so`` files (``extract-rules.sh``, #80 review F1)."""
+    directory = ruleset.path if ruleset.path.is_dir() else ruleset.path.parent
+    out: dict[int, Path] = {}
+    for item in directory.glob("*.xml"):
+        prefix = item.name.split(".", 1)[0]
+        if prefix.isdigit():
+            out[int(prefix)] = item
+    return out
 
 
 def _parse_versions(text: str) -> dict[str, str]:
@@ -1357,6 +1497,33 @@ class MmtProbeAdapter(Adapter):
             tail = proc.stderr.decode("utf-8", "replace")[:500]
             raise RuntimeError(f"rule_info failed (rc={proc.returncode}): {tail}")
         rules = _parse_rule_info(proc.stdout.decode("utf-8", "replace"))
+        # The rule's class comes from its XML beside the staged ``.so`` —
+        # ``events_count > 1`` was the wrong signal: it counts the compiled
+        # FSM's event slots, so every rule read "temporal" (#80 review F1).
+        # The builtin rule has no XML — its class is a documented constant.
+        # A rule with neither records unknown, never a guess.
+        xml = _rule_xml_paths(ruleset)
+        for i, rule in enumerate(rules):
+            delay_max = rule.delay_max
+            rule_class = rule.rule_class
+            if rule_class is None:
+                xml_path = xml.get(int(rule.id)) if rule.id.isdigit() else None
+                if xml_path is not None:
+                    try:
+                        delay_max, rule_class = rule_xml_class(
+                            xml_path.read_text(encoding="utf-8", errors="replace")
+                        )
+                    except OSError:
+                        rule_class = None
+                elif rule.id in BUILTIN_RULE_CLASS:
+                    rule_class, delay_max = BUILTIN_RULE_CLASS[rule.id]
+            if rule_class is not None:
+                rules[i] = replace(
+                    rule,
+                    stateful=rule_class != "single",
+                    rule_class=rule_class,
+                    delay_max=delay_max,
+                )
         self._rule_protos.update({r.id: r.protocols for r in rules})
         return rules
 

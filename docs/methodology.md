@@ -376,6 +376,55 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
 - **Dry-run output is not a result.** The PR's dry run ran on a noisy host
   (vLLM active, `quiet_host` off) purely to prove the pipeline.
 
+## The rule classification (issue #80)
+
+P2 needs every rule the image ships classified, and the set is generated,
+not hand-picked: `mbench rules classify` runs the image's `rule_info`
+over the extracted, provenance-verified rules and writes
+`rulesets/mmt-security.classification.yaml` plus the derived `p2/` defs —
+a rerun on the same image is byte-identical, and `--check` fails CI when
+a committed file's rule content drifts (`counts`, `rules[*]`,
+`image.ref`, `image.security_commit`, the XML digests compare;
+`ruleset_sha256` and `image.id` are informational — the `.so` are
+per-arch and the id is the generating host's, so CI's amd64 smoke and an
+arm64-generated file check green on either side).
+
+A rule's **layer** is the deepest of the protocol attributes `rule_info`
+lists under `variables`, mapped by the adapter's `_LAYER_*` tables
+(`L2/3`, `L4`, `L7-web`, `L7-dicom`, `L7-5g`).
+
+A rule's **class** comes from its XML, not `events_count` — that field
+counts the compiled FSM's event slots, so every rule reported more than
+one (the review's F1). The XML ships in the image at
+`/opt/mmt/security/rules-xml` (`make install` installs only the `.so`),
+architecture-independent; `extract-rules.sh` copies it beside the `.so`
+and records each file's sha256 in `PROVENANCE.json`, which the
+classification verifies before trusting the derivation. Per rule the
+classification records `delay_max` — the maximum over every
+`<property>`/`<operator>`'s bound — and:
+
+- `temporal` iff some `delay_max` is above zero. That is mmt-security's
+  own **complex rule** (`doc/rule.md`): a non-zero bound makes the
+  engine build FSM instances that correlate events across packets — the
+  cost driver P2 measures.
+- `embedded-state` iff `delay_max` is zero but the rule's
+  `<embedded_functions>` keep mutable cross-packet state — detected
+  deterministically: a non-const `static`/`__thread` variable assigned
+  outside `on_load`/`on_unload`, or `meta.utime` window logic. These
+  rules are the engine's **simple rule** shape (`delay_max` 0: verified
+  per packet, no rule instances) yet still carry state between packets,
+  so they are a third class, not `single` and not `temporal`.
+- `single` otherwise — the engine's simple rule, per-packet, stateless.
+
+`stateful` is kept as `class != "single"` for `RuleInfo` compatibility.
+Without XML the class records `unknown` rather than a guess. The builtin
+rule 84 has no XML — it is compiled into mmt-security — so it is
+classified from a documented constant (`BUILTIN_RULE_CLASS`: single; its
+"SYNful Knock implant answer" checks fields of a single packet). Cases
+the detector gets wrong are corrected in the committed, reviewed
+`rulesets/mmt-security.class-overrides.yaml` — one entry per rule id,
+each with a one-line reason — which `mbench validate` checks.
+
 ## The LGram move (issue #57)
 
 dgx-spark went offline on 2026-11-28; the bench host is now LGram, a

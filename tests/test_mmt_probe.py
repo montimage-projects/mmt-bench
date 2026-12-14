@@ -79,6 +79,14 @@ def _ruleset(tmp_path: Path) -> Ruleset:
     rules.mkdir(parents=True, exist_ok=True)
     for name in ("a.so", "b.so"):
         (rules / name).write_bytes(b"\x7fELF fake " + name.encode())
+    # Rule 13's XML beside the .so: a delay_max bound makes it temporal;
+    # the other listed rules have no XML and stay unknown (review F1).
+    (rules / "13.datainSYN.xml").write_text(
+        '<?xml version="1.0"?>\n<beginning>\n'
+        '<property value="THEN" delay_units="s" delay_min="0" delay_max="10">\n'
+        '  <event event_id="1"/>\n</property>\n</beginning>\n',
+        encoding="utf-8",
+    )
     write_provenance(rules, DIGEST)
     return Ruleset("all", rules)
 
@@ -497,9 +505,13 @@ def test_rule_inventory_lists_the_staged_rules(tmp_path: Path) -> None:
     assert set(rules) == {"13", "15", "4", "5"}
     assert rules["13"].category == "evasion"
     assert rules["13"].protocols == ("ip", "tcp")
-    assert rules["13"].stateful is True
+    # the class comes from the XML, not events_count (review F1)
+    assert rules["13"].rule_class == "temporal" and rules["13"].stateful is True
+    assert rules["13"].delay_max == 10
     assert rules["4"].layer == "L2/3"
     assert rules["15"].layer == "L7-web"
+    # no XML for rules 4/5/15: unknown, never the events_count guess
+    assert rules["15"].stateful is None and rules["15"].rule_class is None
 
 
 def test_version_and_the_version_strings(tmp_path: Path) -> None:

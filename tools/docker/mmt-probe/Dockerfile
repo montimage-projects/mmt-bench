@@ -150,6 +150,11 @@ LABEL org.opencontainers.image.title="mmt-bench probe" \
       io.montimage.mmt-security.repo="${SECURITY_REPO}" \
       io.montimage.mmt-probe.commit="${PROBE_COMMIT}" \
       io.montimage.mmt-probe.repo="${PROBE_REPO}"
+# The rules' XML sources — mmt-security's top-level rules/*.xml (the
+# compiled set, not properties_all/) — architecture-independent unlike the
+# .so. extract-rules.sh copies them beside the .so so the classification
+# derives each rule's class from them (#80 review).
+COPY --from=fetch /fetch/mmt-security/rules/*.xml /opt/mmt/security/rules-xml/
 # mmt-security's check captures and expected alerts: the integration test
 # runs the probe on them and compares with the expects and mmt_sec_standalone
 # (all from the same pinned commit). No capture leaves the image or the repo.

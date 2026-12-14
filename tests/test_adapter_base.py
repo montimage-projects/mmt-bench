@@ -225,6 +225,8 @@ def test_rule_info_lists_the_b3_fields() -> None:
         "stateful": True,
         "events": 1,
         "description": "",
+        "rule_class": None,
+        "delay_max": None,
     }
     with pytest.raises(InvalidValue, match="protocols"):
         RuleInfo("10", "attack", "L4", "tcp", stateful=False)  # type: ignore[arg-type]
@@ -232,6 +234,28 @@ def test_rule_info_lists_the_b3_fields() -> None:
         RuleInfo("10", "attack", "L4", ("tcp",), stateful=1)  # type: ignore[arg-type]
     with pytest.raises(InvalidValue, match="events"):
         RuleInfo("10", "attack", "L4", ("tcp",), stateful=True, events=0)
+
+
+def test_rule_info_unknown_class_and_delay_bounds() -> None:
+    # No XML: an honest unknown — never the events_count guess (review F1).
+    unknown = RuleInfo("84", "attack", "L4", ("ip", "tcp"), stateful=None)
+    assert unknown.rule_class is None and unknown.delay_max is None
+    cls = RuleInfo(
+        "1",
+        "attack",
+        "L4",
+        ("tcp",),
+        stateful=True,
+        rule_class="temporal",
+        delay_max=10,
+    )
+    assert cls.to_dict()["rule_class"] == "temporal"
+    with pytest.raises(InvalidValue, match="rule_class"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, rule_class="sometimes")
+    with pytest.raises(InvalidValue, match="delay_max"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, delay_max=-1)
+    with pytest.raises(InvalidValue, match="delay_max"):
+        RuleInfo("1", "a", "L4", ("tcp",), stateful=True, delay_max="ten")  # type: ignore[arg-type]
 
 
 def test_a_ruleset_subset_lists_plain_so_names(tmp_path: Path) -> None:
