@@ -311,6 +311,86 @@ def test_a_bad_override_is_a_classify_error(tmp_path: Path) -> None:
         _classify(tmp_path, overrides_path=overrides)
 
 
+def _write_overrides(path: Path, *ids: int) -> Path:
+    """A well-formed overrides file naming ``ids`` (each ``single``)."""
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "kind": "rule-class-overrides",
+                "tool": "mmt-probe",
+                "overrides": [
+                    {"id": rid, "class": "single", "reason": "the detector's call was wrong"}
+                    for rid in ids
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_a_stale_override_id_fails_classify(tmp_path: Path) -> None:
+    # A well-formed entry whose id no classified rule carries is stale —
+    # the reviewed file promises it fails, never silently drops.
+    overrides = _write_overrides(tmp_path / "overrides.yaml", 999)
+    with pytest.raises(rules.ClassifyError, match="999"):
+        _classify(tmp_path, overrides_path=overrides)
+
+
+def test_a_stale_override_id_fails_check(tmp_path: Path) -> None:
+    _classify(tmp_path)
+    overrides = _write_overrides(tmp_path / "overrides.yaml", 998, 999)
+    with pytest.raises(rules.ClassifyError, match="998, 999"):
+        _classify(tmp_path, check=True, overrides_path=overrides)
+
+
+def test_an_override_on_a_classified_id_still_applies(tmp_path: Path) -> None:
+    # Rule 8 is embedded-state by its XML; a valid override reclasses it.
+    overrides = _write_overrides(tmp_path / "overrides.yaml", 8)
+    _, output, _ = _classify(tmp_path, overrides_path=overrides)
+    entries = {r["id"]: r for r in _load(output)["rules"]}
+    assert entries[8]["class"] == "single" and entries[8]["stateful"] is False
+
+
+def test_validate_flags_a_stale_override_id_beside_the_classification(
+    tmp_path: Path,
+) -> None:
+    _, output, _ = _classify(tmp_path)
+    overrides = _write_overrides(output.parent / rules.OVERRIDES_BASENAME, 4, 999)
+    report = validate.validate_file(overrides)
+    assert report.errors == ["overrides[1].id: stale 999 — not in the classification"]
+
+
+def test_validate_flags_a_stale_id_on_a_kind_detected_file(tmp_path: Path) -> None:
+    # No .class-overrides.yaml name: kind detection still finds the dir's
+    # only classification for the staleness check.
+    _, output, _ = _classify(tmp_path)
+    overrides = _write_overrides(output.parent / "list.yaml", 999)
+    report = validate.validate_file(overrides)
+    assert report.kind == "rule class overrides"
+    assert not report.ok and any("999" in e for e in report.errors)
+
+
+def test_validate_accepts_a_valid_override_beside_the_classification(
+    tmp_path: Path,
+) -> None:
+    _, output, _ = _classify(tmp_path)
+    overrides = _write_overrides(output.parent / rules.OVERRIDES_BASENAME, 4, 9)
+    report = validate.validate_file(overrides)
+    assert report.ok, report.errors
+
+
+def test_validate_overrides_without_a_classification_skips_staleness(
+    tmp_path: Path,
+) -> None:
+    # An overrides file with no classification beside it gets shape
+    # checks only — there is no inventory to prove staleness against.
+    overrides = _write_overrides(tmp_path / "x.class-overrides.yaml", 999)
+    report = validate.validate_file(overrides)
+    assert report.ok, report.errors
+
+
 def test_the_staged_xml_must_match_the_extraction(tmp_path: Path) -> None:
     rules_dir = _rules_dir(tmp_path)
     (rules_dir / "2.r2.xml").write_text(_rule_xml("temporal"), encoding="utf-8")

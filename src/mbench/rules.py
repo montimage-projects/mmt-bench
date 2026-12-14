@@ -435,9 +435,11 @@ def classify(
     the XML the extraction recorded. ``overrides_path`` defaults to the
     reviewed list beside the classification file
     (``<output>/../mmt-security.class-overrides.yaml``); a missing default
-    means no overrides. ``image_ref`` is the ref the classification
-    records — the tag is the generating host's choice (CI builds the
-    recipe as ``mmt-bench/mmt-probe:local``, another host may name its
+    means no overrides. An override naming an id the inventory does not
+    classify is stale — a :class:`ClassifyError`, not a silent drop.
+    ``image_ref`` is the ref the classification records — the tag is the
+    generating host's choice (CI builds the recipe as
+    ``mmt-bench/mmt-probe:local``, another host may name its
     build differently), so a host on its own tag passes the canonical
     name; default ``image.ref``. ``rules_path`` is the ``rules`` path the
     generated defs record — the extraction may sit in a scratch dir while
@@ -470,6 +472,12 @@ def classify(
         overrides_path = default if default.is_file() else None
     overrides = load_overrides(overrides_path)
     inventory = adapter.rule_inventory(ruleset)
+    stale_ids = sorted(set(overrides) - {_numeric_id(info) for info in inventory})
+    if stale_ids:
+        raise ClassifyError(
+            f"{overrides_path}: stale override id(s) "
+            f"{', '.join(map(str, stale_ids))} — no such rule in the classified inventory"
+        )
     file_names = {p.name for p in rules_dir.glob("*.so") if p.is_file() and not p.is_symlink()}
     doc_image = ImageRef(image_ref, image.digest) if image_ref is not None else image
     doc, orphans = build_document(

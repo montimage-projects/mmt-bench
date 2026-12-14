@@ -359,8 +359,48 @@ def classification_errors(document: Any) -> list[str]:
     )
 
 
-def class_overrides_errors(document: Any) -> list[str]:
-    """Every reason ``document`` is not a valid class-overrides file; empty if it is."""
+def _classified_ids_beside(path: Path) -> set[int] | None:
+    """The rule ids the classification file beside ``path`` classifies.
+
+    A class-overrides file's staleness check needs the classified
+    inventory: the generated ``*.classification.yaml`` it reviews (the
+    committed pair share ``rulesets/``). The same-stem sibling wins; when
+    the name breaks convention (a ``kind:``-detected file) the directory's
+    only ``*.classification.yaml`` is used. ``None`` when no
+    classification sits beside the file — the shape checks still run.
+    """
+    candidates: list[Path] = []
+    if path.name.endswith(".class-overrides.yaml"):
+        sibling = path.with_name(
+            path.name.removesuffix(".class-overrides.yaml") + ".classification.yaml"
+        )
+        if sibling.is_file():
+            candidates = [sibling]
+    if not candidates:
+        candidates = sorted(path.parent.glob("*.classification.yaml"))
+    if len(candidates) != 1:
+        return None
+    try:
+        data = yaml.safe_load(candidates[0].read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    rules = data.get("rules") if isinstance(data, dict) else None
+    if not isinstance(rules, list):
+        return None
+    return {
+        r["id"]
+        for r in rules
+        if isinstance(r, dict) and isinstance(r.get("id"), int) and not isinstance(r["id"], bool)
+    }
+
+
+def class_overrides_errors(document: Any, classified_ids: set[int] | None = None) -> list[str]:
+    """Every reason ``document`` is not a valid class-overrides file; empty if it is.
+
+    ``classified_ids`` is the inventory the overrides apply to (the
+    sibling classification's rule ids): an id it does not hold is stale —
+    the reviewed file's promise that a stale entry fails.
+    """
     validator = Draft202012Validator(schema(CLASS_OVERRIDES_SCHEMA))
     errors = sorted(
         {
@@ -378,6 +418,8 @@ def class_overrides_errors(document: Any) -> list[str]:
                     f"(also overrides[{seen[entry['id']]}])"
                 )
             seen[entry["id"]] = i
+            if classified_ids is not None and entry["id"] not in classified_ids:
+                errors.append(f"overrides[{i}].id: stale {entry['id']} — not in the classification")
     return errors
 
 
@@ -751,7 +793,11 @@ def _validate_yaml(p: Path, text: str) -> Report:
             )
         return report
     if is_class_overrides(p, data):
-        report = Report(str(p), "rule class overrides", class_overrides_errors(data))
+        report = Report(
+            str(p),
+            "rule class overrides",
+            class_overrides_errors(data, _classified_ids_beside(p)),
+        )
         if report.ok:
             report.summary = f"{len(data['overrides'])} override(s)"
         return report
