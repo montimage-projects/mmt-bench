@@ -94,8 +94,8 @@ entries:
     data_in_syn: 4
 - label: c-attack
   path: data/c-attack.pcap
-  sha256: ddf3d17c8c541dba6b89ed6e2043c1ad134f18a026c3783564e0a9db4bd8c3ed
-  size_bytes: 2396255
+  sha256: 53e6f4647161f91b95bd97c4ea6fb4d104bd761f1136ced389748b6b0c8e4017
+  size_bytes: 2396175
   packets: 19359
   avg_packet_bytes: 107.77
   source: 'imported: mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap
@@ -668,7 +668,7 @@ entries:
         campaign cell'
 - label: c-l7
   path: data/c-l7.pcap
-  sha256: 14309a35e761107420a52c99bd295ef8f9b0ee018905ce22d6d6f6b6be1226b2
+  sha256: 07b48473497fc95f8dfe657964fca7c92ad92d14d5d3a43147882605cc4bfc7a
   size_bytes: 97633872
   packets: 96460
   avg_packet_bytes: 1062.44
@@ -680,8 +680,8 @@ entries:
   licence: Apache-2.0
   ground_truth: null
   local_only: false
-  description: 'L7 captures: mmt-test data-sets @501bf66 + mmt-dpi phase0 pcaps @6ca8515;
-    3GPP/NAS excluded'
+  description: mmt-test data-sets + mmt-dpi phase0 pcaps (pinned commits); 3GPP carrier
+    pcaps skipped
   generator:
     kind: import
     version: 1
@@ -982,7 +982,7 @@ entries:
   licence: Apache-2.0+CC0-1.0
   ground_truth: data/c-mix-0_1.truth.json
   local_only: false
-  description: c-large base with c-attack units at ~0.1% packet share
+  description: c-large base with c-attack units injected at 0.1% attack share (seeded)
   generator:
     kind: mix
     version: 1
@@ -992,7 +992,7 @@ entries:
       sha256: ccaaf1c6b8aa16f9c8dd3129262545cd9216d746b1277290f85f086e3fcbfd29
     attacks:
       label: c-attack
-      sha256: ddf3d17c8c541dba6b89ed6e2043c1ad134f18a026c3783564e0a9db4bd8c3ed
+      sha256: 53e6f4647161f91b95bd97c4ea6fb4d104bd761f1136ced389748b6b0c8e4017
     rate: 0.001
     attack_packets: 233
     units:
@@ -1001,8 +1001,8 @@ entries:
       packets: 233
 - label: c-mix-1
   path: data/c-mix-1.pcap
-  sha256: da6a45f2a8959546248a326c38fee0fc89ffc29b9cbfc77ec2645d4b0598db29
-  size_bytes: 151705104
+  sha256: 8305cdc3d0f6deaac6c723d387a58c5f559cf351d710ad716339a6de20733f08
+  size_bytes: 151705064
   packets: 101072
   avg_packet_bytes: 1484.96
   source: 'mixed: mbench corpus mix --base c-large --attacks c-attack --rate 0.01
@@ -1010,7 +1010,7 @@ entries:
   licence: Apache-2.0+CC0-1.0
   ground_truth: data/c-mix-1.truth.json
   local_only: false
-  description: c-large base with c-attack units at ~1% packet share
+  description: c-large base with c-attack units injected at 1% attack share (seeded)
   generator:
     kind: mix
     version: 1
@@ -1020,7 +1020,7 @@ entries:
       sha256: ccaaf1c6b8aa16f9c8dd3129262545cd9216d746b1277290f85f086e3fcbfd29
     attacks:
       label: c-attack
-      sha256: ddf3d17c8c541dba6b89ed6e2043c1ad134f18a026c3783564e0a9db4bd8c3ed
+      sha256: 53e6f4647161f91b95bd97c4ea6fb4d104bd761f1136ced389748b6b0c8e4017
     rate: 0.01
     attack_packets: 1072
     units:
@@ -1035,8 +1035,8 @@ entries:
       packets: 825
 - label: c-mix-10
   path: data/c-mix-10.pcap
-  sha256: 16602d02c8af94a2227705ff4f81585f825bd3719e38f50ecbf286b9a8596e55
-  size_bytes: 152842862
+  sha256: d8017950f14929ea2c17f9f5ba56bfa795b353bf1845734153de9d28cc209590
+  size_bytes: 152842822
   packets: 111411
   avg_packet_bytes: 1355.88
   source: 'mixed: mbench corpus mix --base c-large --attacks c-attack --rate 0.1 --seed
@@ -1044,7 +1044,7 @@ entries:
   licence: Apache-2.0+CC0-1.0
   ground_truth: data/c-mix-10.truth.json
   local_only: false
-  description: c-large base with c-attack units at ~10% packet share
+  description: c-large base with c-attack units injected at 10% attack share (seeded)
   generator:
     kind: mix
     version: 1
@@ -1054,7 +1054,7 @@ entries:
       sha256: ccaaf1c6b8aa16f9c8dd3129262545cd9216d746b1277290f85f086e3fcbfd29
     attacks:
       label: c-attack
-      sha256: ddf3d17c8c541dba6b89ed6e2043c1ad134f18a026c3783564e0a9db4bd8c3ed
+      sha256: 53e6f4647161f91b95bd97c4ea6fb4d104bd761f1136ced389748b6b0c8e4017
     rate: 0.1
     attack_packets: 11411
     units:

@@ -225,6 +225,46 @@ def test_rewire_unit_space_bounds() -> None:
         rewire.UnitSpace(rewire.MAX_UNITS, 0)
 
 
+def _ipv4_frag_frame(off: int, mf: bool, l4bytes: bytes, proto: int = 6) -> bytes:
+    """An IPv4/TCP-or-UDP fragment record: ``off`` is the fragment offset in
+    8-byte units, ``mf`` the more-fragments flag; ``l4bytes`` is whatever the
+    fragment carries past its IP header."""
+    src, dst = b"\x0a\x00\x00\x01", b"\x0a\x00\x00\x02"
+    flags_frag = (0x2000 if mf else 0) | off
+    total = 20 + len(l4bytes)
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, total, 7, flags_frag, 64, proto, 0, src, dst)
+    ip = ip[:10] + struct.pack(">H", _checksum(ip)) + ip[12:]
+    eth = b"\xaa\xbb\xcc\xdd\xee\xff" + b"\x11\x22\x33\x44\x55\x66" + b"\x08\x00"
+    return eth + ip + l4bytes
+
+
+def test_rewire_ipv4_nonfirst_fragment_keeps_its_payload() -> None:
+    # Payload that happens to sit where a TCP checksum would be — the
+    # rewriter must not mistake it for a header field.
+    l4 = bytes(range(40))
+    frame = _ipv4_frag_frame(1480 // 8, False, l4)
+    out = rewire.rewrite_frame(frame, rewire.UnitSpace(0, 0))
+    assert out[26:30] != frame[26:30]  # the addresses moved
+    assert _checksum(out[14:34]) == 0  # the header checksum verifies
+    assert out[34:] == l4  # the fragment payload is byte-identical
+
+
+def test_rewire_ipv4_first_fragment_deltas_the_transport_checksum() -> None:
+    # A first fragment holds the TCP header but not the full segment: the
+    # checksum field is adjusted by the address delta, not recomputed.
+    seg = struct.pack(">HHIIBBHHHBB", 12345, 80, 1, 0, 20, 0x18, 8192, 0xBEEF, 0, 0, 0)
+    frame = _ipv4_frag_frame(0, True, seg + b"partial-payload")
+    space = rewire.UnitSpace(0, 0)
+    out = rewire.rewrite_frame(frame, space)
+    old = b"\x0a\x00\x00\x01" + b"\x0a\x00\x00\x02"
+    new = out[26:34]
+    expected = rewire._delta_csum(old, new, 0xBEEF)
+    assert out[14 + 20 + 16 : 14 + 20 + 18] == struct.pack(">H", expected or 0xFFFF)
+    assert out[14 + 20 + 16 : 14 + 20 + 18] != b"\xbe\xef"
+    # And the delta lands where a full recompute could not be verified.
+    assert out[34 + 20 :] == seg[20:] + b"partial-payload"
+
+
 # --- expect -------------------------------------------------------------------
 
 

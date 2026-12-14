@@ -12,10 +12,12 @@ same seed and inputs, same output bytes.
 
 Rewriting covers Ethernet II (VLAN tags walked), IPv4, IPv6 and ARP. IPv4
 header checksums and TCP/UDP/ICMPv6 transport checksums (pseudo-header
-included) are recomputed over the captured bytes; a truncated segment
-keeps its recorded checksum. SCTP needs nothing: its CRC32C covers only
-the SCTP bytes, which an address rewrite does not touch. Other ethertypes
-and transports are passed through unchanged.
+included) are recomputed over the captured bytes; when the full segment
+is not in the record — a first fragment or a truncated capture — the
+recorded checksum is adjusted for the address delta (RFC 1624), and a
+non-first fragment's payload is never touched. SCTP needs nothing: its
+CRC32C covers only the SCTP bytes, which an address rewrite does not
+touch. Other ethertypes and transports are passed through unchanged.
 """
 
 from __future__ import annotations
@@ -130,6 +132,20 @@ def _l3_offset(buf: bytes | bytearray) -> tuple[int, int] | None:
     return etype, pos
 
 
+def _delta_csum(old: bytes, new: bytes, captured: int) -> int:
+    """``captured`` updated for the ``old``→``new`` word change (RFC 1624).
+
+    A checksum whose covered bytes are only partly in the record — the
+    transport field of a first fragment or of a truncated segment — stays
+    right when only the pseudo-header's addresses move.
+    """
+    total = ~captured & 0xFFFF
+    for i in range(0, len(old), 2):
+        total += ~struct.unpack(">H", old[i : i + 2])[0] & 0xFFFF
+    total += _sum16(new)
+    return ~_fold(total) & 0xFFFF
+
+
 def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
     if len(buf) < l3 + 20 or buf[l3] >> 4 != 4:
         return
@@ -137,7 +153,11 @@ def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
     if ihl < 20 or len(buf) < l3 + ihl:
         return
     total_len = struct.unpack(">H", buf[l3 + 2 : l3 + 4])[0]
+    flags_frag = struct.unpack(">H", buf[l3 + 6 : l3 + 8])[0]
+    frag_off = flags_frag & 0x1FFF
+    more_frags = flags_frag & 0x2000
     proto = buf[l3 + 9]
+    old_addrs = bytes(buf[l3 + 12 : l3 + 20])
     buf[l3 + 12 : l3 + 16] = struct.pack(
         ">I", space.map4(int.from_bytes(buf[l3 + 12 : l3 + 16], "big"))
     )
@@ -146,15 +166,24 @@ def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
     )
     buf[l3 + 10 : l3 + 12] = b"\x00\x00"
     buf[l3 + 10 : l3 + 12] = struct.pack(">H", 0xFFFF - _fold(_sum16(bytes(buf[l3 : l3 + ihl]))))
-    if proto not in (PROTO_TCP, PROTO_UDP) or total_len <= ihl:
+    if proto not in (PROTO_TCP, PROTO_UDP) or total_len <= ihl or frag_off:
+        # A non-first fragment's bytes past the IP header are payload:
+        # nothing of a transport header is there to adjust.
         return
     l4 = l3 + ihl
     seg_len = total_len - ihl
-    if len(buf) < l4 + seg_len or len(buf) < l4 + 8:
-        return  # truncated capture: the recorded checksum stays as captured
     csum_off = l4 + (16 if proto == PROTO_TCP else 6)
+    if len(buf) < csum_off + 2 or len(buf) < l4 + 8:
+        return  # truncated capture: the recorded checksum stays as captured
     if proto == PROTO_UDP and buf[csum_off : csum_off + 2] == b"\x00\x00":
         return  # zero UDP checksum: "no checksum" (RFC 768)
+    captured = struct.unpack(">H", buf[csum_off : csum_off + 2])[0]
+    if more_frags or len(buf) < l4 + seg_len:
+        if captured:
+            buf[csum_off : csum_off + 2] = struct.pack(
+                ">H", _delta_csum(old_addrs, bytes(buf[l3 + 12 : l3 + 20]), captured) or 0xFFFF
+            )
+        return
     pseudo = bytes(buf[l3 + 12 : l3 + 20]) + struct.pack(">BBH", 0, proto, seg_len)
     segment = (
         bytes(buf[l4 : l4 + csum_off - l4]) + b"\x00\x00" + bytes(buf[csum_off + 2 : l4 + seg_len])
@@ -163,23 +192,47 @@ def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
     buf[csum_off : csum_off + 2] = struct.pack(">H", checksum or 0xFFFF)
 
 
+#: IPv6 fragment header — only its first fragment carries the L4 header.
+_PROTO_FRAGMENT = 44
+
+
 def _rewire_ipv6(buf: bytearray, l3: int, space: UnitSpace) -> None:
     if len(buf) < l3 + 40 or buf[l3] >> 4 != 6:
         return
     payload_len = struct.unpack(">H", buf[l3 + 4 : l3 + 6])[0]
     nxt = buf[l3 + 6]
+    old_addrs = bytes(buf[l3 + 8 : l3 + 40])
     buf[l3 + 8 : l3 + 24] = space.map6(int.from_bytes(buf[l3 + 8 : l3 + 24], "big")).to_bytes(
         16, "big"
     )
     buf[l3 + 24 : l3 + 40] = space.map6(int.from_bytes(buf[l3 + 24 : l3 + 40], "big")).to_bytes(
         16, "big"
     )
+    if nxt == _PROTO_FRAGMENT:
+        # 8-byte fragment header; a nonzero offset holds payload, not a
+        # transport header.
+        if len(buf) < l3 + 48:
+            return
+        frag_off = (struct.unpack(">H", buf[l3 + 42 : l3 + 44])[0] >> 3) & 0x1FFF
+        inner = buf[l3 + 40]
+        if frag_off or inner not in (PROTO_TCP, PROTO_UDP, PROTO_ICMPV6):
+            return
+        l4 = l3 + 48
+        csum_off = l4 + (16 if inner == PROTO_TCP else 6 if inner == PROTO_UDP else 2)
+        if len(buf) < csum_off + 2:
+            return
+        captured = struct.unpack(">H", buf[csum_off : csum_off + 2])[0]
+        if captured:
+            buf[csum_off : csum_off + 2] = struct.pack(
+                ">H", _delta_csum(old_addrs, bytes(buf[l3 + 8 : l3 + 40]), captured) or 0xFFFF
+            )
+        return
     if nxt not in (PROTO_TCP, PROTO_UDP, PROTO_ICMPV6) or payload_len <= 0:
         return
     l4 = l3 + 40
     if len(buf) < l4 + payload_len or len(buf) < l4 + 8:
         return  # truncated, or a header chain the rewriter does not walk
-    csum_off = l4 + (16 if nxt == PROTO_TCP else 6)
+    csum_off = l4 + (16 if nxt == PROTO_TCP else 6 if nxt == PROTO_UDP else 2)
     if nxt == PROTO_UDP and buf[csum_off : csum_off + 2] == b"\x00\x00":
         return
     pseudo = bytes(buf[l3 + 8 : l3 + 40]) + struct.pack(">I3xB", payload_len, nxt)
