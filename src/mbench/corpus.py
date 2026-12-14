@@ -39,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from mbench import pcap
+from mbench import gitsrc, pcap, rewire
 
 #: The manifest, relative to the repository root.
 DEFAULT_MANIFEST = Path("corpus/manifest.yaml")
@@ -56,6 +56,18 @@ GENERATED_LICENCE = "CC0-1.0"
 
 #: The schema's ``label`` pattern, checked before a file is ever written.
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+
+#: Bumped whenever the bytes an import or a mix writes change for the same
+#: inputs (the rewriter, the layout, the gap between units).
+IMPORT_VERSION = 1
+MIX_VERSION = 1
+#: The gap between assembled units inside an imported capture.
+IMPORT_GAP_US = 1_000_000
+#: Suffixes an import source directory's captures may have.
+IMPORT_SUFFIXES = (".pcap", ".cap")
+#: The committed rule classification that gives each expect row its proto:
+#: the same protocols the adapter's alerts pick from.
+DEFAULT_CLASSIFICATION = Path("rulesets/mmt-security.classification.yaml")
 
 #: Field order of a manifest entry, as it is written.
 ENTRY_FIELDS = (
@@ -98,6 +110,9 @@ MIN_FRAME_BYTES = HEADER_BYTES + 8
 #: The first timestamp, 2026-01-01T00:00:00Z, and the gap between packets.
 BASE_TIME = 1_767_225_600
 GAP_USEC = 1
+#: The first packet time of an assembled import or mix capture (the
+#: generated sets' own base — a corpus timeline always starts there).
+ASSEMBLED_BASE_US = BASE_TIME * 1_000_000
 #: UDP discard (RFC 863): no DPI engine parses its payload as an L7 protocol.
 DST_PORT = 9
 #: The destination port of --data-in-syn packets: the port mmt-security's own
@@ -696,6 +711,676 @@ def result_ref(entry: dict[str, Any]) -> dict[str, Any]:
             "ground_truth",
         )
     } | {"local_only": False}
+
+
+# --- pinned-commit imports and mixes (#82) ------------------------------------
+#
+# `mbench corpus import --from repo@commit:dir` assembles the captures of a
+# pinned-commit directory into one corpus pcap: each source capture is a
+# "unit", written back to back (IMPORT_GAP_US apart) in its own rewire
+# UnitSpace, so its 5-tuples cannot collide with another unit's, and the
+# expect rows it carries become the truth file's attacks, shifted and
+# remapped the same way. `--repeat N` repeats the whole assembly N times —
+# every pass its own spaces. `mbench corpus mix --base B --attacks A
+# --rate R` interleaves unit copies of the attacks capture (seeded order,
+# whole units until the attack packet share reaches the rate) into the
+# base's own timeline, and unions the two truth files.
+
+
+@dataclass(frozen=True)
+class _Unit:
+    """One source capture inside an assembled import."""
+
+    name: str  # the unit's name, unique across the import — the attack-id prefix
+    file: str  # the capture's name in the source directory
+    sha256: str  # sha256 of the source pcap bytes
+    packets: tuple[pcap.Packet, ...]
+    attacks: tuple[dict[str, Any], ...]  # expect rows on the source timeline
+
+
+@dataclass(frozen=True)
+class _Exclusion:
+    """A source capture the import skips, with the reason."""
+
+    capture: str
+    reason: str
+
+
+def _stem(file: str) -> str:
+    """A capture file's stem: ``15.nikto.pcap`` -> ``15.nikto``."""
+    return file.rsplit(".", 1)[0]
+
+
+def _sidecar_reason(sidecars: dict[str, str]) -> str | None:
+    """Why a capture with an ``.opt``/``.env`` sidecar cannot be imported.
+
+    The mmt-probe adapter drives the probe with a generated
+    ``mmt-probe.conf`` per campaign cell (``adapters.mmt_probe``): there is
+    no way to pass a capture its own environment variables, a ``-R``
+    reassembly flag or a ``-x`` rule mask, so the capture is excluded and
+    the reason recorded — exactly what mmt-security's Makefile documents
+    the sidecars for.
+    """
+    env = sidecars.get(".env")
+    if env is not None:
+        names = ", ".join(
+            sorted({line.split("=", 1)[0].strip() for line in env.splitlines() if "=" in line})
+        )
+        return (
+            f"needs environment variables ({names or env.strip()}), which the "
+            "probe adapter cannot pass to a run"
+        )
+    opt = sidecars.get(".opt")
+    if opt is not None:
+        flags = opt.split()
+        if "-R" in flags:
+            return (
+                "needs -R (IP defragmentation and TCP reassembly), which every "
+                "mmt-probe config profile leaves disabled"
+            )
+        if "-x" in flags:
+            mask = flags[flags.index("-x") + 1] if flags.index("-x") + 1 < len(flags) else ""
+            return (
+                f"needs -x {mask} (a per-capture rule mask), which the bench "
+                "cannot express: one ruleset applies to a whole campaign cell"
+            )
+        return f"needs .opt flags the adapter cannot express: {' '.join(flags)!r}"
+    return None
+
+
+def _classification_protocols(path: Path) -> dict[str, Sequence[str]]:
+    """rule id -> protocols, from the committed rule classification."""
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ManifestError(f"{path}: cannot read the classification: {exc}") from None
+    if not isinstance(data, dict) or not isinstance(data.get("rules"), list):
+        raise ManifestError(f"{path}: not a rule-classification file (no rules list)")
+    return {
+        str(rule["id"]): tuple(rule.get("protocols") or ())
+        for rule in data["rules"]
+        if isinstance(rule, dict) and "id" in rule
+    }
+
+
+def _source_units(
+    source: gitsrc.Source,
+    *,
+    expect_dir: str | None,
+    protocol_of: dict[str, Sequence[str]],
+    skip: Sequence[str],
+    taken: set[str],
+    seen: dict[str, str],
+) -> tuple[list[_Unit], list[_Exclusion]]:
+    """The units and exclusions of one ``--from`` directory.
+
+    A capture becomes a unit unless it is refused: a sidecar the adapter
+    cannot express, a non-pcap or non-Ethernet file, a missing or
+    unconvertible ``check/expect`` file, or an expect row naming a rule the
+    classification does not contain (the image cannot emit an alert for a
+    rule it does not carry, so the row cannot be checked truth).
+    """
+    from mbench import expect
+
+    names = gitsrc.ls_files(source, (*IMPORT_SUFFIXES, ".pcapng", ".opt", ".env"))
+    sidecars: dict[str, dict[str, str]] = {}
+    for name in names:
+        stem, _, suffix = name.rpartition(".")
+        if suffix in ("opt", "env") and stem:
+            try:
+                sidecars.setdefault(stem, {})["." + suffix] = gitsrc.read(source, name).decode(
+                    "utf-8", errors="replace"
+                )
+            except gitsrc.SourceError:
+                sidecars.setdefault(stem, {})["." + suffix] = ""
+    units: list[_Unit] = []
+    excluded: list[_Exclusion] = []
+    for name in names:
+        if name.lower().endswith(".pcapng"):
+            excluded.append(_Exclusion(name, "pcapng is not supported here (classic pcap only)"))
+            continue
+        if not name.lower().endswith(IMPORT_SUFFIXES):
+            continue  # the sidecars themselves
+        stem = _stem(name)
+        skip_hit = next((p for p in skip if re.search(p, name)), None)
+        if skip_hit is not None:
+            excluded.append(_Exclusion(name, f"skipped: matches --skip {skip_hit!r}"))
+            continue
+        reason = _sidecar_reason(sidecars.get(stem, {}))
+        if reason is not None:
+            excluded.append(_Exclusion(name, reason))
+            continue
+        raw = gitsrc.read(source, name)
+        unit_name = stem
+        k = 2
+        while unit_name in taken:
+            unit_name = f"{stem}~{k}"
+            k += 1
+        csv_raw = b""
+        if expect_dir is not None:
+            csv_name = f"{stem}.csv"
+            csv_src = gitsrc.Source(source.repo, source.commit, expect_dir)
+            if not gitsrc.exists(csv_src, csv_name):
+                excluded.append(_Exclusion(name, f"no check/expect file {csv_name!r}"))
+                continue
+            try:
+                csv_raw = gitsrc.read(csv_src, csv_name)
+                rows = expect.parse(csv_raw.decode("utf-8"))
+            except (gitsrc.SourceError, UnicodeDecodeError, expect.ExpectError) as exc:
+                excluded.append(_Exclusion(name, f"unreadable expect file: {exc}"))
+                continue
+        else:
+            rows = []
+        # The dedup key is the capture plus its expect file: the same bytes
+        # under a different check/expect is a different test, not a duplicate.
+        sha = hashlib.sha256(raw).hexdigest()
+        key = sha + ":" + hashlib.sha256(csv_raw).hexdigest()
+        if key in seen:
+            excluded.append(_Exclusion(name, f"the same test as {seen[key]}"))
+            continue
+        try:
+            linktype, packets = pcap.read_packets_bytes(raw, name)
+            if linktype != pcap.LINKTYPE_ETHERNET:
+                excluded.append(_Exclusion(name, f"link type {linktype}: only Ethernet imports"))
+                continue
+            if not packets:
+                excluded.append(_Exclusion(name, "an empty capture"))
+                continue
+            attacks = expect.to_attacks(
+                rows, unit=unit_name, packets=packets, protocol_of=protocol_of
+            )
+        except (pcap.CaptureError, expect.ExpectError) as exc:
+            excluded.append(_Exclusion(name, str(exc)))
+            continue
+        taken.add(unit_name)
+        seen[key] = f"{unit_name} ({name})"
+        units.append(_Unit(unit_name, name, sha, tuple(packets), tuple(attacks)))
+    return units, excluded
+
+
+def _place(
+    unit: _Unit,
+    unit_index: int,
+    first_ts_us: int,
+    placement_name: str,
+    seed: int,
+) -> tuple[list[pcap.Packet], list[dict[str, Any]]]:
+    """``unit``'s packets at ``first_ts_us`` in its own :class:`UnitSpace`,
+    and its attacks shifted and remapped to match."""
+    space = rewire.UnitSpace(unit_index, seed)
+    shift = first_ts_us - unit.packets[0].ts_us
+    out = [
+        pcap.Packet(
+            pkt.ts_us + shift,
+            pkt.wire_len,
+            rewire.rewrite_frame(pkt.data, space),
+        )
+        for pkt in unit.packets
+    ]
+    attacks = [
+        {
+            "id": f"{placement_name}:{a['rule_id']}:{a['n']}",
+            "start": (a["start_us"] + shift) / 1e6,
+            "end": (a["end_us"] + shift) / 1e6,
+            "src": space.map_addr(a["src"]),
+            "dst": space.map_addr(a["dst"]),
+            "proto": a["proto"],
+            "category": a["category"],
+            "description": a["description"],
+            "rule_ids": {"mmt-probe": [a["rule_id"]]},
+        }
+        for a in unit.attacks
+    ]
+    return out, attacks
+
+
+def _checked_label(manifest: dict[str, Any], label: str, kind: str) -> None:
+    """The label policy every corpus writer shares: a fresh label, or one
+    already owned by the same kind of command — an import never overwrites
+    a ``gen`` or a ``mix`` entry, and vice versa."""
+    if not LABEL_RE.fullmatch(label):
+        raise ValueError(f"{label!r}: labels must match {LABEL_RE.pattern}")
+    existing = find_entry(manifest, label)
+    if existing is None:
+        return
+    gen = existing.get("generator")
+    if gen is None or gen.get("kind") != kind:
+        raise ValueError(
+            f"{label}: the manifest uses this label for an entry that was not "
+            f"written by corpus {kind}"
+        )
+
+
+def import_entry(
+    manifest_path: Path,
+    label: str,
+    sources: Sequence[gitsrc.Source],
+    manifest: dict[str, Any],
+    *,
+    seed: int = 0,
+    repeat: int = 1,
+    expect_dir: str | None = None,
+    classification: Path | None = None,
+    skip: Sequence[str] = (),
+    licence: str,
+    description: str | None = None,
+) -> tuple[dict[str, Any], str]:
+    """Assemble the captures of the ``--from`` directories into ``label``'s
+    pcap and upsert it, with the expect-derived ground truth.
+
+    Returns the entry and ``generated`` or ``unchanged``. Everything is
+    decided and refused before the first capture byte is written — the same
+    contract :func:`gen_entry` keeps.
+    """
+    _checked_label(manifest, label, "import")
+    if not sources:
+        raise ValueError("at least one --from source is required")
+    if seed < 0:
+        raise ValueError("the seed must be >= 0")
+    if repeat < 1:
+        raise ValueError("--repeat must be >= 1")
+    for pattern in skip:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"--skip {pattern!r}: {exc}") from None
+    protocol_of: dict[str, Sequence[str]] = {}
+    if expect_dir is not None:
+        if len(sources) != 1:
+            raise ValueError("--expect applies to a single --from source")
+        if classification is None:
+            raise ValueError("--expect needs --classification (the rules the image carries)")
+        protocol_of = _classification_protocols(classification)
+    units: list[_Unit] = []
+    excluded: list[_Exclusion] = []
+    taken: set[str] = set()
+    seen: dict[str, str] = {}
+    for source in sources:
+        u, x = _source_units(
+            source,
+            expect_dir=expect_dir,
+            protocol_of=protocol_of,
+            skip=skip,
+            taken=taken,
+            seen=seen,
+        )
+        units.extend(u)
+        excluded.extend(x)
+    if not units:
+        raise ValueError(f"nothing to import: {len(excluded)} capture(s) excluded, none importable")
+    if repeat * len(units) > rewire.MAX_UNITS:
+        raise ValueError(
+            f"{repeat} x {len(units)} units need more than {rewire.MAX_UNITS} disjoint unit spaces"
+        )
+    packets: list[pcap.Packet] = []
+    attacks: list[dict[str, Any]] = []
+    placed: list[dict[str, Any]] = []
+    cursor = ASSEMBLED_BASE_US
+    for r in range(repeat):
+        for u_idx, unit in enumerate(units):
+            placement = unit.name if repeat == 1 else f"{unit.name}#r{r}"
+            out, rows = _place(unit, r * len(units) + u_idx, cursor, placement, seed)
+            packets.extend(out)
+            attacks.extend(rows)
+            placed.append(
+                {
+                    "name": placement,
+                    "capture": unit.file,
+                    "sha256": unit.sha256,
+                    "packets": len(unit.packets),
+                    "start": out[0].ts_us / 1e6,
+                    "end": out[-1].ts_us / 1e6,
+                }
+            )
+            cursor = out[-1].ts_us + IMPORT_GAP_US
+    out_file = manifest_path.parent / DATA_DIR / f"{label}.pcap"
+    truth_rel = f"{DATA_DIR}/{label}.truth.json" if attacks else None
+    provenance: dict[str, Any] = {
+        "source": "imported: "
+        + ", ".join(dict.fromkeys(s.describe() for s in sources))
+        + f" (repeat {repeat})",
+        "licence": licence,
+        "ground_truth": truth_rel,
+        "local_only": False,
+        "generator": {
+            "kind": "import",
+            "version": IMPORT_VERSION,
+            "seed": seed,
+            "repeat": repeat,
+            "gap_us": IMPORT_GAP_US,
+            "skip": list(skip),
+            "sources": [
+                {"repo": s.name, "commit": s.commit, "path": s.path}
+                | ({"expect": expect_dir} if expect_dir is not None else {})
+                for s in sources
+            ],
+            "units": placed,
+            "excluded": [{"capture": x.capture, "reason": x.reason} for x in excluded],
+        },
+    }
+    if description is not None:
+        provenance["description"] = description
+    planned = ordered(
+        {
+            "label": label,
+            "path": f"{DATA_DIR}/{label}.pcap",
+            "sha256": "0" * 64,
+            "size_bytes": 24,
+            "packets": len(packets),
+            "avg_packet_bytes": 0.0,
+        }
+        | provenance
+    )
+    simulated = {**manifest, "entries": [*manifest.get("entries", [])]}
+    upsert(simulated, planned)
+    from mbench import validate
+
+    problems = validate.manifest_errors(simulated)
+    if problems:
+        raise ManifestError(
+            f"{manifest_path}: refusing to write an INVALID manifest ({len(problems)} problems)",
+            problems,
+        )
+    pcap.write_packets(out_file, packets)
+    entry = entry_from_file(manifest_path, out_file, label=label, **provenance)
+    truth_path = manifest_path.parent / DATA_DIR / f"{label}.truth.json"
+    if attacks:
+        _write_truth(
+            truth_path,
+            {
+                "schema_version": 1,
+                "pcap_sha256": entry["sha256"],
+                "source": "check/expect rows converted by mbench corpus import",
+                "attacks": attacks,
+            },
+        )
+    else:
+        truth_path.unlink(missing_ok=True)
+    outcome = upsert(manifest, entry)
+    checked_save(manifest_path, manifest)
+    return entry, "unchanged" if outcome == "unchanged" else "generated"
+
+
+def _corpus_units(entry: dict[str, Any], packets: Sequence[pcap.Packet]) -> list[_Unit]:
+    """An attack corpus entry's units, sliced by the recorded packet counts.
+
+    An imported entry records each unit's packet count, so slicing the
+    capture reconstructs exactly the units that were assembled. Any other
+    entry is a single unit the label names — a mix can only inject it whole.
+    """
+    gen = entry.get("generator") or {}
+    records = gen.get("units") if gen.get("kind") == "import" else None
+    if not records:
+        if not packets:
+            raise ValueError(f"{entry['label']}: the capture is empty")
+        return [
+            _Unit(
+                str(entry["label"]),
+                str(entry["path"]),
+                str(entry["sha256"]),
+                tuple(packets),
+                (),
+            )
+        ]
+    if sum(u["packets"] for u in records) != len(packets):
+        raise ValueError(
+            f"{entry['label']}: generator.units counts "
+            f"{sum(u['packets'] for u in records)} packets, the capture has {len(packets)}"
+        )
+    units = []
+    pos = 0
+    for record in records:
+        n = record["packets"]
+        units.append(
+            _Unit(
+                record["name"],
+                record["capture"],
+                record["sha256"],
+                tuple(packets[pos : pos + n]),
+                (),
+            )
+        )
+        pos += n
+    return units
+
+
+def _shuffle(order: list[int], stream: _Stream) -> list[int]:
+    """A Fisher-Yates shuffle of ``order`` drawing on ``stream``."""
+    out = list(order)
+    for i in range(len(out) - 1, 0, -1):
+        j = stream.uint(4) % (i + 1)
+        out[i], out[j] = out[j], out[i]
+    return out
+
+
+def _frame_ips(data: bytes) -> tuple[int, int] | None:
+    """A frame's (src, dst) addresses as integers, for the collision check."""
+    endpoints = rewire.l3_endpoints(data)
+    if endpoints is None:
+        return None
+    return (int(ipaddress.ip_address(endpoints[0])), int(ipaddress.ip_address(endpoints[1])))
+
+
+def _endpoint_text(net: Any) -> str:
+    """A truth endpoint as written: the plain address for a /32 or /128."""
+    return str(net.network_address) if net.num_addresses == 1 else str(net)
+
+
+def mix_entry(
+    manifest_path: Path,
+    label: str,
+    base_label: str,
+    attacks_label: str,
+    rate: float,
+    manifest: dict[str, Any],
+    *,
+    seed: int = 0,
+    description: str | None = None,
+) -> tuple[dict[str, Any], str]:
+    """Interleave attack units into ``base``'s timeline as ``label``'s pcap.
+
+    ``rate`` is the attack packet share ``attacks/(base+attacks)``; whole
+    units are injected in a seeded order until the share reaches it (one
+    unit may overshoot it: a unit is never cut mid-attack). Every injected
+    copy lands in its own UnitSpace — checked disjoint from the base's
+    addresses — at a seeded offset inside the base window, and the truth is
+    the union of both files'. Returns the entry and the upsert outcome.
+    """
+    _checked_label(manifest, label, "mix")
+    if not 0 < rate < 0.5:
+        raise ValueError("--rate must be a packet share in (0, 0.5)")
+    if seed < 0:
+        raise ValueError("the seed must be >= 0")
+    base_entry = find_entry(manifest, base_label)
+    if base_entry is None:
+        raise ValueError(f"--base: no manifest entry for {base_label!r}")
+    atk_entry = find_entry(manifest, attacks_label)
+    if atk_entry is None:
+        raise ValueError(f"--attacks: no manifest entry for {attacks_label!r}")
+    if not atk_entry.get("ground_truth"):
+        raise ValueError(f"--attacks {attacks_label!r}: the entry has no ground truth")
+    from mbench import truth
+
+    base_pk = manifest_path.parent / str(base_entry["path"])
+    atk_pk = manifest_path.parent / str(atk_entry["path"])
+    base_link, base_packets = pcap.read_packets(base_pk)
+    atk_link, atk_packets = pcap.read_packets(atk_pk)
+    if base_link != pcap.LINKTYPE_ETHERNET or atk_link != pcap.LINKTYPE_ETHERNET:
+        raise ValueError("mix needs Ethernet captures on both sides")
+    if not base_packets or not atk_packets:
+        raise ValueError("mix needs non-empty captures on both sides")
+    units = _corpus_units(atk_entry, atk_packets)
+    base_ips = {ip for pkt in base_packets for ip in (_frame_ips(pkt.data) or ())}
+    if any(0xF0000000 <= ip <= 0xFFFFFFFF for ip in base_ips):
+        raise ValueError(
+            f"--base {base_label!r} uses the reserved 240.0.0.0/4 range the "
+            "rewriter maps into — a mix cannot separate injected tuples"
+        )
+    target = round(rate * len(base_packets) / (1 - rate))
+    stream = _Stream(f"mbench corpus mix v{MIX_VERSION} {seed}".encode())
+    gt = truth.load(manifest_path.parent / str(atk_entry["ground_truth"]))
+    unit_attacks: dict[str, list[dict[str, Any]]] = {u.name: [] for u in units}
+    for attack in gt.attacks:
+        named = attack.id.split(":", 1)[0]
+        unit = next((u for u in units if u.name == named), None)
+        if unit is None:
+            window = (attack.start * 1e6, attack.end * 1e6)
+            unit = next(
+                (
+                    u
+                    for u in units
+                    if u.packets[0].ts_us <= window[0] and window[1] <= u.packets[-1].ts_us
+                ),
+                None,
+            )
+        if unit is None:
+            raise ValueError(
+                f"{attacks_label}: attack {attack.id!r} belongs to no unit — "
+                "the corpus cannot be mixed"
+            )
+        unit_attacks[unit.name].append(
+            {
+                "orig_id": attack.id,
+                "start": attack.start,
+                "end": attack.end,
+                "src": _endpoint_text(attack.src),
+                "dst": _endpoint_text(attack.dst),
+                "proto": attack.proto,
+                "category": attack.category,
+                "description": attack.description,
+                "rule_ids": dict(attack.rule_ids),
+            }
+        )
+    injected: list[pcap.Packet] = []
+    attacks_out: list[dict[str, Any]] = []
+    id_count: dict[str, int] = {}
+    b0, b1 = base_packets[0].ts_us, base_packets[-1].ts_us
+    span = b1 - b0
+    injected_packets = 0
+    copies: list[dict[str, Any]] = []
+    pass_no = 0
+    while injected_packets < target:
+        order = _shuffle(list(range(len(units))), stream)
+        for pos in order:
+            if injected_packets >= target:
+                break
+            unit = units[pos]
+            m = len(copies)
+            if m >= rewire.MAX_UNITS:
+                raise ValueError(
+                    f"the mix needs more than {rewire.MAX_UNITS} unit copies "
+                    "for this rate — raise the base size instead"
+                )
+            space = rewire.UnitSpace(m, seed)
+            unit_span = unit.packets[-1].ts_us - unit.packets[0].ts_us
+            frac = stream.uint(4) / 0xFFFFFFFF
+            anchor = b0 + int(frac * max(0, span - unit_span))
+            shift = anchor - unit.packets[0].ts_us
+            for pkt in unit.packets:
+                injected.append(
+                    pcap.Packet(
+                        pkt.ts_us + shift, pkt.wire_len, rewire.rewrite_frame(pkt.data, space)
+                    )
+                )
+            for a in unit_attacks[unit.name]:
+                k = id_count.get(a["orig_id"], 0)
+                id_count[a["orig_id"]] = k + 1
+                attack_id = a["orig_id"] if k == 0 else f"{a['orig_id']}#{k + 1}"
+                row = {
+                    "id": attack_id,
+                    "start": a["start"] + shift / 1e6,
+                    "end": a["end"] + shift / 1e6,
+                    "src": space.map_addr(a["src"]),
+                    "dst": space.map_addr(a["dst"]),
+                    "category": a["category"],
+                    "description": a["description"],
+                }
+                if a["proto"] is not None:
+                    row["proto"] = a["proto"]
+                if a["rule_ids"]:
+                    row["rule_ids"] = {tool: sorted(ids) for tool, ids in a["rule_ids"].items()}
+                attacks_out.append(row)
+            copies.append({"unit": unit.name, "pass": pass_no, "packets": len(unit.packets)})
+            injected_packets += len(unit.packets)
+        pass_no += 1
+    merged = base_packets + injected
+    merged.sort(key=lambda pkt: pkt.ts_us)
+    attacks_rows: list[dict[str, Any]] = []
+    if base_entry.get("ground_truth"):
+        base_gt = truth.load(manifest_path.parent / str(base_entry["ground_truth"]))
+        for base_attack in base_gt.attacks:
+            base_row: dict[str, Any] = {
+                "id": base_attack.id,
+                "start": base_attack.start,
+                "end": base_attack.end,
+                "src": _endpoint_text(base_attack.src),
+                "dst": _endpoint_text(base_attack.dst),
+            }
+            for key in ("proto", "category", "description"):
+                if getattr(base_attack, key):
+                    base_row[key] = getattr(base_attack, key)
+            if base_attack.rule_ids:
+                base_row["rule_ids"] = {k: sorted(ids) for k, ids in base_attack.rule_ids.items()}
+            attacks_rows.append(base_row)
+    attacks_rows.extend(attacks_out)
+    out_file = manifest_path.parent / DATA_DIR / f"{label}.pcap"
+    local_only = bool(base_entry.get("local_only")) or bool(atk_entry.get("local_only"))
+    licences = {str(base_entry["licence"]), str(atk_entry["licence"])}
+    provenance: dict[str, Any] = {
+        "source": f"mixed: mbench corpus mix --base {base_label} --attacks "
+        f"{attacks_label} --rate {rate:g} --seed {seed}",
+        "licence": next(iter(licences)) if len(licences) == 1 else "+".join(sorted(licences)),
+        "ground_truth": f"{DATA_DIR}/{label}.truth.json",
+        "local_only": local_only,
+        "generator": {
+            "kind": "mix",
+            "version": MIX_VERSION,
+            "seed": seed,
+            "base": {"label": base_label, "sha256": base_entry["sha256"]},
+            "attacks": {"label": attacks_label, "sha256": atk_entry["sha256"]},
+            "rate": rate,
+            "attack_packets": injected_packets,
+            "units": copies,
+        },
+    }
+    if description is not None:
+        provenance["description"] = description
+    planned = ordered(
+        {
+            "label": label,
+            "path": f"{DATA_DIR}/{label}.pcap",
+            "sha256": "0" * 64,
+            "size_bytes": 24,
+            "packets": len(merged),
+            "avg_packet_bytes": 0.0,
+        }
+        | provenance
+    )
+    simulated = {**manifest, "entries": [*manifest.get("entries", [])]}
+    upsert(simulated, planned)
+    from mbench import validate
+
+    problems = validate.manifest_errors(simulated)
+    if problems:
+        raise ManifestError(
+            f"{manifest_path}: refusing to write an INVALID manifest ({len(problems)} problems)",
+            problems,
+        )
+    pcap.write_packets(out_file, merged)
+    entry = entry_from_file(manifest_path, out_file, label=label, **provenance)
+    _write_truth(
+        manifest_path.parent / DATA_DIR / f"{label}.truth.json",
+        {
+            "schema_version": 1,
+            "pcap_sha256": entry["sha256"],
+            "source": f"the union of {base_label!r} and {attacks_label!r} truth, "
+            "shifted and remapped by mbench corpus mix",
+            "attacks": attacks_rows,
+        },
+    )
+    outcome = upsert(manifest, entry)
+    checked_save(manifest_path, manifest)
+    return entry, "unchanged" if outcome == "unchanged" else "generated"
 
 
 # --- the sha256 check --------------------------------------------------------

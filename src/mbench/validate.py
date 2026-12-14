@@ -193,7 +193,7 @@ def manifest_errors(manifest: Any) -> list[str]:
                     f"entries[{i}].{key}: duplicate {entry[key]!r} (also entries[{seen}])"
                 )
         gen = entry.get("generator")
-        if gen is not None:
+        if isinstance(gen, dict) and "set" in gen:
             for key, expected in (
                 ("packets", gen["packets"]),
                 ("avg_packet_bytes", gen["frame_bytes"]),
@@ -203,6 +203,20 @@ def manifest_errors(manifest: Any) -> list[str]:
                         f"entries[{i}].{key}: {entry[key]} "
                         f"does not match its generator ({expected})"
                     )
+        if isinstance(gen, dict) and gen.get("kind") == "import":
+            expected_packets = sum(unit["packets"] for unit in gen["units"])
+            if entry["packets"] != expected_packets:
+                errors.append(
+                    f"entries[{i}].packets: {entry['packets']} does not match "
+                    f"its generator's units ({expected_packets})"
+                )
+        if isinstance(gen, dict) and gen.get("kind") == "mix":
+            unit_packets = sum(unit["packets"] for unit in gen["units"])
+            if gen["attack_packets"] != unit_packets:
+                errors.append(
+                    f"entries[{i}].generator.attack_packets: "
+                    f"{gen['attack_packets']} does not match its units ({unit_packets})"
+                )
     return errors
 
 

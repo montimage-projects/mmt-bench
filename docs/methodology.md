@@ -289,6 +289,51 @@ Then, for one run:
 The run's JSON keeps the alert count per attack, so a report can show which
 attacks a tool missed.
 
+### Imported and mixed truth (#82)
+
+`mbench corpus import --expect` turns mmt-security's `check/expect/<name>.csv`
+into the entry's truth file. The CSV columns relied on are those the
+`Makefile`'s `_check.%` recipe diffs verbatim at `129ce57c` — `cut -d, -f5-`
+of both expect and produced output — i.e. each row is
+`probe_id,0,"",<ts>,<rule_id>,"<verdict>","<type>","<description>",{trace}`:
+field 5 (1-based) is the rule id the engine reports, the verdict is one of
+`detected`, `respected`, `not_respected` (`doc/verdict.md` at the same
+commit gives the enum), and the trace JSON holds the events with each
+event's `timestamp`, its `counter` (the packet's 1-based `packet_id` in the
+capture) and its `attributes` (`proto.att` pairs).
+
+- One truth attack per expect row. `id` is `<unit>:<rule_id>:<n>` — the
+  unit the capture became, the rule, and the row's 1-based number inside
+  the unit — `start`/`end` are the earliest and latest event timestamps,
+  `category`/`description` pass through; a non-`detected` verdict is kept
+  in the description as `[<verdict>] …` so the expectation is documented,
+  while the row is still scored like any other attack.
+- `src`/`dst` are the first `ip.src`/`ip.dst` (or `arp.ar_sip`/`ar_tip`)
+  attributes in trace order; when a row carries none, `counter` resolves
+  the endpoints from that packet's bytes. Both are then rewritten with the
+  unit's packets, so the truth describes the corpus pcap, not the source
+  one.
+- `proto` comes from the committed rule classification
+  (`rulesets/mmt-security.classification.yaml`, `id → protocols`, picked in
+  plan-§B7 order), the same list the adapter trusts; a row naming a rule
+  the classification does not know makes the capture unimportable — the
+  image cannot emit an alert for a rule it does not carry, so the row
+  cannot be checked truth.
+- `rule_ids` is `{"mmt-probe": [<rule_id>]}` — expected output of the
+  named tool, never binding on others, as above.
+
+`mbench corpus mix` unions the base's and the attacks corpus's truth files:
+base rows pass through unchanged, each injected unit copy shifts and remaps
+its rows with its packets, and a repeated attack id gets a `#k` suffix.
+`--repeat N` likewise re-times and re-ids each pass (`<unit>#r<k>:<rule>:<n>`).
+
+One consequence for scoring runs on such an entry: captures holding
+un-reassembled IP fragments make the probe's session and protocol reports
+under-count the pass total (B2 marks the run `invalid`), because the
+proven config leaves `enable-ip-defragmentation` off — the same packets
+are still security-checked, so truth and detection scoring stay correct
+(corpus/README.md lists the affected units).
+
 ## The P1 headline (issue #10)
 
 The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in

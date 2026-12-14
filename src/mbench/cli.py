@@ -322,6 +322,97 @@ def _configure_corpus(p: argparse.ArgumentParser) -> None:
         metavar="PATH",
         help=f"default: {corpus.DEFAULT_MANIFEST}",
     )
+    imp = actions.add_parser(
+        "import",
+        help="assemble a pinned-commit capture directory into a corpus entry",
+        description="Assemble every importable capture of <repo>@<commit>:<dir> "
+        "into one corpus pcap, byte-for-byte deterministic: each source capture "
+        "is a unit in its own remapped address space, back to back, and "
+        "--repeat replays the whole assembly. With --expect, mmt-security "
+        "check/expect rows become the ground truth. Sources are read through "
+        "the pinned commit only — never the working tree; a missing commit or "
+        "path, or a capture whose .opt/.env sidecar the adapter cannot "
+        "express, is refused or excluded and recorded in the manifest.",
+    )
+    imp.add_argument(
+        "--from",
+        dest="sources",
+        action="append",
+        required=True,
+        metavar="REPO@COMMIT:DIR",
+        help="a source directory at a pinned commit (repeatable)",
+    )
+    imp.add_argument("--label", required=True, metavar="NAME", help="manifest label")
+    imp.add_argument(
+        "--licence",
+        required=True,
+        metavar="ID",
+        help="SPDX id or licence name of the imported captures",
+    )
+    imp.add_argument(
+        "--expect",
+        default=None,
+        metavar="DIR",
+        help="the check/expect directory, in the same commit (one --from only)",
+    )
+    imp.add_argument(
+        "--classification",
+        type=Path,
+        default=corpus.DEFAULT_CLASSIFICATION,
+        metavar="PATH",
+        help=f"rule classification for truth protos (default: {corpus.DEFAULT_CLASSIFICATION})",
+    )
+    imp.add_argument(
+        "--skip",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="exclude captures whose name matches (repeatable; recorded)",
+    )
+    imp.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        metavar="N",
+        help="repeat the whole assembly N times, each pass in its own spaces (default: 1)",
+    )
+    imp.add_argument("--seed", type=int, default=0, metavar="N", help="default: 0")
+    imp.add_argument("--description", default=None, metavar="TEXT")
+    imp.add_argument(
+        "--manifest",
+        type=Path,
+        default=corpus.DEFAULT_MANIFEST,
+        metavar="PATH",
+        help=f"default: {corpus.DEFAULT_MANIFEST}",
+    )
+    mix = actions.add_parser(
+        "mix",
+        help="inject a corpus's attack units into a base capture's timeline",
+        description="Interleave whole attack units of --attacks into --base's "
+        "timeline at a packet share of --rate, byte-for-byte deterministic: "
+        "seeded unit order, each copy in its own remapped address space, "
+        "truth unioned. The --base label takes any manifest entry.",
+    )
+    mix.add_argument("--base", required=True, metavar="LABEL", help="the benign corpus entry")
+    mix.add_argument(
+        "--attacks", required=True, metavar="LABEL", help="the attacks corpus entry (needs truth)"
+    )
+    mix.add_argument(
+        "--rate",
+        required=True,
+        metavar="RATE",
+        help="attack packet share: 0.1%%, 1%% or 10%% (a percent or a fraction)",
+    )
+    mix.add_argument("--label", required=True, metavar="NAME", help="manifest label")
+    mix.add_argument("--seed", type=int, default=0, metavar="N", help="default: 0")
+    mix.add_argument("--description", default=None, metavar="TEXT")
+    mix.add_argument(
+        "--manifest",
+        type=Path,
+        default=corpus.DEFAULT_MANIFEST,
+        metavar="PATH",
+        help=f"default: {corpus.DEFAULT_MANIFEST}",
+    )
     p.set_defaults(corpus_help=p.format_help)
 
 
@@ -447,6 +538,98 @@ def _corpus_check(ns: argparse.Namespace) -> int:
     return EXIT_INVALID if bad else EXIT_OK
 
 
+def _corpus_import(ns: argparse.Namespace) -> int:
+    from mbench import corpus, gitsrc
+
+    try:
+        sources = [gitsrc.parse(spec) for spec in ns.sources]
+    except gitsrc.SourceError as exc:
+        print(f"mbench corpus import: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    manifest, status = _load_manifest(ns.manifest, "import")
+    if manifest is None:
+        return status
+    try:
+        entry, outcome = corpus.import_entry(
+            ns.manifest,
+            ns.label,
+            sources,
+            manifest,
+            seed=ns.seed,
+            repeat=ns.repeat,
+            expect_dir=ns.expect,
+            classification=ns.classification,
+            skip=ns.skip,
+            licence=ns.licence,
+            description=ns.description,
+        )
+    except corpus.ManifestError as exc:
+        print(f"mbench corpus import: {exc}", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except (OSError, ValueError, gitsrc.SourceError) as exc:
+        print(f"mbench corpus import: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    gen = entry["generator"]
+    excluded = gen["excluded"]
+    for x in excluded:
+        print(f"  excluded {x['capture']}: {x['reason']}")
+    print(
+        f"{entry['path']}: {outcome} ({len(gen['units'])} units, "
+        f"{entry['packets']} packets, sha256 {entry['sha256']})"
+    )
+    if excluded:
+        print(f"{len(excluded)} capture(s) excluded (recorded in the manifest)")
+    return EXIT_OK
+
+
+def _parse_rate(text: str) -> float:
+    """``--rate`` as a fraction: ``1%`` -> 0.01, ``0.01`` -> 0.01."""
+    t = text.strip()
+    try:
+        return float(t[:-1]) / 100 if t.endswith("%") else float(t)
+    except ValueError:
+        raise ValueError(f"--rate: not a percent or a fraction: {text!r}") from None
+
+
+def _corpus_mix(ns: argparse.Namespace) -> int:
+    from mbench import corpus
+
+    try:
+        rate = _parse_rate(ns.rate)
+    except ValueError as exc:
+        print(f"mbench corpus mix: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    manifest, status = _load_manifest(ns.manifest, "mix")
+    if manifest is None:
+        return status
+    try:
+        entry, outcome = corpus.mix_entry(
+            ns.manifest,
+            ns.label,
+            ns.base,
+            ns.attacks,
+            rate,
+            manifest,
+            seed=ns.seed,
+            description=ns.description,
+        )
+    except corpus.ManifestError as exc:
+        print(f"mbench corpus mix: {exc}", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except (OSError, ValueError) as exc:
+        print(f"mbench corpus mix: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    print(
+        f"{entry['path']}: {outcome} ({entry['packets']} packets, "
+        f"{entry['generator']['attack_packets']} attack, sha256 {entry['sha256']})"
+    )
+    return EXIT_OK
+
+
 def _run_corpus(ns: argparse.Namespace) -> int:
     if ns.action == "gen":
         return _corpus_gen(ns)
@@ -454,6 +637,10 @@ def _run_corpus(ns: argparse.Namespace) -> int:
         return _corpus_add(ns)
     if ns.action == "check":
         return _corpus_check(ns)
+    if ns.action == "import":
+        return _corpus_import(ns)
+    if ns.action == "mix":
+        return _corpus_mix(ns)
     print(ns.corpus_help(), file=sys.stderr)
     return EXIT_USAGE
 

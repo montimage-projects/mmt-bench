@@ -72,21 +72,141 @@
         },
         "description": {"type": "string", "minLength": 1},
         "generator": {
-          "description": "For a set written by mbench corpus gen: the parameters that regenerate it byte for byte.",
+          "description": "The parameters that regenerate the capture byte for byte: corpus gen's set, corpus import's pinned sources and units, or corpus mix's base, attacks and rate.",
+          "oneOf": [
+            {"$ref": "#/$defs/generator_gen"},
+            {"$ref": "#/$defs/generator_import"},
+            {"$ref": "#/$defs/generator_mix"}
+          ]
+        }
+      }
+    },
+    "generator_gen": {
+      "description": "For a set written by mbench corpus gen: the parameters that regenerate it byte for byte.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["set", "version", "seed", "packets", "flows", "frame_bytes"],
+      "properties": {
+        "set": {"enum": ["c-small", "c-large"]},
+        "version": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer", "minimum": 0},
+        "packets": {"type": "integer", "minimum": 1},
+        "flows": {"type": "integer", "minimum": 1},
+        "frame_bytes": {"type": "integer", "minimum": 50},
+        "data_in_syn": {
+          "description": "How many leading packets are TCP SYN carrying payload (the mmt-security rule-13 trigger); present only when non-zero.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "generator_import": {
+      "description": "For a capture assembled by mbench corpus import from pinned commits: the sources, the units and the captures refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "seed", "repeat", "gap_us", "sources", "units", "excluded"],
+      "properties": {
+        "kind": {"const": "import"},
+        "version": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer", "minimum": 0},
+        "repeat": {"type": "integer", "minimum": 1},
+        "gap_us": {"type": "integer", "minimum": 0},
+        "skip": {
+          "description": "The --skip regexes applied to capture names — each match is excluded and recorded.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repo", "commit", "path"],
+            "properties": {
+              "repo": {"type": "string", "minLength": 1},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+              "path": {"type": "string"},
+              "expect": {"type": "string"}
+            }
+          }
+        },
+        "units": {
+          "description": "The assembled units, in write order — a mix slices the capture back along their packet counts.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "capture", "sha256", "packets", "start", "end"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "capture": {"type": "string", "minLength": 1},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "packets": {"type": "integer", "minimum": 1},
+              "start": {"type": "number", "minimum": 0},
+              "end": {"type": "number", "minimum": 0}
+            }
+          }
+        },
+        "excluded": {
+          "description": "The source captures the import refused, each with its reason (a sidecar the adapter cannot express, a non-Ethernet file, a missing or unconvertible expect).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capture", "reason"],
+            "properties": {
+              "capture": {"type": "string", "minLength": 1},
+              "reason": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "generator_mix": {
+      "description": "For a capture built by mbench corpus mix: the base and attacks entries it combines, the rate and the seeded unit copies.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "seed", "base", "attacks", "rate", "attack_packets", "units"],
+      "properties": {
+        "kind": {"const": "mix"},
+        "version": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer", "minimum": 0},
+        "base": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["set", "version", "seed", "packets", "flows", "frame_bytes"],
+          "required": ["label", "sha256"],
           "properties": {
-            "set": {"enum": ["c-small", "c-large"]},
-            "version": {"type": "integer", "minimum": 1},
-            "seed": {"type": "integer", "minimum": 0},
-            "packets": {"type": "integer", "minimum": 1},
-            "flows": {"type": "integer", "minimum": 1},
-            "frame_bytes": {"type": "integer", "minimum": 50},
-            "data_in_syn": {
-              "description": "How many leading packets are TCP SYN carrying payload (the mmt-security rule-13 trigger); present only when non-zero.",
-              "type": "integer",
-              "minimum": 1
+            "label": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "attacks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "sha256"],
+          "properties": {
+            "label": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "rate": {
+          "description": "The attack packet share attacks/(base+attacks) the mix aimed at.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 0.5
+        },
+        "attack_packets": {"type": "integer", "minimum": 1},
+        "units": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "pass", "packets"],
+            "properties": {
+              "unit": {"type": "string", "minLength": 1},
+              "pass": {"type": "integer", "minimum": 0},
+              "packets": {"type": "integer", "minimum": 1}
             }
           }
         }
