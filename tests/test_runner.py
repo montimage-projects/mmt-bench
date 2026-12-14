@@ -949,17 +949,16 @@ def test_quiet_host_refuses_while_a_model_server_process_runs(
     assert not (tmp_path / "results").exists()
 
 
-def test_quiet_host_refuses_when_the_required_unit_is_not_loaded(
+def test_quiet_host_does_not_refuse_when_a_listed_unit_is_not_loaded(
     tmp_path: Path, fake_tool: None
 ) -> None:
-    # qwen4-llamacpp.service absent entirely: the gate fails closed — it
-    # cannot prove the model server is down.
+    # qwen4-llamacpp.service absent entirely: not loaded is not running —
+    # no required tier, so the gate passes and the run proceeds (F3; the
+    # campaign then works on hosts without the llama.cpp unit).
     campaign = _campaign(tmp_path, campaign_doc([{"label": "x"}], quiet_host=True))
     source = quiet_source({"qwen4-llamacpp.service": None})
-    with pytest.raises(runner.QuietHostError) as caught:
-        _run(campaign, tmp_path, model_source=source)
-    assert any("qwen4-llamacpp.service" in p and "not loaded" in p for p in caught.value.problems)
-    assert not (tmp_path / "results").exists()
+    outcome = _run(campaign, tmp_path, model_source=source)
+    assert outcome.valid == 1
 
 
 def test_quiet_host_allow_excuses_a_unit_and_records_it(tmp_path: Path, fake_tool: None) -> None:
@@ -1003,7 +1002,14 @@ def test_quiet_host_allow_excuses_a_process_and_records_it(tmp_path: Path, fake_
     assert host_record["noise"]["quiet_host"] == {
         "allow": ["llama-server"],
         "excused_units": [],
-        "excused_processes": [{"pid": 4242, "comm": "llama-server", "pattern": "llama-server"}],
+        "excused_processes": [
+            {
+                "pid": 4242,
+                "comm": "llama-server",
+                "pattern": "llama-server",
+                "patterns": ["llama-server"],
+            }
+        ],
     }
 
 

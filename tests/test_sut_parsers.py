@@ -352,22 +352,29 @@ def test_parse_nvidia_compute_apps_reads_pid_and_mib() -> None:
 
 def test_match_model_process_by_comm() -> None:
     patterns = sut.MODEL_SERVER_PATTERNS
-    assert sut.match_model_process("llama-server", [], patterns) == "llama-server"
-    assert sut.match_model_process("ollama", [], patterns) == "ollama"
-    assert sut.match_model_process("VLLM::EngineCore", [], patterns) == "VLLM::EngineCore"
+    assert sut.match_model_process("llama-server", [], patterns) == ["llama-server"]
+    assert sut.match_model_process("ollama", [], patterns) == ["ollama"]
+    assert sut.match_model_process("VLLM::EngineCore", [], patterns) == ["VLLM::EngineCore"]
     # the kernel's 15-char comm truncation still names its pattern
-    assert sut.match_model_process("VLLM::EngineCor", [], patterns) == "VLLM::EngineCore"
-    assert sut.match_model_process("bash", [], patterns) is None
+    assert sut.match_model_process("VLLM::EngineCor", [], patterns) == ["VLLM::EngineCore"]
+    assert sut.match_model_process("bash", [], patterns) == []
 
 
 def test_match_model_process_by_cmdline_token() -> None:
     patterns = sut.MODEL_SERVER_PATTERNS
     # the comm of a wrapped server is generic — the cmdline names it
-    assert (
-        sut.match_model_process("python3", ["python3", "/opt/tabbyAPI/main.py"], patterns)
-        == "tabbyAPI"
-    )
-    assert sut.match_model_process("python3", ["/usr/bin/vllm", "serve"], patterns) == "vllm"
+    assert sut.match_model_process("python3", ["python3", "/opt/tabbyAPI/main.py"], patterns) == [
+        "tabbyAPI"
+    ]
+    assert sut.match_model_process("python3", ["/usr/bin/vllm", "serve"], patterns) == ["vllm"]
     # the ollama runner keeps its own name
-    assert sut.match_model_process("ollama_llama_server", [], patterns) == "ollama"
-    assert sut.match_model_process("python3", ["python3", "train.py"], patterns) is None
+    assert sut.match_model_process("ollama_llama_server", [], patterns) == ["ollama"]
+    assert sut.match_model_process("python3", ["python3", "train.py"], patterns) == []
+
+
+def test_match_model_process_names_every_pattern_it_hits() -> None:
+    patterns = sut.MODEL_SERVER_PATTERNS
+    # a vllm process inside a path also named tabbyAPI hits both — the
+    # record must carry all of them, in pattern order
+    hits = sut.match_model_process("vllm", ["/opt/tabbyAPI/serve.py"], patterns)
+    assert hits == ["vllm", "tabbyAPI"]

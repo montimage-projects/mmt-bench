@@ -108,9 +108,11 @@ class Campaign:
     #: record — default :data:`mbench.sut.MODEL_UNITS`; ``[]`` watches no
     #: unit (the gate then only watches processes).
     model_units: tuple[str, ...] = sut.MODEL_UNITS
-    #: The ``quiet_host_allow`` of the file (#78): unit or process names
-    #: the quiet-host gate excuses — recorded under ``noise.quiet_host``
-    #: and warned about, never silent. Default ``()``.
+    #: The ``quiet_host_allow`` of the file (#78): unit names or matched
+    #: patterns the quiet-host gate excuses — a process is excused only
+    #: when every pattern it matched is allowed; a bare comm never
+    #: excuses. Recorded under ``noise.quiet_host`` and warned about,
+    #: never silent. Default ``()``.
     quiet_host_allow: tuple[str, ...] = ()
 
     def meta(self) -> dict[str, Any]:

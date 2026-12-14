@@ -180,11 +180,12 @@ def _check_model_gate(
     """The quiet-host model gate (#78), before any pause, staging or container.
 
     Refuses — raises :class:`QuietHostError` — while a listed model unit is
-    active, a required unit is not loaded, a unit or the process list
-    cannot be read, or a model-server process runs. A ``quiet_host_allow``
-    name excuses its finding instead: warned about, recorded by the caller
-    under ``noise.quiet_host``, never silent. A non-quiet campaign never
-    reaches here — it records the same fields, without refusing.
+    active, a unit or the process list cannot be read, or a model-server
+    process runs (name patterns plus the GPU-context rule). A
+    ``quiet_host_allow`` name — a unit or a matched pattern — excuses its
+    finding instead: warned about, recorded by the caller under
+    ``noise.quiet_host``, never silent. A non-quiet campaign never reaches
+    here — it records the same fields, without refusing.
     """
     collector = sut.Collector(
         source if source is not None else hostsrc.LiveSource(),

@@ -19,7 +19,7 @@ threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
 repeats: 5                        # measured passes per cell, after one warm-up
 timeout_s: 30                     # a longer pass is killed, recorded timeout
-quiet_host: false                 # true: print the vLLM stop/start + pause the stack probe
+quiet_host: false                 # true: refuse while a model unit/server is up + pause the stack probe
 verdict_cell:                     # optional: which cell the verdict answers on
   ruleset: default                #   (default: the fastest measured cell)
   corpus: c-small
@@ -41,13 +41,17 @@ A `{path, sha256}` corpus entry pins a local capture — including a private one
 never by its path. A `label` entry resolves through `corpus/manifest.yaml`
 (`--manifest` selects another) and checks the file against the manifest's pin.
 
-`quiet_host: true` prints, for Luong to run — the harness never runs them and
-never uses sudo:
-
-```sh
-systemctl --user stop vllm-qwen.service vllm-health-watchdog.timer
-systemctl --user start vllm-qwen.service vllm-health-watchdog.timer
-```
+`quiet_host: true` first refuses the run — before any pause, staging or
+container — while a listed model unit is active (`model_units:`, default
+`qwen4-llamacpp.service` plus the vLLM units; a unit not loaded on the
+host is fine) or a model-server process runs (the name patterns —
+`llama-server`, `vllm`, `VLLM::EngineCore`, `ollama`, `tabbyAPI`,
+`exllama` — plus the GPU-context rule: any pid in
+`nvidia-smi --query-compute-apps` the bench does not own). The refusal
+names each unit and process, and prints the loaded units' stop/start
+commands for Luong to run — the harness never runs them and never uses
+sudo. `quiet_host_allow:` excuses a named unit or a matched pattern —
+recorded under `noise.quiet_host`, never silent.
 
 It also `docker pause`s the central stack's `mmt-probe` container before the
 cells run — the one production container the harness may touch — and unpauses

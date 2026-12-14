@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "2 adds noise.model_processes, noise.model_stopped and noise.quiet_host (#78) and watches the model units in noise.services; a version-1 record still validates — the additions are optional.",
+      "description": "2 adds noise.model_processes, noise.model_stopped and noise.quiet_host (#78) and watches the model units in noise.services; a version-1 record still validates — the additions are optional. #79 adds the optional patterns list on model_processes rows (every matched pattern, incl. the GPU-context 'gpu-compute') — a version-2 record without it still validates.",
       "enum": [
         1,
         2
@@ -2249,7 +2249,7 @@
           ]
         },
         "model_processes": {
-          "description": "The model-server processes running (#78), matched by name against the configurable pattern list (llama-server, vllm, VLLM::EngineCore, ollama, tabbyAPI, exllama). Each row: pid, comm, the matched pattern, cpu% over the sample window, RSS, and the process's GPU memory when nvidia-smi --query-compute-apps lists it, else an unavailable marker.",
+          "description": "The model-server processes running (#78): the name rule (comm, cmdline and resolved /proc/exe//cwd paths vs the configurable pattern list — llama-server, vllm, VLLM::EngineCore, ollama, tabbyAPI, exllama) unioned with the GPU-context rule (any pid in nvidia-smi --query-compute-apps the bench does not own records 'gpu-compute'). Each row: pid, comm, pattern (the first match), patterns (every match — optional, absent on pre-#79 rows), cpu% over the sample window, RSS, and the process's GPU memory when nvidia-smi lists it, else an unavailable marker.",
           "anyOf": [
             {
               "type": "array",
@@ -2273,6 +2273,12 @@
                   },
                   "pattern": {
                     "type": "string"
+                  },
+                  "patterns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "cpu_percent": {
                     "anyOf": [
@@ -2362,6 +2368,12 @@
                       },
                       "pattern": {
                         "type": "string"
+                      },
+                      "patterns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       }
                     },
                     "additionalProperties": false

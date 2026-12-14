@@ -925,13 +925,107 @@ def test_model_processes_match_by_comm_and_carry_gpu_memory() -> None:
     assert set(rows) == {"llama-server", "python3"}
     llama = rows["llama-server"]
     assert llama["pid"] == 4242 and llama["pattern"] == "llama-server"
+    # name match + a GPU context it does not own: both patterns, one row
+    assert llama["patterns"] == ["llama-server", "gpu-compute"]
     assert llama["rss_kib"] == 64  # 16 pages * 4 KiB
     assert llama["gpu_mib"] == 5120
     # a single sample cannot rate the CPU: the marker, never a guess
     assert llama["cpu_percent"]["unavailable"] == "not_applicable"
     tabby = rows["python3"]
     assert tabby["pattern"] == "tabbyAPI"  # matched a cmdline path component
+    assert tabby["patterns"] == ["tabbyAPI"]
     assert tabby["gpu_mib"]["unavailable"] == "not_supported"
+
+
+def test_model_processes_gpu_context_catches_a_server_the_names_miss() -> None:
+    # The acemusic-worker case (review F1): comm/cmdline/exe/cwd name
+    # nothing, but nvidia-smi lists a GPU context the bench does not own.
+    collector = _collector(
+        ModelSource(
+            processes={
+                982326: {
+                    "comm": "python",
+                    "cmdline": ["python", "-m", "acemusic.backend.pytorch.worker"],
+                    "exe": "/usr/bin/python3.12",
+                    "cwd": "/home/u/acemusic",
+                },
+            },
+            gpu={982326: 6820},
+        )
+    )
+    (row,) = collector.model_processes()
+    assert row["pid"] == 982326
+    assert row["pattern"] == "gpu-compute" and row["patterns"] == ["gpu-compute"]
+    assert row["gpu_mib"] == 6820
+
+
+def test_model_processes_gpu_pid_inside_a_bench_container_is_owned() -> None:
+    # A pid whose /proc/<pid>/cgroup names a running mbench-* container is
+    # the harness's own — the GPU-context rule does not flag it.
+    cid = "a1b2c3d4e5f6" * 5
+    collector = _collector(
+        ModelSource(
+            processes={
+                77: {
+                    "comm": "python",
+                    "cgroup": f"0::/system.slice/docker-{cid}.scope",
+                },
+            },
+            gpu={77: 2048},
+            containers=[cid],
+        )
+    )
+    assert collector.model_processes() == []
+
+
+def test_model_processes_match_by_exe_and_cwd_paths() -> None:
+    # The tabbyAPI case (review F1): comm is python, the cmdline names
+    # nothing — only the cwd carries the server's directory name.
+    collector = _collector(
+        ModelSource(
+            processes={
+                982326: {
+                    "comm": "python",
+                    "cmdline": ["/opt/exl3-venv/bin/python", "main.py"],
+                    "exe": "/opt/exl3-venv/bin/python",
+                    "cwd": "/home/u/llm-serving/tabbyAPI",
+                },
+            },
+            gpu={},
+        )
+    )
+    (row,) = collector.model_processes()
+    assert row["pattern"] == "tabbyAPI" and row["patterns"] == ["tabbyAPI"]
+
+
+def test_model_processes_a_gpu_server_found_by_both_rules_is_listed_once() -> None:
+    collector = _collector(
+        ModelSource(
+            processes={
+                982326: {
+                    "comm": "python",
+                    "cmdline": ["/opt/exl3-venv/bin/python", "main.py"],
+                    "cwd": "/home/u/llm-serving/tabbyAPI",
+                },
+            },
+            gpu={982326: 21177},
+        )
+    )
+    (row,) = collector.model_processes()
+    assert row["patterns"] == ["tabbyAPI", "gpu-compute"]
+    assert row["gpu_mib"] == 21177
+
+
+def test_model_processes_unreadable_exe_and_cwd_degrade_quietly() -> None:
+    # No exe/cwd entries (another user's process): comm/cmdline still match.
+    collector = _collector(
+        ModelSource(
+            processes={4242: {"comm": "ollama", "cmdline": ["ollama", "serve"]}},
+            gpu={},
+        )
+    )
+    (row,) = collector.model_processes()
+    assert row["patterns"] == ["ollama"]
 
 
 def test_model_processes_without_nvidia_smi_record_the_marker() -> None:
@@ -1012,14 +1106,15 @@ def test_the_gate_refuses_an_active_or_unreadable_model_unit() -> None:
     assert any("vllm-qwen.service" in p and "could not be read" in p for p in gate.problems)
 
 
-def test_the_gate_fails_closed_when_the_required_unit_is_missing() -> None:
+def test_the_gate_ignores_a_listed_unit_that_is_not_loaded() -> None:
+    # No required tier: a listed unit that is not loaded on this host is
+    # not running, so it names no problem — the default model_units work
+    # on a host without the llama.cpp unit (F3).
     services = _services(ModelSource(units=dict.fromkeys(sut.MODEL_UNITS)))
     gate = sut.model_gate(services, [], sut.MODEL_UNITS, ())
-    assert len(gate.problems) == 1
-    assert "qwen4-llamacpp.service" in gate.problems[0]
-    assert "not loaded" in gate.problems[0]
-    # the optional units' not-found is fine — they name no problem
-    assert not any("vllm" in p for p in gate.problems)
+    assert gate.problems == ()
+    # not-found units are still recorded, just not refused
+    assert all(s["load_state"] == "not-found" for s in services)
 
 
 def test_the_gate_refuses_a_running_model_server_process() -> None:
@@ -1045,9 +1140,34 @@ def test_the_gate_excuses_allow_named_units_and_processes() -> None:
     )
     assert gate.problems == ()
     assert gate.excused_units == ("qwen4-llamacpp.service",)
-    assert gate.excused_processes == ({"pid": 7, "comm": "ollama", "pattern": "ollama"},)
+    assert gate.excused_processes == (
+        {"pid": 7, "comm": "ollama", "pattern": "ollama", "patterns": ["ollama"]},
+    )
     assert len(gate.warnings) == 2
     assert "qwen4-llamacpp.service" not in " ".join(gate.stop_commands)
+
+
+def test_the_gate_excuses_a_process_only_when_every_pattern_is_allowed() -> None:
+    # A process matching several patterns is excused only if every one is
+    # on the allow list — and a bare comm never excuses (F4).
+    proc = {
+        "pid": 9,
+        "comm": "python",
+        "pattern": "vllm",
+        "patterns": ["vllm", "gpu-compute"],
+    }
+    partial = sut.model_gate(_services(quiet_source()), [proc], sut.MODEL_UNITS, ("vllm",))
+    assert partial.problems and partial.excused_processes == ()
+    # a generic comm like 'python' in the allow list changes nothing
+    by_comm = sut.model_gate(_services(quiet_source()), [proc], sut.MODEL_UNITS, ("python",))
+    assert by_comm.problems and by_comm.excused_processes == ()
+    full = sut.model_gate(
+        _services(quiet_source()), [proc], sut.MODEL_UNITS, ("vllm", "gpu-compute")
+    )
+    assert full.problems == ()
+    assert full.excused_processes == (
+        {"pid": 9, "comm": "python", "pattern": "vllm", "patterns": ["vllm", "gpu-compute"]},
+    )
 
 
 def test_the_gate_groups_the_commands_by_scope() -> None:
