@@ -26,7 +26,10 @@ ARG DPI_SHA256SUMS_SHA256=f7f7a80990bdb3c98f48978ff2bf00fa649a5c70633c906bd66654
 # /opt/mmt/VERSIONS either way).
 ARG SECURITY_REPO=https://github.com/montimage-projects/mmt-security.git
 ARG SECURITY_TAG=
-ARG SECURITY_COMMIT=1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4   # branch main
+# The pin the 2026-12-05 published P1 results and the P2 rule
+# classification (#80) were generated under; it adds the rule-27
+# events-order fix (mmt-security #74/#75) on top of 1efc1493.
+ARG SECURITY_COMMIT=129ce57c356dc5a0f6f495051c1198e2257be0df   # branch main
 # mmt-probe's source repo and commit: the fork's main by default.
 # intact-new-features fixed the two bugs the P1 review (#10) found
 # upstream — the pcap worker ring overflowing at snap-len = 0 (fork #1)

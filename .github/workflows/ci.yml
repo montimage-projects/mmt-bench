@@ -109,6 +109,13 @@ jobs:
         run: tools/docker/mmt-probe/extract-rules.sh
         timeout-minutes: 2
 
+      # The committed classification and P2 defs must match what this image
+      # generates — a rules update that changes the layer/state counts or
+      # the rule set fails here before any run.
+      - name: Check the committed rule classification
+        run: uv run --locked mbench rules classify --check
+        timeout-minutes: 2
+
       # Deterministic: the same bytes on every host (seed fixed, #7); the
       # capture lands in the git-ignored corpus/data/ and is never committed.
       # Its first packets (currently 4) are TCP SYNs with payload — the

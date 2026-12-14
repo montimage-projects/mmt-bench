@@ -303,10 +303,16 @@ def is_campaign(path: Path, data: Any) -> bool:
 
 
 def is_ruleset(path: Path, data: Any) -> bool:
-    """A file under ``rulesets/``, or a YAML mapping marked ``kind: ruleset``."""
-    return path.parent.name == "rulesets" or (
-        isinstance(data, dict) and data.get("kind") == "ruleset"
-    )
+    """A file under ``rulesets/``, or a YAML mapping marked ``kind: ruleset``.
+
+    An explicit ``kind`` wins either way: a file under ``rulesets/`` marked
+    ``kind: rule-classification`` (the generated inventory of #80) is not a
+    rule-set definition, while a def living in a subdirectory names itself
+    by ``kind: ruleset``.
+    """
+    if isinstance(data, dict) and "kind" in data:
+        return bool(data["kind"] == "ruleset")
+    return path.parent.name == "rulesets"
 
 
 def ruleset_errors(definition: Any) -> list[str]:

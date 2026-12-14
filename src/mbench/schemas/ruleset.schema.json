@@ -31,6 +31,15 @@
       "minLength": 1,
       "description": "The .so file or the directory holding the rule set's .so files, relative to the repository root."
     },
+    "rule_files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^/]+\\.so$"
+      },
+      "description": "A subset of the rules directory's .so files, by plain file name (the P2 layer, N-sweep and per-rule sets, #80). Absent means the whole directory; [] with allow_empty stages nothing. The run stages only the named files and the provenance check verifies each against the extraction's recorded digests."
+    },
     "allow_empty": {
       "type": "boolean",
       "description": "True when zero rules are the point (r0, r0b); the adapter refuses an empty staging without it, so a silently missing extraction still fails the run."

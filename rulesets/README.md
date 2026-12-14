@@ -14,6 +14,52 @@ rulesets: [r0, r0b, r-all]
 | `r0b` | none (`rulesets/empty/`) | `true` | the engine's fixed cost, zero rules |
 | `r-all` | the pinned image's 94 rules | `true` | the full security workload |
 
+## The P2 rule sets (`rulesets/p2/`, generated)
+
+`mbench rules classify` reads the image's `rule_info` over the extracted
+rules and writes `mmt-security.classification.yaml` — every rule's id,
+`.so` file, category, layer, protocol attributes, event count and
+description — plus the rule-set definitions under `p2/` that a P2
+campaign names by bare id:
+
+| id | rules | what it measures |
+| --- | --- | --- |
+| `r-l23` | 25 | link/network-layer rules (arp, icmp, …) |
+| `r-l4` | 27 | transport-layer rules (tcp, udp, sctp, …) |
+| `r-l7-web` | 8 | web/application rules (http, dtls, http2, …) |
+| `r-l7-dicom` | 28 | the DICOM protocol rules |
+| `r-l7-5g` | 6 | the 5G rules (ngap, nas_5g, sctp_data, …) |
+| `r-single` | 0 | single-event rules (empty on this image) |
+| `r-temporal` | 94 | multi-event (`events_count` > 1) rules |
+| `r-1`/`r-5`/`r-10`/`r-25`/`r-50` | 1..50 | a nested layer-proportional sweep |
+| `r-rule-<id>` (`p2/rules/`) | 1 | one rule alone, for per-rule cost |
+
+Each generated def sets `rule_files` — the subset of `r-all`'s `.so`
+files it stages — and `expect_rules` counts the subset. The sweep is
+nested, `r-1` ⊂ `r-5` ⊂ `r-10` ⊂ `r-25` ⊂ `r-50` ⊂ `r-all`: one global
+priority order is built by Sainte-Laguë apportionment over the layer
+counts (each next slot goes to the layer with the highest
+`count/(2·taken+1)`, ties by layer name, numeric id inside a layer), and
+`r-N` takes its first N rules — house-monotone, so the Alabama paradox
+cannot break nesting, and each `r-N` stays within ±1 rule of exact layer
+proportion. Rule 84 is classified like any rule but ships no `.so`, so
+it has no per-rule set and is not in any `rule_files` (#80).
+
+How a rule classifies: its **layer** is the deepest of its protocol
+attributes — the names `rule_info` lists under `variables` — mapped by
+the adapter's `_LAYER_*` tables (link/network, transport, or the L7
+families web, DICOM and 5G). It is **stateful** when `events_count` > 1:
+a rule the engine evaluates across several events, versus a single-event
+match. On this image every rule is temporal, so `r-single` is empty and
+carries `allow_empty: true` like `r0`/`r0b` — the engine-on zero-rule
+point for the single-event slice.
+
+The generated files are never edited by hand: `mbench rules classify`
+rewrites them from the image, and `--check` — which the smoke job runs
+after the extraction — fails when a committed file differs from a fresh
+generation, so a rules update in a rebuilt image is caught before any
+run.
+
 A definition file holds `tool`, `rules` (the `.so` file or directory,
 relative to the repo root), `security.enable`, `allow_empty`, and
 `provenance` (source, expected rule count, the extraction command, and

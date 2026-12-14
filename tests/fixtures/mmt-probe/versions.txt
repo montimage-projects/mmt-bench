@@ -1,5 +1,5 @@
 dpi=1.10.3
-security=1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4
+security=129ce57c356dc5a0f6f495051c1198e2257be0df
 security_repo=https://github.com/montimage-projects/mmt-security.git
 probe=5e6ca033febc535c9eecb2c3b7985dfa0b88b281
 probe_repo=https://github.com/montimage-projects/mmt-probe.git
@@ -17,6 +17,6 @@ INFO_SEC: update "input.max_message_size" from 3000 to 32824
 Version:
 - MMT-Probe 1.6.5 (5e6ca03 - Nov 28 2026 11:53:27)
 - MMT-DPI 1.10.3 (6a0afb46)
-- MMT-Security 1.2.22 (1efc149 - Nov 28 2026 11:53:10)
+- MMT-Security 1.2.22 (129ce57 - Dec 4 2026 22:43:39)
 - Modules: DPI, PCAP, REPORT, SECURITY
 - MMT_BASE: /opt/mmt

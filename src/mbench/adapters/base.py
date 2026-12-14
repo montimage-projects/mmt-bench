@@ -194,8 +194,11 @@ class RuleInfo:
     """One rule of a rule set, as :meth:`Adapter.rule_inventory` lists it.
 
     ``layer`` is the layer table of plan P2 (``L2/3``, ``L4``, ``L7-web``...),
-    ``protocols`` the protocols the rule reads, and ``stateful`` whether it
-    correlates several events (a temporal rule) rather than one packet.
+    ``protocols`` the protocols the rule reads, ``events`` how many events it
+    correlates, and ``stateful`` whether it is a temporal rule (``events``
+    above one) rather than a single-packet match. ``description`` is the
+    rule's own text, when the tool reports one (mmt-security's
+    ``rule_info``).
     """
 
     id: str
@@ -203,6 +206,8 @@ class RuleInfo:
     layer: str
     protocols: tuple[str, ...]
     stateful: bool
+    events: int = 1
+    description: str = ""
 
     def __post_init__(self) -> None:
         _text("id", self.id)
@@ -214,6 +219,10 @@ class RuleInfo:
         object.__setattr__(self, "protocols", protocols)
         if not isinstance(self.stateful, bool):
             raise InvalidValue("stateful: must be true or false")
+        if isinstance(self.events, bool) or not isinstance(self.events, int) or self.events < 1:
+            raise InvalidValue(f"events: must be an integer >= 1, not {self.events!r}")
+        if not isinstance(self.description, str):
+            raise InvalidValue("description: must be a string")
 
     def to_dict(self) -> dict[str, Json]:
         return {
@@ -222,6 +231,8 @@ class RuleInfo:
             "layer": self.layer,
             "protocols": list(self.protocols),
             "stateful": self.stateful,
+            "events": self.events,
+            "description": self.description,
         }
 
 
@@ -238,6 +249,12 @@ class Ruleset:
     the rules were extracted from the image under test — the default, so a
     set that was not must say so (``from_image: false`` on a rulesets def or
     a campaign item, #66).
+
+    ``rule_files`` names a subset of a directory rule set's ``.so`` files
+    (the P2 layer, N-sweep and per-rule sets, #80): the adapter stages only
+    those, and the provenance check verifies each against the extraction's
+    recorded digests. ``None`` means the whole directory — or the file
+    itself when ``path`` is a single ``.so``.
     """
 
     id: str
@@ -245,15 +262,32 @@ class Ruleset:
     security: bool = True
     allow_empty: bool = False
     from_image: bool = True
+    rule_files: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         _text("id", self.id)
+        if self.rule_files is None:
+            return
+        names = tuple(self.rule_files)
+        for name in names:
+            if not isinstance(name, str) or Path(name).name != name or not name.endswith(".so"):
+                raise InvalidValue(f"rule_files: {name!r} is not a plain .so file name")
+        if len(set(names)) != len(names):
+            raise InvalidValue("rule_files: duplicate file names")
+        object.__setattr__(self, "rule_files", names)
 
     def sha256(self) -> str:
         """The rule set's hash, as :func:`tree_sha256` computes it — the
         :data:`PROVENANCE_FILE` beside the rules is extraction metadata, not
-        a rule, so it is left out (#66)."""
-        return tree_sha256(self.path, exclude={PROVENANCE_FILE})
+        a rule, so it is left out (#66). For a ``rule_files`` subset it is
+        the same hash over the named files alone."""
+        if self.rule_files is None:
+            return tree_sha256(self.path, exclude={PROVENANCE_FILE})
+        lines = []
+        for name in sorted(self.rule_files):
+            digest = hashlib.sha256((self.path / name).read_bytes()).hexdigest()
+            lines.append(f"{digest}  {name}\n")
+        return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)

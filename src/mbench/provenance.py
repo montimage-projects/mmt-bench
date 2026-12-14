@@ -165,7 +165,21 @@ def check(ruleset: Ruleset, image: ImageRef) -> dict[str, Json]:
                     f"extraction{_first_diff(staged, files)} — {hint}"
                 ]
             )
-        if ruleset.sha256() != data.get("ruleset_sha256"):
+        if ruleset.rule_files is not None:
+            # A subset set (#80): the extraction above is verified whole, so
+            # each named file's digest already matches; what can still fail
+            # is naming a file the extraction does not hold. The set's own
+            # sha256 covers the named files alone, not the recorded
+            # whole-set digest.
+            missing = [name for name in ruleset.rule_files if name not in staged]
+            if missing:
+                raise ProvenanceError(
+                    [
+                        f"ruleset {ruleset.id}: {', '.join(missing)} is not in "
+                        f"the extraction {path} records — {hint}"
+                    ]
+                )
+        elif ruleset.sha256() != data.get("ruleset_sha256"):
             raise ProvenanceError(
                 [
                     f"ruleset {ruleset.id}: the rule set's digest changed "

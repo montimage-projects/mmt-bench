@@ -134,13 +134,19 @@ _VERSION_TS_INDEX = 3
 _PROTO_PREFERENCE = ("tcp", "udp", "sctp", "icmp", "icmpv6", "arp", "gre")
 
 #: Protocol names -> the layer of the plan's layer table (§B7).
-_LAYER_5G = frozenset({"ngap", "nas", "s1ap", "gtp", "gtpv2", "diameter", "sgap"})
+#: ``nas_5g`` and ``sctp_data`` are the 5G control-plane spellings the
+#: engine's variables actually use (rules 90-95 carry NGAP over SCTP DATA).
+_LAYER_5G = frozenset(
+    {"ngap", "nas", "nas_5g", "s1ap", "sctp_data", "gtp", "gtpv2", "diameter", "sgap"}
+)
 _LAYER_DICOM = frozenset({"dicom"})
 _LAYER_WEB = frozenset(
     {
         "http",
+        "http2",
         "https",
         "ssl",
+        "dtls",
         "tls",
         "ftp",
         "tftp",
@@ -643,6 +649,8 @@ def _parse_rule_info(text: str) -> list[RuleInfo]:
                     layer=_layer(protos),
                     protocols=tuple(dict.fromkeys(protos)),
                     stateful=fields["events"] > 1,
+                    events=fields["events"],
+                    description=fields["description"],
                 )
             )
 
@@ -651,7 +659,11 @@ def _parse_rule_info(text: str) -> list[RuleInfo]:
         if "Rule id:" in line:
             flush()
             rid = line.rsplit("Rule id:", 1)[1].strip()
-            fields = {"id": rid, "type": "", "events": 1, "protos": []} if rid else None
+            fields = (
+                {"id": rid, "type": "", "events": 1, "protos": [], "description": ""}
+                if rid
+                else None
+            )
         elif fields is not None and line.startswith("- type"):
             fields["type"] = line.split(":", 1)[1].strip()
         elif fields is not None and line.startswith("- events_count"):
@@ -664,6 +676,8 @@ def _parse_rule_info(text: str) -> list[RuleInfo]:
                 var = var.strip()
                 if "." in var:
                     fields["protos"].append(var.split(".", 1)[0].strip())
+        elif fields is not None and line.startswith("- description"):
+            fields["description"] = line.split(":", 1)[1].strip()
     return rules
 
 
@@ -951,13 +965,26 @@ class MmtProbeAdapter(Adapter):
     def _stage_rules(ruleset: Ruleset, rules_dir: Path) -> list[Path]:
         """Copy the ruleset's ``.so`` files into ``rules_dir``; returns the copies."""
         if ruleset.path.is_file():
+            if ruleset.rule_files is not None:
+                raise InvalidValue(
+                    f"ruleset {ruleset.id}: rule_files names a subset of a "
+                    f"directory set; {ruleset.path} is a file"
+                )
             if ruleset.path.suffix != ".so":
                 raise InvalidValue(
                     f"ruleset {ruleset.id}: {ruleset.path.name} is not a .so rule file"
                 )
             sources = [ruleset.path]
         elif ruleset.path.is_dir():
-            sources = sorted(ruleset.path.glob("*.so"))
+            if ruleset.rule_files is not None:
+                sources = [ruleset.path / name for name in ruleset.rule_files]
+                missing = [s.name for s in sources if not s.is_file()]
+                if missing:
+                    raise FileNotFoundError(
+                        f"ruleset {ruleset.id}: {', '.join(missing)} not under {ruleset.path}"
+                    )
+            else:
+                sources = sorted(ruleset.path.glob("*.so"))
         else:
             raise FileNotFoundError(
                 f"ruleset {ruleset.id}: no such file or directory: {ruleset.path}"

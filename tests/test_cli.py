@@ -4,6 +4,7 @@
 ``corpus`` is implemented (#7): see test_corpus.py.
 ``run`` and ``report`` are implemented (#8): see test_runner.py and
 test_report.py. ``sweep`` is implemented (#17): see test_sweep.py.
+``rules`` is implemented (#80): see test_rules.py.
 """
 
 from __future__ import annotations
@@ -17,13 +18,21 @@ import pytest
 from mbench import __version__
 from mbench.cli import EXIT_NOT_IMPLEMENTED, SUBCOMMANDS, Subcommand, main
 
-EXPECTED = {"sut", "corpus", "run", "sweep", "report", "validate"}
-EXPECTED_ISSUES = {"sut": 4, "corpus": 7, "run": 8, "sweep": 17, "report": 8, "validate": 4}
-IMPLEMENTED = {"sut", "corpus", "run", "sweep", "report", "validate"}
+EXPECTED = {"sut", "corpus", "run", "sweep", "rules", "report", "validate"}
+EXPECTED_ISSUES = {
+    "sut": 4,
+    "corpus": 7,
+    "run": 8,
+    "sweep": 17,
+    "rules": 80,
+    "report": 8,
+    "validate": 4,
+}
+IMPLEMENTED = {"sut", "corpus", "run", "sweep", "rules", "report", "validate"}
 STUBS = [s for s in SUBCOMMANDS if s.name not in IMPLEMENTED]
 
 
-def test_subcommands_are_the_planned_six() -> None:
+def test_subcommands_are_the_planned_seven() -> None:
     assert {s.name for s in SUBCOMMANDS} == EXPECTED
     assert {s.name: s.issue for s in SUBCOMMANDS} == EXPECTED_ISSUES
     assert {s.name for s in SUBCOMMANDS if s.implemented} == IMPLEMENTED

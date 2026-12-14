@@ -31,7 +31,7 @@ CLOCK = datetime(2026, 1, 5, 12, 0, 0, tzinfo=UTC)
 
 #: The pins issue #57 moves the image to (task 1).
 PROBE_PIN = "5e6ca033febc535c9eecb2c3b7985dfa0b88b281"
-SECURITY_PIN = "1efc1493ea1f8ad207bc7b45b3b81d1e91adbdd4"
+SECURITY_PIN = "129ce57c356dc5a0f6f495051c1198e2257be0df"
 
 
 def test_the_dockerfile_pins_the_fork_main_commits() -> None:
