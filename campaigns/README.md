@@ -120,3 +120,7 @@ only throughput plumbing.
 The smoke CI job (`.github/workflows/ci.yml`) runs the same steps on every
 pull request and push to `main` and uploads the results directory as an
 artefact — never a commit.
+
+The pytest Docker tests use their own tag (`MBENCH_TEST_IMAGE`, default
+`mmt-bench/mmt-probe:test`) — only the `docker build` line above creates
+`mmt-bench/mmt-probe:local` (#84).

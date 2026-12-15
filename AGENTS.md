@@ -45,6 +45,10 @@ uv run mbench validate "$dir"/sut*.json "$dir"/runs/*.json "$dir"/REPORT*.md
 python3 tools/ci/check_smoke_result.py "$dir"
 ```
 
+The Docker-marked tests use their own image tag — `MBENCH_TEST_IMAGE`,
+default `mmt-bench/mmt-probe:test` — and never create or overwrite
+`:local`; only the `docker build` line above does (#84).
+
 `mbench sut`, `mbench validate`, `mbench corpus`, `mbench run`, `mbench
 sweep`, `mbench report` and `mbench rules` (`classify`) are implemented.
 The 10-s smoke campaign (#9) — `mbench run campaigns/smoke.yaml` after

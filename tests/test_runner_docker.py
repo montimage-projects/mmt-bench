@@ -8,7 +8,9 @@ from the local checkout ``~/workspace/mmt/mmt-security-fork/check/pcap``
 when it is present, else copied out of the image (the same file, pinned by
 sha256 either way). The rules come out of the image.
 
-Skipped wherever docker is not usable (CI).
+Skipped wherever docker is not usable (CI). The tag is
+``testimage.image_tag()``'s — ``MBENCH_TEST_IMAGE`` or the test-only
+``mmt-bench/mmt-probe:test`` — never ``:local`` (#84).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import yaml
 from campaignfiles import write_provenance
 from sutfixtures import replay
 from test_mmt_probe_docker import RUN_PREFIX, _docker_usable, _extract
+from testimage import image_tag, probe_adapter
 
 from mbench import corpus, matrix, pcap, runner, validate
 from mbench.adapters.base import ImageRef, Ruleset
@@ -35,18 +38,13 @@ from mbench.modes import offline
 pytestmark = pytest.mark.docker
 needs_docker = pytest.mark.skipif(not _docker_usable(), reason="docker is not usable")
 
-IMAGE = "mmt-bench/mmt-probe:local"
+IMAGE = image_tag()
 
 
 @pytest.fixture(scope="module")
 def adapter() -> MmtProbeAdapter:
-    """The adapter on the built image (built first when the tag is absent)."""
-    docker = CliDocker()
-    try:
-        return MmtProbeAdapter(IMAGE, docker=docker)
-    except Exception:
-        MmtProbeAdapter.build(IMAGE, docker=docker)
-        return MmtProbeAdapter(IMAGE, docker=docker)
+    """The adapter on the test image (built first when the tag is absent)."""
+    return probe_adapter(IMAGE, CliDocker())
 
 
 #: The check pcap: the local private checkout first, the image copy else.
