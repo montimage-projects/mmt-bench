@@ -374,9 +374,9 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   corpus `c-l7`, rule 26 (`proto_scan`) needs more than 16384
   concurrent fsm instances and the engine halts with "Not enough memory
   slots for fsm instances when verifying rule 26". The value caps
-  per-rule concurrency; a run that never reaches the cap is unaffected
-  and no published run did, so the P1 results stand — but a config
-  comparison across 2026-12-15 must expect the value to differ.
+  per-rule fsm-instance concurrency; whether any published P1 run ever
+  reached the 16384 cap is left for review — their run records show the
+  value they used.
 - **R0/R0b/R-all decompose the cost.** R0 = `security.enable = false`
   (probe only), R0b = engine on with zero rules (the engine's fixed cost),
   R-all = all 94 rules. R0 − R0b − R-all separates probe, engine and
