@@ -370,20 +370,17 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   its sha256). That number was an mmt-bench choice below the engine's
   own default: mmt-security's `config.c` defaults to 100000 and
   upstream's shipped `mmt-probe.conf`/`kafka.conf` document 100000.
-  From this PR on, both profiles write 100000 — on the imported benign
-  corpus `c-l7`, rule 26 (`proto_scan`) needs more than 16384
-  concurrent fsm instances and the engine halts with "Not enough memory
-  slots for fsm instances when verifying rule 26". The value caps
-  per-rule fsm-instance concurrency. No published P1 run reached the
-  16384 cap: the re-review ran the three P1 corpora — `c-benign`
-  (501 384 packets), `c-small` (1 000 000) and `c-large` (100 000) —
-  under the old config (r-all, `security.thread-nb = 0`,
-  `security.max-instances = 16384`, non-quiet), and none printed "Not
-  enough memory slots"; every run completed with all packets reported.
-  t0 bounds the published t1–t8 cells, because each worker allocates
-  its own security context — at t ≥ 1 the instance pressure splits
-  across engines. The halt reproduces on `c-l7` only (rule 26, at
-  packet 69 156 of 98 133).
+  From this PR on, both profiles write 100000, the engine's default
+  and upstream's shipped value; the denser imported corpora need more
+  than 16384. The value caps per-rule fsm-instance concurrency. No
+  published P1 run reached the 16384 cap: the re-review ran the three
+  P1 corpora — `c-benign` (501 384 packets), `c-small` (1 000 000) and
+  `c-large` (100 000) — under the old config (r-all,
+  `security.thread-nb = 0`, `security.max-instances = 16384`,
+  non-quiet), and every run completed with all packets reported. t0
+  bounds the published t1–t8 cells, because each worker allocates its
+  own security context — at t ≥ 1 the instance pressure splits across
+  engines.
 - **R0/R0b/R-all decompose the cost.** R0 = `security.enable = false`
   (probe only), R0b = engine on with zero rules (the engine's fixed cost),
   R-all = all 94 rules. R0 − R0b − R-all separates probe, engine and
