@@ -466,6 +466,68 @@ def test_import_refuses_a_label_it_does_not_own(tmp_path: Path) -> None:
         corpus.import_entry(mpath, "genlabel", [src], corpus.load(mpath), licence="x")
 
 
+def _frag_capture(tmp_path: Path, name: str) -> bytes:
+    """A two-record capture of one IPv4 fragment that never reassembles:
+    two copies of the same mf=1 head fragment."""
+    frame = _ipv4_frag_frame(0, True, b"\x00" * 16)
+    out = tmp_path / name
+    pcap.write_packets(out, [pcap.Packet(1_000_000 + i, len(frame), frame) for i in range(2)])
+    return out.read_bytes()
+
+
+def test_import_declares_the_derived_unreported_gap(tmp_path: Path) -> None:
+    # W5: the importer computes from the capture bytes how many records
+    # mmt-probe's reports will not carry, and records it — never guessed.
+    files = _import_files(tmp_path)
+    files["check/pcap/frag.pcap"] = _frag_capture(tmp_path, "frag.pcap")
+    files["check/expect/frag.csv"] = (EXPECT_ROW + "\n").encode()
+    repo, commit = _repo(tmp_path, files)
+    src = gitsrc.Source(repo, commit, "check/pcap")
+    mpath = tmp_path / "corpus" / "manifest.yaml"
+    mpath.parent.mkdir()
+    e, _ = corpus.import_entry(
+        mpath,
+        "atk",
+        [src],
+        corpus.load(mpath),
+        expect_dir="check/expect",
+        classification=_classification(tmp_path),
+        licence="Apache-2.0",
+    )
+    gen = e["generator"]
+    assert gen["unreported_packets"] == 2
+    assert gen["unreported_reasons"] == {"ip-fragment-non-initial": 2}
+    assert not validate.manifest_errors(corpus.load(mpath))
+
+
+def test_import_declares_a_zero_gap_without_reasons(tmp_path: Path) -> None:
+    repo, commit = _repo(tmp_path, _import_files(tmp_path))
+    src = gitsrc.Source(repo, commit, "check/pcap")
+    mpath = tmp_path / "corpus" / "manifest.yaml"
+    mpath.parent.mkdir()
+    e, _ = corpus.import_entry(mpath, "atk", [src], corpus.load(mpath), licence="x")
+    assert e["generator"]["unreported_packets"] == 0
+    assert "unreported_reasons" not in e["generator"]
+    assert not validate.manifest_errors(corpus.load(mpath))
+
+
+def test_import_keeps_the_existing_description_on_rebuild(tmp_path: Path) -> None:
+    repo, commit = _repo(tmp_path, _import_files(tmp_path))
+    src = gitsrc.Source(repo, commit, "check/pcap")
+    mpath = tmp_path / "corpus" / "manifest.yaml"
+    mpath.parent.mkdir()
+    e, _ = corpus.import_entry(
+        mpath, "atk", [src], corpus.load(mpath), licence="x", description="first"
+    )
+    assert e["description"] == "first"
+    e2, outcome = corpus.import_entry(mpath, "atk", [src], corpus.load(mpath), licence="x")
+    assert outcome == "unchanged" and e2["description"] == "first"
+    e3, _ = corpus.import_entry(
+        mpath, "atk", [src], corpus.load(mpath), licence="x", description="new"
+    )
+    assert e3["description"] == "new"
+
+
 # --- corpus mix ---------------------------------------------------------------
 
 
@@ -546,3 +608,47 @@ def test_mix_label_owned_by_import_is_refused(tmp_path: Path) -> None:
     mpath, m = _mix_fixture(tmp_path)
     with pytest.raises(ValueError, match="corpus mix"):
         corpus.mix_entry(mpath, "atk", "base", "atk", 0.05, m)
+
+
+def _mix_fixture_with_frag(tmp_path: Path) -> tuple[Path, dict[str, Any]]:
+    """Like :func:`_mix_fixture` but the attack import carries a fragment
+    unit, so its merged capture leaves a positive declared gap."""
+    mpath = tmp_path / "corpus" / "manifest.yaml"
+    mpath.parent.mkdir()
+    m = corpus.load(mpath)
+    corpus.gen_entry(mpath, corpus.SETS["c-large"], 0, 400, 4, "base", m)
+    files = _import_files(tmp_path)
+    files["check/pcap/frag.pcap"] = _frag_capture(tmp_path, "frag.pcap")
+    files["check/expect/frag.csv"] = (EXPECT_ROW + "\n").encode()
+    repo, commit = _repo(tmp_path, files)
+    src = gitsrc.Source(repo, commit, "check/pcap")
+    m = corpus.load(mpath)
+    corpus.import_entry(
+        mpath,
+        "atk",
+        [src],
+        m,
+        expect_dir="check/expect",
+        classification=_classification(tmp_path),
+        licence="Apache-2.0",
+    )
+    return mpath, corpus.load(mpath)
+
+
+def test_mix_declares_the_merged_unreported_gap(tmp_path: Path) -> None:
+    # The declared gap is recomputed on the merged capture, so it follows
+    # the attack units actually injected (once each at this rate).
+    mpath, m = _mix_fixture_with_frag(tmp_path)
+    e, _ = corpus.mix_entry(mpath, "mix", "base", "atk", 0.025, m)
+    gen = e["generator"]
+    assert gen["unreported_packets"] == 2
+    assert gen["unreported_reasons"] == {"ip-fragment-non-initial": 2}
+    assert not validate.manifest_errors(corpus.load(mpath))
+
+
+def test_mix_keeps_the_existing_description_on_rebuild(tmp_path: Path) -> None:
+    mpath, m = _mix_fixture(tmp_path)
+    e, _ = corpus.mix_entry(mpath, "mix", "base", "atk", 0.05, m, description="first")
+    assert e["description"] == "first"
+    e2, outcome = corpus.mix_entry(mpath, "mix", "base", "atk", 0.05, corpus.load(mpath))
+    assert outcome == "unchanged" and e2["description"] == "first"

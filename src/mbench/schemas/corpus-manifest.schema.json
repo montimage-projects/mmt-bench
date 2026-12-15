@@ -160,7 +160,9 @@
               "reason": {"type": "string", "minLength": 1}
             }
           }
-        }
+        },
+        "unreported_packets": {"$ref": "#/$defs/unreported_packets"},
+        "unreported_reasons": {"$ref": "#/$defs/unreported_reasons"}
       }
     },
     "generator_mix": {
@@ -209,8 +211,20 @@
               "packets": {"type": "integer", "minimum": 1}
             }
           }
-        }
+        },
+        "unreported_packets": {"$ref": "#/$defs/unreported_packets"},
+        "unreported_reasons": {"$ref": "#/$defs/unreported_reasons"}
       }
+    },
+    "unreported_packets": {
+      "description": "How many packets fewer than the capture total the tool's reports will carry — derived from the capture bytes, never hand-written (mbench.attribution: unreported records, e.g. fragments a datagram never reassembles, minus the extra attributions of encapsulated packets; negative when a corpus over-attributes). The B2 gate wants reported == packets - unreported_packets exactly.",
+      "type": "integer"
+    },
+    "unreported_reasons": {
+      "description": "The signed cause -> count breakdown behind unreported_packets: unreported causes count positive (ip-fragment-non-initial, frame-not-attributable, ip-encapsulated-inner-malformed), the extra attributions of encapsulated packets negative (ip-encapsulated-inner). Always sums to unreported_packets.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "integer"}
     }
   }
 }

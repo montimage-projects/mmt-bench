@@ -39,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from mbench import gitsrc, pcap, rewire
+from mbench import attribution, gitsrc, pcap, rewire
 
 #: The manifest, relative to the repository root.
 DEFAULT_MANIFEST = Path("corpus/manifest.yaml")
@@ -698,7 +698,7 @@ def result_ref(entry: dict[str, Any]) -> dict[str, Any]:
     """
     if entry.get("local_only", True):
         return {"label": entry["label"], "sha256": entry["sha256"], "local_only": True}
-    return {
+    ref = {
         k: entry[k]
         for k in (
             "label",
@@ -711,6 +711,10 @@ def result_ref(entry: dict[str, Any]) -> dict[str, Any]:
             "ground_truth",
         )
     } | {"local_only": False}
+    gen = entry.get("generator")
+    if isinstance(gen, dict) and "unreported_packets" in gen:
+        ref["unreported_packets"] = gen["unreported_packets"]
+    return ref
 
 
 # --- pinned-commit imports and mixes (#82) ------------------------------------
@@ -934,21 +938,36 @@ def _place(
     return out, attacks
 
 
-def _checked_label(manifest: dict[str, Any], label: str, kind: str) -> None:
+def _checked_label(manifest: dict[str, Any], label: str, kind: str) -> dict[str, Any] | None:
     """The label policy every corpus writer shares: a fresh label, or one
     already owned by the same kind of command — an import never overwrites
-    a ``gen`` or a ``mix`` entry, and vice versa."""
+    a ``gen`` or a ``mix`` entry, and vice versa. Returns the existing
+    entry (of the same kind) or None."""
     if not LABEL_RE.fullmatch(label):
         raise ValueError(f"{label!r}: labels must match {LABEL_RE.pattern}")
     existing = find_entry(manifest, label)
     if existing is None:
-        return
+        return None
     gen = existing.get("generator")
     if gen is None or gen.get("kind") != kind:
         raise ValueError(
             f"{label}: the manifest uses this label for an entry that was not "
             f"written by corpus {kind}"
         )
+    return existing
+
+
+def _unreported(pkts: Sequence[pcap.Packet]) -> dict[str, Any]:
+    """The ``unreported_packets`` declaration a corpus writer records:
+    the net count of packets mmt-probe's reports will not carry —
+    unreported records minus the extra attributions of encapsulated
+    packets — derived from the capture bytes themselves (B2,
+    :mod:`mbench.attribution`), with its signed cause breakdown."""
+    counted = attribution.count(list(pkts))
+    out: dict[str, Any] = {"unreported_packets": counted.declared}
+    if counted.reasons:
+        out["unreported_reasons"] = dict(sorted(counted.reasons.items()))
+    return out
 
 
 def import_entry(
@@ -970,9 +989,10 @@ def import_entry(
 
     Returns the entry and ``generated`` or ``unchanged``. Everything is
     decided and refused before the first capture byte is written — the same
-    contract :func:`gen_entry` keeps.
+    contract :func:`gen_entry` keeps. On a rebuild without ``description``
+    the existing entry's own description is kept.
     """
-    _checked_label(manifest, label, "import")
+    existing = _checked_label(manifest, label, "import")
     if not sources:
         raise ValueError("at least one --from source is required")
     if seed < 0:
@@ -1056,8 +1076,11 @@ def import_entry(
             ],
             "units": placed,
             "excluded": [{"capture": x.capture, "reason": x.reason} for x in excluded],
-        },
+        }
+        | _unreported(packets),
     }
+    if description is None and existing is not None:
+        description = existing.get("description")
     if description is not None:
         provenance["description"] = description
     planned = ordered(
@@ -1185,8 +1208,10 @@ def mix_entry(
     copy lands in its own UnitSpace — checked disjoint from the base's
     addresses — at a seeded offset inside the base window, and the truth is
     the union of both files'. Returns the entry and the upsert outcome.
+    On a rebuild without ``description`` the existing entry's own
+    description is kept.
     """
-    _checked_label(manifest, label, "mix")
+    existing = _checked_label(manifest, label, "mix")
     if not 0 < rate < 0.5:
         raise ValueError("--rate must be a packet share in (0, 0.5)")
     if seed < 0:
@@ -1341,8 +1366,11 @@ def mix_entry(
             "rate": rate,
             "attack_packets": injected_packets,
             "units": copies,
-        },
+        }
+        | _unreported(merged),
     }
+    if description is None and existing is not None:
+        description = existing.get("description")
     if description is not None:
         provenance["description"] = description
     planned = ordered(

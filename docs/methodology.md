@@ -327,12 +327,23 @@ base rows pass through unchanged, each injected unit copy shifts and remaps
 its rows with its packets, and a repeated attack id gets a `#k` suffix.
 `--repeat N` likewise re-times and re-ids each pass (`<unit>#r<k>:<rule>:<n>`).
 
-One consequence for scoring runs on such an entry: captures holding
-un-reassembled IP fragments make the probe's session and protocol reports
-under-count the pass total (B2 marks the run `invalid`), because the
-proven config leaves `enable-ip-defragmentation` off — the same packets
-are still security-checked, so truth and detection scoring stay correct
-(corpus/README.md lists the affected units).
+One consequence for scoring runs on such an entry: some captures carry
+records the probe never attributes to a session or protocol row — IPv4/IPv6
+fragments of datagrams that never reassemble (the proven config leaves
+`enable-ip-defragmentation` off, so incomplete datagrams are never emitted),
+frames it cannot sessionize, or encapsulated packets whose inner layer does
+not parse — while an IP-in-IP/GRE packet whose inner sessionizes counts once
+per layer. Rather than let the B2 packet-count check flag the difference,
+`mbench corpus import`/`mix` derive it from the capture bytes themselves
+(`mbench.attribution`, a port of mmt-dpi's datagram reassembly accounting)
+and declare it in the entry as `generator.unreported_packets` with the
+signed cause breakdown `generator.unreported_reasons`. A declared corpus
+passes B2 only when `reported == packets - unreported_packets` **exactly** —
+an over-count is as invalid as a shortfall — and an entry without the field
+keeps the under-count check. The run record keeps the declaration visible as
+`unreported_packets`. The declared packets are still security-checked, so
+truth and detection scoring stay correct (corpus/README.md lists the
+affected units).
 
 ## The P1 headline (issue #10)
 

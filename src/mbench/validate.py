@@ -217,6 +217,14 @@ def manifest_errors(manifest: Any) -> list[str]:
                     f"entries[{i}].generator.attack_packets: "
                     f"{gen['attack_packets']} does not match its units ({unit_packets})"
                 )
+        if isinstance(gen, dict) and isinstance(gen.get("unreported_reasons"), dict):
+            declared = gen.get("unreported_packets")
+            causes = gen["unreported_reasons"]
+            if declared != sum(causes.values()):
+                errors.append(
+                    f"entries[{i}].generator.unreported_reasons: the causes sum "
+                    f"to {sum(causes.values())}, not the declared {declared}"
+                )
     return errors
 
 
