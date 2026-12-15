@@ -329,9 +329,11 @@ its rows with its packets, and a repeated attack id gets a `#k` suffix.
 
 One consequence for scoring runs on such an entry: some captures carry
 records the probe never attributes to a session or protocol row — IPv4/IPv6
-fragments of datagrams that never reassemble (the proven config leaves
-`enable-ip-defragmentation` off, so incomplete datagrams are never emitted),
-frames it cannot sessionize, or encapsulated packets whose inner layer does
+fragments of datagrams that never reassemble (mmt-dpi's sessionizer
+reassembles unconditionally — `enable-ip-defragmentation` is parsed by the
+probe but never wired into the engine — so a completed datagram emits one
+packet while every record of an incomplete one counts nowhere), frames it
+cannot sessionize, or encapsulated packets whose inner layer does
 not parse — while an IP-in-IP/GRE packet whose inner sessionizes counts once
 per layer. Rather than let the B2 packet-count check flag the difference,
 `mbench corpus import`/`mix` derive it from the capture bytes themselves

@@ -75,6 +75,16 @@ metrics are a step's ok measured passes: `loss` (drops/packets), `gbps`,
 every step is a full run batch (sut, runs, report, append-only), and
 `SWEEP.json`/`SWEEP.md` summarise the steps — checked by `mbench validate`.
 
+## The P2 corpora (#82)
+
+P2 campaigns score detection on the imported/mixed corpus entries
+(`corpus/manifest.yaml`, rebuilt per its README): `c-attack` (mmt-security
+`check/pcap` with `check/expect` truth), the benign `c-l7`, and the three
+`c-mix-*` tiers (`c-attack` units injected into `c-small` at ~0.1 %/1 %/10 %
+real packet share). No committed P2 campaign file yet — those run when the
+corpora are exercised for real; the pipeline check stays local
+(`local/c82-corpora.yaml`).
+
 ## smoke.yaml (#9)
 
 The 10-s smoke campaign: two offline cells, mmt-probe on the generated

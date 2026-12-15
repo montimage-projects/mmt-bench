@@ -47,17 +47,20 @@ at the commit, never the working tree — into one corpus pcap:
 uv run mbench corpus import \
   --from /path/to/mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap \
   --expect check/expect \
-  --skip ngap \
   --label c-attack --licence Apache-2.0
 
 uv run mbench corpus import \
+  --from /path/to/mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap \
   --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ftp \
   --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ip \
   --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/tcp \
   --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ndn \
   --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/THALES \
   --from /path/to/mmt-dpi@6ca85150ad20cd807b2a330ee41b828dcc0d6893:tools/phase0/ci/pcaps \
-  --skip 'ngap|s1ap|gtp' \
+  --skip '^(?:[0-9]+\.|dicom_|http_)(?!.*benign)' \
+  --skip '(?:ssh_logins|gre_pptp_v1|ip_frag_linux|ip_frag_trains|dns_burst|trojan_generic_uris|http_parallel)_benign' \
+  --skip 'teardrop' \
+  --skip 'gtp' \
   --label c-l7 --licence Apache-2.0
 ```
 
@@ -82,23 +85,57 @@ never cut mid-attack); the ground truth is the union of both files', with
 duplicate attack ids suffixed `#k`:
 
 ```sh
-uv run mbench corpus mix --base c-large --attacks c-attack \
+uv run mbench corpus mix --base c-small --attacks c-attack \
   --rate 1% --label c-mix-1
 ```
 
 A base that already uses the reserved 240.0.0.0/4 range — an imported or
 mixed entry — is refused: injected tuples could not be told apart from the
 base's. Both commands are byte-for-byte deterministic: the same arguments
-regenerate the same sha256 (the second run prints `unchanged`).
+regenerate the same sha256 (the second run prints `unchanged`). A rebuild
+keeps the entry's `description` unless `--description` is given.
 
-Known interaction with the B2 report-coverage check: the pinned probe
-config runs with `enable-ip-defragmentation = false`, so non-initial IP
-fragments — c-attack carries 168 packets the probe never attributes to a
-session or protocol report (the `ip_frag_*`, `ping_of_death`, `SQLI`,
-`ip_size` and `ip.options` units, less a small GRE double-count) — and a
-run on the corpus ends `invalid` with "the tool's reports counted N
-packets" although every pcap record was read. The same holds on the
-untouched `check/pcap` sources, so the corpus is faithful to the
-reference check runs (whose `check/expect` rows were produced under the
-same no-defrag semantics); the alert stream and the detection score are
-unaffected.
+What the corpus entries carry:
+
+- `c-attack` is every importable capture of mmt-security `check/pcap`,
+  sidecar-dependent captures excluded (`-R`, `-x`, env vars the adapter
+  cannot pass) — the benign units ride along, `95.ngap_initialuemessage_benign`
+  included (its expect file is empty: ten SCTP packets, no truth rows).
+- `c-l7` is the benign set: the mmt-security `check/pcap` units the issue
+  names (FTP `48.ftp_active_benign`, HTTP/2 `98.http2_fuzzing_benign_json`,
+  NGAP `95.ngap_initialuemessage_benign`, the DICOM
+  `dicom_{dcmtk,pynetdicom}_benign_attacks` — `dicom_segmenting_benign`
+  excludes itself on its `.opt`), mmt-test `data-sets` and mmt-dpi's phase0
+  pcaps with NGAP and S1AP included. `gtp.pcap` stays out: GTP is
+  signature-detected on UDP and tunnels inner IP, so the probe attributes
+  its packets once per layer while the derived B2 declaration covers only
+  the IP-protocol tunnels (4/41/47) — the corpus could not honestly declare
+  its own gap with GTP in it. The teardrop sample is excluded as attack
+  traffic (an overlapping-fragment DoS has no place in an unlabeled benign
+  corpus); `ftp_login_fail` and the `*_benign_attacks`/`fuzzing_benign_json`
+  units stay as borderline-benign — their traffic is benign sessions whose
+  quirks mmt-security expects rules to fire on, which a scored c-l7 cell
+  would count as false positives.
+- The `c-mix-*` entries inject `c-attack` units into the synthetic `c-small`
+  base: seeded order and offsets, whole units until the attack packet share
+  reaches `--rate` — so the real share overshoots the rate a little (the
+  manifest records `attack_packets` exactly; at the 0.1 % tier whole units
+  land at 0.143 %).
+
+Known limitations:
+
+- Only addresses are remapped — L3 endpoints and ARP protocol addresses;
+  ports stay, and payloads are never touched: an ICMP error's quoted inner
+  header keeps its original addresses.
+- A mix anchors each injected unit at a seeded offset inside the base
+  window — but a unit longer than the base's whole span pins to the base
+  start: on the generated bases (~1 s for c-small, ~0.1 s for c-large —
+  1 µs between packets) nearly every attack unit outlasts the window, so
+  attacks cluster at the beginning instead of spreading through the
+  duration.
+- The declared B2 gap (`generator.unreported_packets`, see
+  docs/methodology.md) is derived for the pinned probe behaviour — a
+  sessionizer that reassembles IP fragments unconditionally and walks the
+  4/41/47 tunnels. Another tool's accounting can legitimately differ; the
+  field is mmt-probe-specific, and GTP is left out of the corpora for that
+  reason (above).
