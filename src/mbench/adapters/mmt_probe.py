@@ -910,7 +910,11 @@ security {{
     ignore-remain-flow      = {ignore_remain_flow}
     stix-priority           = ""
     input.max-message-size  = 131072
-    security.max-instances  = 16384
+    # 100000: the value upstream's own configs document
+    # (mmt-probe/mmt-probe.conf, kafka.conf; mmt-security defaults to it).
+    # 16384 starves rule 26 (proto_scan) on a dense benign corpus — the
+    # engine HALTs "Not enough memory slots for fsm instances".
+    security.max-instances  = 100000
     security.smp.ring-size  = 1000
     ip-encapsulation-index  = LAST
 }}
