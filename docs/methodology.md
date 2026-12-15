@@ -364,6 +364,19 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   rules" in the question means the 94 `.so` files the image loads;
   `expect_rules: 94` in `rulesets/r-all.yaml` makes the harness refuse
   to run if the extracted count differs.
+- **The probe conf's `security.max-instances` changed at #82.** The
+  published P1 runs — everything through 2026-12-05, rerun included —
+  ran with 16384 (each run record's `config` block shows the value and
+  its sha256). That number was an mmt-bench choice below the engine's
+  own default: mmt-security's `config.c` defaults to 100000 and
+  upstream's shipped `mmt-probe.conf`/`kafka.conf` document 100000.
+  From this PR on, both profiles write 100000 — on the imported benign
+  corpus `c-l7`, rule 26 (`proto_scan`) needs more than 16384
+  concurrent fsm instances and the engine halts with "Not enough memory
+  slots for fsm instances when verifying rule 26". The value caps
+  per-rule concurrency; a run that never reaches the cap is unaffected
+  and no published run did, so the P1 results stand — but a config
+  comparison across 2026-12-15 must expect the value to differ.
 - **R0/R0b/R-all decompose the cost.** R0 = `security.enable = false`
   (probe only), R0b = engine on with zero rules (the engine's fixed cost),
   R-all = all 94 rules. R0 − R0b − R-all separates probe, engine and
