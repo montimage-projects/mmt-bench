@@ -82,6 +82,45 @@ How fast a tool processes a pcap it reads from memory.
 - Reported as Gbit/s, Mpps, and cycles per packet (`perf stat` on the pinned
   cores).
 
+### Replay passes (#53)
+
+A measured pass should last **about 2 s**: under that, a few milliseconds of
+other activity on the pinned cores can already exceed the 5 % background
+limit, and a pass so short cannot be called clean. A corpus item's
+`replay: N` (default 1) makes every pass over the corpus run over its
+capture **looped N times**:
+
+- The runner builds the looped pcap **once per batch** on the staging
+  tmpfs and every cell over the corpus mounts the same file — written as a
+  stream, never N copies in memory — and it is removed with the stage dir
+  like the other staged captures. A pcapng corpus cannot be replayed (the
+  loop writer keeps classic packet records verbatim) and fails the campaign
+  load.
+- Loop *k*'s packets keep the capture's relative timing, shifted by
+  *k · (span + gap)*: timestamps stay monotonic, and the **gap** (6600 s)
+  is longer than every tool's largest flow or session timeout — mmt-probe's
+  generated configs set `long-session-timeout = 6000` s, Suricata's
+  tcp.established timeout is 600 s, Snort's stream_tcp idle timeout
+  defaults to 180 s, Zeek's inactivity timeouts are minutes — so a flow
+  reappearing in a later loop is a **new** flow: no loop leaks flow state
+  into the next.
+- **Addresses, ports and payloads are never changed** — the replayed
+  packets are byte-identical to the base capture's, so the bytes are a
+  real pass's input, not a rewired stream.
+- The declared packet count, the unreported gap (B2) and the ground truth
+  **scale by N**: a pass must count `N × packets`, and every attack fires
+  once per loop — the truth rows the alerts answer to are the base attacks
+  re-id'd `<id>#r<k>` at the loop's offset, so detection stays exact and a
+  leaked or dropped loop reads as a wrong count, not a masked one.
+- Throughput keeps its basis: Gbit/s and Mpps count the replayed packets
+  over the pass's own interval — a replayed pass measures the same pipeline
+  as a single pass, on N times the input.
+- The run record keeps N, the base corpus's sha256 and the looped capture's
+  sha256 (under `sut.harness.pcaps` and `cell.corpus`); the report shows N
+  per cell and flags every cell whose median measured pass is under ~2 s
+  (`⚠ <2s`) — the flag is how N gets (re)sized for the host. `timeout_s`
+  must cover the replayed length.
+
 Each adapter names its own evidence — the packet count, the processing
 interval, the clean-exit markers and the alert stream:
 
@@ -210,6 +249,10 @@ pinned and recorded.
   measured pass is flagged for a rerun (`⚠ >5%` in the report): load the
   tool did not cause made the number — the accounting is in
   [Pinning](#pinning).
+- A measured pass should last **about 2 s** ([Replay passes](#replay-passes-53)):
+  a cell whose median measured pass is under it is flagged `⚠ <2s` — the
+  corpus's `replay` count is too small for the host, not that the number is
+  wrong.
 - The verdict's interval for the median is the **order-statistic confidence
   interval**: `[x_(k), x_(n−k+1)]` over the cell's measured passes, choosing
   the widest `k` whose exact level reaches 95 %, or `[x_(1), x_(n)]` when

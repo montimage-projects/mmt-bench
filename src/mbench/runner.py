@@ -469,7 +469,7 @@ def run_scope_sut(
     tools: list[dict[str, Json]],
     per_run: dict[str, Json],
     run_times: tuple[datetime, datetime],
-    pcaps: Sequence[dict[str, str]],
+    pcaps: Sequence[dict[str, Json]],
 ) -> dict[str, Json]:
     """The run-scope SUT record: the host record plus the run's own fields.
 
@@ -503,8 +503,9 @@ def _slug(cell: Cell) -> str:
     extra = "".join(
         f"-{k}{v:g}" if isinstance(v, float) else f"-{k}{v}" for k, v in sorted(cell.extra.items())
     )
+    replay = f"x{cell.corpus.replay}" if cell.corpus.replay > 1 else ""
     raw = (
-        f"{cell.tool}-{cell.corpus.label}-{cell.ruleset.id}-"
+        f"{cell.tool}-{cell.corpus.label}{replay}-{cell.ruleset.id}-"
         f"{cell.config_profile}-t{cell.threads}-c{cell.cpuset_str or 'all'}{extra}"
     )
     return re.sub(r"[^a-z0-9._-]+", "_", raw.lower())[:80]
@@ -596,6 +597,17 @@ def _pass_record(
     return record
 
 
+def _corpus_desc(cell: Cell, looped: offline.StagedReplay | None = None) -> dict[str, Json]:
+    """The corpus of a run record (#53): the declared loop count rides
+    along — 1 when the corpus is not replayed — with the looped capture's
+    sha256 once it was staged."""
+    desc = dict(cell.corpus.ref)
+    desc["replay"] = cell.corpus.replay
+    if looped is not None:
+        desc["looped_sha256"] = looped.sha256
+    return desc
+
+
 def _not_expressible_record(
     campaign: Campaign,
     cell: Cell,
@@ -621,7 +633,7 @@ def _not_expressible_record(
             "tool": cell.tool,
             "ruleset": ruleset_desc,
             "config_profile": cell.config_profile,
-            "corpus": cell.corpus.ref,
+            "corpus": _corpus_desc(cell),
             "threads": cell.threads,
             "cpuset": cell.cpuset_str,
         },
@@ -662,7 +674,28 @@ def run_cell(
     # direct call always carries a real ruleset.
     assert isinstance(cell.ruleset, Ruleset), type(cell.ruleset)
     started = clock()
-    staged = offline.stage_pcap(cell.corpus.path, cell.corpus.sha256, stage_dir)
+    # A replayed corpus (#53) stages its capture looped once per batch —
+    # cells over it mount the same file — and its declared counts and truth
+    # are scaled by the loop count: the pass's capture holds the corpus
+    # replay times, each loop scored from fresh flow state.
+    replay = cell.corpus.replay
+    looped: offline.StagedReplay | None = None
+    if replay > 1:
+        looped = offline.stage_replay(cell.corpus.path, cell.corpus.sha256, replay, stage_dir)
+        staged = looped.path
+    else:
+        staged = offline.stage_pcap(cell.corpus.path, cell.corpus.sha256, stage_dir)
+    gt = (
+        truth.repeat(cell.corpus.truth, looped.shifts_s, looped.sha256)
+        if looped is not None and cell.corpus.truth is not None
+        else cell.corpus.truth
+    )
+    expected = cell.corpus.packets * replay if cell.corpus.packets is not None else None
+    unreported = (
+        cell.corpus.unreported_packets * replay
+        if cell.corpus.unreported_packets is not None
+        else None
+    )
 
     passes: list[dict[str, Json]] = []
     plan = [("warmup", 0), *[("measured", n) for n in range(1, campaign.repeats + 1)]]
@@ -681,15 +714,16 @@ def run_cell(
             # The corpus's declared packet count is what the tool's
             # counters must equal — a mismatch invalidates the pass (B2);
             # its declared unreported count is what the reports may miss.
-            expected_packets=cell.corpus.packets,
-            unreported_packets=cell.corpus.unreported_packets,
+            # Both are scaled by the corpus's replay count when it loops.
+            expected_packets=expected,
+            unreported_packets=unreported,
             # The warm-up warms caches; cycles/pkt belongs to the measured
             # passes only, and so does their background accounting.
             perf_probe=perf_probe if kind == "measured" else None,
             bg_probe=bg_probe if kind == "measured" else None,
             cgroup_parent=campaign.cgroup_parent,
         )
-        passes.append(_pass_record(kind, n, outcome, cell.corpus.truth, adapter.name))
+        passes.append(_pass_record(kind, n, outcome, gt, adapter.name))
         if outcome.status == "invalid":
             problems.append(f"{kind} pass {n}: {outcome.detail}")
     ended = clock()
@@ -705,12 +739,23 @@ def run_cell(
         marker = sut.unavailable("error", f"the run's container limits: {exc}")
         per_run = {"cpu_max": marker, "memory_max": marker, "cpuset_cpus": marker}
 
+    # The pcap the passes read, identified by its sha256: the looped
+    # capture for a replayed corpus, with the base corpus's sha256 and
+    # the loop count alongside (#53).
+    pcap_desc: dict[str, Json] = {"name": cell.corpus.label, "sha256": cell.corpus.sha256}
+    if looped is not None:
+        pcap_desc = {
+            "name": cell.corpus.label,
+            "sha256": looped.sha256,
+            "replay": looped.loops,
+            "base_sha256": cell.corpus.sha256,
+        }
     run_sut = run_scope_sut(
         host_record,
         tools,
         per_run,
         (started, ended),
-        [{"name": cell.corpus.label, "sha256": cell.corpus.sha256}],
+        [pcap_desc],
     )
     problems.extend(validate.sut_errors(run_sut))
 
@@ -738,7 +783,7 @@ def run_cell(
         "tool": cell.tool,
         "ruleset": ruleset_desc,
         "config_profile": cell.config_profile,
-        "corpus": cell.corpus.ref,
+        "corpus": _corpus_desc(cell, looped),
         "threads": cell.threads,
         "cpuset": cell.cpuset_str,
         "core_type": core_type(host_record, cell.cpuset),

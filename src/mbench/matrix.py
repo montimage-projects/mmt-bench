@@ -51,6 +51,9 @@ class CorpusRef:
     is the manifest's derived declaration of how many of them the tool's
     reports will not carry — ``None`` for a corpus that declares none
     (a path-pinned capture or an entry with no generator block).
+    ``replay`` is the campaign item's declared loop count (#53): above 1
+    the runner stages the capture looped once per batch — the corpus's
+    packets, unreported gap and truth are scaled by it.
     """
 
     label: str
@@ -60,6 +63,7 @@ class CorpusRef:
     ref: dict[str, Any]
     packets: int | None = None
     unreported_packets: int | None = None
+    replay: int = 1
 
 
 @dataclass(frozen=True)
@@ -328,6 +332,10 @@ def _resolve_label(
             f"corpus {label!r}: {check.status}",
             [f"corpus {label!r}: {p}" for p in check.problems],
         )
+    path = manifest_path.parent / str(entry["path"])
+    replay = int(item.get("replay", 1))
+    if replay > 1:
+        _check_classic(path, f"corpus {label!r}")
     gt = None
     if entry.get("ground_truth"):
         gt = _load_truth(manifest_path.parent / str(entry["ground_truth"]), entry["sha256"])
@@ -335,12 +343,13 @@ def _resolve_label(
     declared = gen.get("unreported_packets") if isinstance(gen, dict) else None
     return CorpusRef(
         label,
-        manifest_path.parent / str(entry["path"]),
+        path,
         entry["sha256"],
         gt,
         corpus.result_ref(entry),
         packets=entry.get("packets"),
         unreported_packets=declared if isinstance(declared, int) else None,
+        replay=replay,
     )
 
 
@@ -388,7 +397,22 @@ def _resolve_pcap(item: dict[str, Any], base: Path) -> CorpusRef:
         "ground_truth": Path(item["truth"]).name if item.get("truth") else None,
         "local_only": True,
     }
-    return CorpusRef(label, path, st.sha256, gt, corpus.result_ref(entry), packets=st.packets)
+    replay = int(item.get("replay", 1))
+    if replay > 1:
+        _check_classic(path, f"corpus {item['path']!r}")
+    return CorpusRef(
+        label, path, st.sha256, gt, corpus.result_ref(entry), packets=st.packets, replay=replay
+    )
+
+
+def _check_classic(path: Path, where: str) -> None:
+    """A ``replay`` > 1 needs a classic pcap: the loop writer keeps packet
+    records verbatim, which pcapng's block structure does not carry."""
+    if not pcap.is_classic(path):
+        raise CampaignError(
+            f"{where}: replay > 1 needs a classic pcap, "
+            f"{path.name} is not one (pcapng cannot be looped)"
+        )
 
 
 def _cpuset(item: str, topology: TopologyArg | None) -> tuple[int, ...]:

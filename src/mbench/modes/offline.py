@@ -12,6 +12,7 @@ capture must not show — never reaches a container or a result.
 from __future__ import annotations
 
 import contextlib
+import json
 import shutil
 import subprocess
 import time
@@ -52,6 +53,90 @@ def stage_pcap(pcap: Path, sha256: str, directory: Path) -> Path:
     if not staged.exists():
         shutil.copyfile(pcap, staged)
     return staged
+
+
+@dataclass(frozen=True)
+class StagedReplay:
+    """The looped capture a replayed corpus stages once per batch (#53).
+
+    ``shifts_s`` carries each loop's timestamp offset in seconds — what a
+    scaled ground truth shifts its attacks by. ``packets`` is the base
+    capture's count; a pass over the looped capture must count
+    ``packets * loops``.
+    """
+
+    path: Path
+    sha256: str
+    base_sha256: str
+    loops: int
+    packets: int
+    shifts_s: tuple[float, ...]
+
+
+def _staged_replay(path: Path, data: dict[str, object]) -> StagedReplay | None:
+    """The sidecar record as a :class:`StagedReplay`, or None when incomplete."""
+    sha = data.get("sha256")
+    base = data.get("base_sha256")
+    loops = data.get("loops")
+    packets = data.get("packets")
+    shifts = data.get("shifts_s")
+    if (
+        not isinstance(sha, str)
+        or not isinstance(base, str)
+        or not isinstance(loops, int)
+        or isinstance(loops, bool)
+        or not isinstance(packets, int)
+        or isinstance(packets, bool)
+        or not isinstance(shifts, list)
+        or not all(isinstance(s, int | float) and not isinstance(s, bool) for s in shifts)
+    ):
+        return None
+    return StagedReplay(path, sha, base, loops, packets, tuple(float(s) for s in shifts))
+
+
+def stage_replay(pcap: Path, sha256: str, loops: int, directory: Path) -> StagedReplay:
+    """Stage ``pcap`` looped ``loops`` times in ``directory``; built once per batch.
+
+    Every cell over the corpus mounts the same looped capture — the staging
+    name ``<sha256>.x<loops>.pcap`` keys the cache: an existing pair (pcap +
+    its ``.json`` record of sha and loop shifts) is reused untouched, a pcap
+    whose record is missing is rebuilt (the writer's tmp-and-rename means a
+    crashed earlier build never left a half file under the final name).
+    """
+    from mbench import pcap as pcap_mod
+
+    directory.mkdir(parents=True, exist_ok=True)
+    staged = directory / f"{sha256}.x{loops}.pcap"
+    sidecar = directory / f"{sha256}.x{loops}.json"
+    if staged.is_file() and sidecar.is_file():
+        try:
+            data = json.loads(sidecar.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        if isinstance(data, dict) and (cached := _staged_replay(staged, data)) is not None:
+            return cached
+    looped = pcap_mod.loop(pcap, staged, loops)
+    record: dict[str, object] = {
+        "sha256": looped.sha256,
+        "base_sha256": sha256,
+        "loops": loops,
+        "packets": looped.packets,
+        "first_ts_us": looped.first_ts_us,
+        "span_us": looped.span_us,
+        "gap_us": looped.gap_us,
+        "shifts_s": [s / 1e6 for s in looped.shifts_us],
+    }
+    tmp = sidecar.with_name(f".{sidecar.name}.tmp")
+    tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(sidecar)
+    return StagedReplay(
+        staged,
+        looped.sha256,
+        sha256,
+        loops,
+        looped.packets,
+        tuple(s / 1e6 for s in looped.shifts_us),
+    )
 
 
 @dataclass(frozen=True)
