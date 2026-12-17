@@ -1,0 +1,13 @@
+# The mmt-probe rule for P5 layer l3-ip (#89): the compiled .so of rulesets/p5-layers/l3-ip/mmt.xml — built under local/, never committed.
+schema_version: 1
+kind: ruleset
+tool: mmt-probe
+description: "P5 layer l3-ip — IPv4 packet with TTL 99 — for mmt-probe"
+rules: local/p5-layers/mmt/l3-ip.so
+security:
+  enable: true
+layer: l3-ip
+baseline: p5-mmt-probe-none-r0b
+provenance:
+  source: 'rulesets/p5-layers/l3-ip (mmt-probe file)'
+  from_image: false

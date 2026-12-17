@@ -213,3 +213,76 @@ def test_parse_image_overrides_and_factories(monkeypatch: pytest.MonkeyPatch) ->
     assert made.ref == "x"
     # A tool without an override keeps the stock factory object.
     assert factories["mmt-probe"] is adapters.ADAPTERS["mmt-probe"]
+
+
+# --- mbench run --dry-run and the local/ results rule (#89) ----------------------
+
+
+def _two_tool_campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """A fake + fake2 campaign mixing a real ruleset and a marker item."""
+    monkeypatch.setitem(adapters.ADAPTERS, "fake", _ImageAdapter)
+    monkeypatch.setitem(adapters.ADAPTERS, "fake2", _ImageAdapter)
+    doc = campaign_doc(
+        [{"label": "x"}],
+        tools=["fake", "fake2"],
+        rulesets=[
+            {"id": "rs", "tools": ["fake"]},
+            {
+                "id": "p5-fake2-l2-eth",
+                "tools": ["fake2"],
+                "layer": "l2-eth",
+                "not_expressible": True,
+            },
+            {"id": "rs2", "tools": ["fake2"]},
+        ],
+    )
+    return layout(tmp_path, doc)
+
+
+def test_run_dry_run_lists_every_cell_and_runs_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parts = _two_tool_campaign(tmp_path, monkeypatch)
+    argv = [
+        "run",
+        str(parts["campaign_path"]),
+        "--manifest",
+        str(parts["manifest"]),
+        "--results",
+        str(tmp_path / "results"),
+        "--dry-run",
+    ]
+    assert main(argv) == 0
+    captured = capsys.readouterr()
+    out, err = captured.out, captured.err
+    lines = [line for line in out.splitlines() if line.startswith("cell")]
+    # fake x rs + fake2's not-expressible cell + fake2 x rs2 (ruleset order)
+    assert len(lines) == 3
+    assert "not-expressible" in lines[1] and "p5-fake2-l2-eth" in lines[1]
+    assert "3 cells" in err
+    assert not (tmp_path / "results").exists()  # nothing was run
+
+
+def test_run_multi_tool_results_redirect_to_local(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A two-tool run is a tool-comparison campaign: its results stay out of
+    # git under local/results — a plain --results root is redirected; one
+    # already under local/ is honoured as given (the P5 pilot's
+    # local/p5-pilot, #89).
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    parts = _two_tool_campaign(tmp_path, monkeypatch)
+    argv = [
+        "run",
+        str(parts["campaign_path"]),
+        "--manifest",
+        str(parts["manifest"]),
+    ]
+    assert main([*argv, "--results", str(work / "results")]) == 0
+    assert "local/results" in capsys.readouterr().err
+    assert list((work / "local" / "results").rglob("runs/*.json"))
+    capsys.readouterr()
+    assert main([*argv, "--results", str(work / "local" / "pilot")]) == 0
+    assert list((work / "local" / "pilot").rglob("runs/*.json"))

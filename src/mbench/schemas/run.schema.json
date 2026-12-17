@@ -14,6 +14,12 @@
               { "$ref": "#/$defs/background" },
               { "$ref": "#/$defs/unavailable" }
             ]
+          },
+          "resources": {
+            "anyOf": [
+              { "$ref": "#/$defs/resources" },
+              { "$ref": "#/$defs/unavailable" }
+            ]
           }
         }
       }
@@ -122,6 +128,48 @@
         "warnings": {
           "type": "array",
           "items": { "type": "string" }
+        }
+      }
+    },
+    "resources": {
+      "description": "The tool's own resource use over the pass (#89), sampled through the pass's window: cpu busy seconds and the peak RSS.",
+      "type": "object",
+      "required": [
+        "source",
+        "window_s",
+        "cpu_s",
+        "cpu_basis",
+        "peak_rss_bytes",
+        "rss_basis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Where the samples came from: the run container's cgroup, or the process's /proc entry.",
+          "enum": ["cgroup", "pid"]
+        },
+        "window_s": {
+          "description": "Seconds between the first and last samples — the span the record covers.",
+          "type": "number",
+          "minimum": 0
+        },
+        "cpu_s": {
+          "description": "The cpu seconds the tool burned: the cgroup's usage_usec at the last sample (its container lives exactly one pass), or the task utime+stime deltas over the samples. null when neither was ever readable — never a fabricated 0.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "cpu_basis": {
+          "description": "What cpu_s was read from.",
+          "enum": ["cpu.stat", "task_cpu", null]
+        },
+        "peak_rss_bytes": {
+          "description": "The tool's peak resident set: the largest memory.peak (cgroup) or VmHWM (/proc/<pid>/status) sampled — the kernel's own high-water mark. null when never readable.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "rss_basis": {
+          "description": "What peak_rss_bytes was read from.",
+          "enum": ["memory.peak", "VmHWM", null]
         }
       }
     }

@@ -1,0 +1,13 @@
+# The zeek rule for P5 layer l3-ip (#89): the committed rulesets/p5-layers/l3-ip/zeek.zeek.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: "P5 layer l3-ip — IPv4 packet with TTL 99 — for zeek"
+rules: rulesets/p5-layers/l3-ip/zeek.zeek
+security:
+  enable: true
+layer: l3-ip
+baseline: p5-zeek-none
+provenance:
+  source: 'rulesets/p5-layers/l3-ip (zeek file)'
+  from_image: false

@@ -19,6 +19,7 @@ from campaignfiles import campaign_doc, layout, make_pcap, manifest_entry, write
 from fakeadapter import FakeAdapter
 
 from mbench import adapters, corpus, matrix, pcap, sut
+from mbench.adapters.base import Ruleset
 
 
 @pytest.fixture
@@ -469,3 +470,223 @@ def test_the_schema_accepts_the_quiet_host_options(tmp_path: Path, fake_tool: No
     assert campaign.quiet_host is True
     assert campaign.model_units == ("qwen4-llamacpp.service",)
     assert campaign.quiet_host_allow == ("ollama",)
+
+
+# --- The P5 layer axes (#89) ----------------------------------------------------
+
+
+def _two_tool_doc(rulesets: list[Any], **overrides: Any) -> dict[str, Any]:
+    """A campaign over two registered fakes, so a tool scope can shrink."""
+    return campaign_doc([{"label": "x"}], tools=["fake", "fake2"], rulesets=rulesets, **overrides)
+
+
+@pytest.fixture
+def fake2_tool(monkeypatch: pytest.MonkeyPatch, fake_tool: None) -> None:
+    """A second registered tool — the same fake class under another name."""
+    monkeypatch.setitem(adapters.ADAPTERS, "fake2", FakeAdapter)
+
+
+def _write_def(root: Path, ident: str, **overrides: Any) -> Path:
+    """A rulesets/<id>.yaml def in the layout tree, schema-minimal."""
+    rules = root / "rulesets" / "defs-rules"
+    rules.mkdir(parents=True, exist_ok=True)
+    (rules / "r.so").write_bytes(b"rules")
+    doc: dict[str, Any] = {
+        "kind": "ruleset",
+        "schema_version": 1,
+        "tool": "fake",
+        "rules": "rulesets/defs-rules",
+        "security": {"enable": True},
+        "provenance": {"from_image": False},
+    }
+    doc.update(overrides)
+    path = root / "rulesets" / f"{ident}.yaml"
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    return path
+
+
+def test_a_tools_scoped_ruleset_runs_only_for_its_tool(tmp_path: Path, fake2_tool: None) -> None:
+    doc = _two_tool_doc([{"id": "rs", "tools": ["fake"]}])
+    campaign = _load(layout(tmp_path, doc))
+    # the item's tools: keeps the ruleset off fake2's cells entirely
+    assert {c.tool for c in campaign.cells} == {"fake"}
+
+
+def test_a_def_scoped_ruleset_runs_only_for_its_tool(tmp_path: Path, fake2_tool: None) -> None:
+    # The def's own `tool` field scopes it (#89): a P5 ruleset def names
+    # the adapter its files are for, so one ruleset list gives every tool
+    # its own file.
+    parts = layout(tmp_path, _two_tool_doc(["mine"]))
+    _write_def(parts["root"], "mine", tool="fake2")
+    campaign = _load(parts)
+    assert {c.tool for c in campaign.cells} == {"fake2"}
+
+
+def test_a_tools_scope_intersects_the_defs_tool(tmp_path: Path, fake2_tool: None) -> None:
+    # tools: on the item and the def's tool intersect — fake-only item on a
+    # fake2 def yields no cells at all.
+    parts = layout(tmp_path, _two_tool_doc([{"id": "mine", "tools": ["fake"]}]))
+    _write_def(parts["root"], "mine", tool="fake2")
+    campaign = _load(parts)
+    assert campaign.cells == ()
+
+
+def test_a_tools_scoped_profile_runs_only_for_its_tool(tmp_path: Path, fake2_tool: None) -> None:
+    doc = _two_tool_doc(["rs"], config_profiles=["recommended", {"id": "tuned", "tools": ["fake"]}])
+    campaign = _load(layout(tmp_path, doc))
+    assert {(c.tool, c.config_profile) for c in campaign.cells} == {
+        ("fake", "recommended"),
+        ("fake", "tuned"),
+        ("fake2", "recommended"),
+    }
+
+
+def test_a_scope_naming_an_unlisted_tool_is_an_error(tmp_path: Path, fake2_tool: None) -> None:
+    doc = _two_tool_doc([{"id": "rs", "tools": ["fake", "ghost"]}])
+    parts = layout(tmp_path, doc)
+    with pytest.raises(matrix.CampaignError) as exc:
+        _load(parts)
+    assert any("ghost" in p for p in exc.value.problems)
+    doc = _two_tool_doc(["rs"], config_profiles=[{"id": "tuned", "tools": ["ghost"]}])
+    parts = layout(tmp_path / "second", doc)
+    with pytest.raises(matrix.CampaignError):
+        _load(parts)
+
+
+def test_a_not_expressible_item_makes_cells_that_never_run(
+    tmp_path: Path, fake2_tool: None
+) -> None:
+    # mapping.yaml's not-expressible cells (#89): the cell exists — the dry
+    # run lists it, the report shows it — and carries the marker the runner
+    # records instead of running.
+    doc = _two_tool_doc(
+        [
+            {"id": "rs", "tools": ["fake"]},
+            {"id": "l4-udp", "tools": ["fake2"], "layer": "l4-udp", "not_expressible": True},
+        ]
+    )
+    campaign = _load(layout(tmp_path, doc))
+    assert len(campaign.cells) == 2
+    real, marker = campaign.cells
+    assert isinstance(real.ruleset, Ruleset)
+    assert isinstance(marker.ruleset, matrix.NotExpressible)
+    assert marker.tool == "fake2" and marker.ruleset.layer == "l4-udp"
+
+
+def test_not_expressible_must_name_its_tools(tmp_path: Path, fake2_tool: None) -> None:
+    doc = _two_tool_doc([{"id": "x", "not_expressible": True}])
+    with pytest.raises(matrix.CampaignError, match="must name the tool"):
+        _load(layout(tmp_path, doc))
+
+
+def test_not_expressible_rejects_extra_fields(tmp_path: Path, fake2_tool: None) -> None:
+    doc = _two_tool_doc([{"id": "x", "tools": ["fake"], "not_expressible": True, "path": "x.so"}])
+    with pytest.raises(matrix.CampaignError, match="unexpected path"):
+        _load(layout(tmp_path, doc))
+
+
+def test_the_layer_axes_load_from_the_def_and_the_item(tmp_path: Path, fake_tool: None) -> None:
+    parts = layout(
+        tmp_path,
+        campaign_doc([{"label": "x"}], rulesets=["none-def", "layer-def"]),
+    )
+    _write_def(parts["root"], "none-def", none="r0b")
+    _write_def(parts["root"], "layer-def", layer="l4-tcp", baseline="none-def")
+    campaign = _load(parts)
+    none_rs, layer_rs = (c.ruleset for c in campaign.cells)
+    assert isinstance(none_rs, Ruleset) and isinstance(layer_rs, Ruleset)
+    assert none_rs.none == "r0b" and none_rs.layer is None and none_rs.baseline is None
+    assert layer_rs.layer == "l4-tcp" and layer_rs.baseline == "none-def"
+
+
+def test_a_layer_ruleset_must_name_an_existing_baseline(tmp_path: Path, fake_tool: None) -> None:
+    # The delta reference must be a 'none' cell of the same tool that
+    # actually runs — a baseline naming nothing that ran would make the
+    # report's delta column reference a missing measurement (#89).
+    parts = layout(tmp_path, campaign_doc([{"label": "x"}], rulesets=["layer-def"]))
+    _write_def(parts["root"], "layer-def", layer="l4-tcp", baseline="none-def")
+    with pytest.raises(matrix.CampaignError) as exc:
+        _load(parts)
+    assert any("baseline 'none-def'" in p for p in exc.value.problems)
+    # a baseline naming a real but non-'none' set fails the same way
+    parts = layout(
+        tmp_path / "second",
+        campaign_doc([{"label": "x"}], rulesets=["plain-def", "layer-def"]),
+    )
+    _write_def(parts["root"], "plain-def")
+    _write_def(parts["root"], "layer-def", layer="l4-tcp", baseline="plain-def")
+    with pytest.raises(matrix.CampaignError) as exc:
+        _load(parts)
+    assert any("no 'none' cell" in p for p in exc.value.problems)
+
+
+def test_a_committed_p5_campaign_expands_the_declared_matrix(tmp_path: Path) -> None:
+    # The real p5-layers campaign on the stub two-type topology, with stub
+    # corpora under a tmp manifest: the def `tool` fields scope every
+    # ruleset to its own tool, the profile items pair tuned↔mmt-probe and
+    # minimal↔the rest, and the three not_expressible items never resolve
+    # a file.
+    root = Path(__file__).parent.parent
+    # The mmt defs point at local/p5-layers/mmt/*.so (never committed):
+    # stub the four files matrix.load needs; a dev box that ran the pilot
+    # build keeps its real ones untouched.
+    mmt_dir = root / "local" / "p5-layers" / "mmt"
+    none_dir = root / "local" / "p5-layers" / "none"
+    made: list[Path] = []
+    mmt_dir.mkdir(parents=True, exist_ok=True)
+    none_made = not none_dir.is_dir()
+    none_dir.mkdir(parents=True, exist_ok=True)
+    for layer in ("l2-eth", "l3-ip", "l4-tcp", "l7-http"):
+        stub = mmt_dir / f"{layer}.so"
+        if not stub.exists():
+            stub.touch()
+            made.append(stub)
+    try:
+        data = tmp_path / "corpus" / "data"
+        data.mkdir(parents=True)
+        entries = []
+        for label in ("c-layers-match", "c-layers-nomatch", "c-small", "c-l7"):
+            capture = data / f"{label}.pcap"
+            corpus.generate(corpus.SETS["c-small"], 0, 50, 8, capture)
+            entries.append(manifest_entry(label, capture, tmp_path / "corpus"))
+        manifest = write_manifest(tmp_path / "corpus", entries)
+        campaign = matrix.load(
+            root / "campaigns" / "p5-layers.yaml",
+            manifest_path=manifest,
+            topology={
+                "Cortex-A725": tuple(range(0, 10)),
+                "Cortex-X925": tuple(range(10, 20)),
+            },
+        )
+    finally:
+        for stub in made:
+            stub.unlink(missing_ok=True)
+        if made and mmt_dir.is_dir() and not any(mmt_dir.iterdir()):
+            mmt_dir.rmdir()
+        if none_made and none_dir.is_dir() and not any(none_dir.iterdir()):
+            none_dir.rmdir()
+    # 22 ruleset defs: mmt 6 x recommended,tuned; suricata/snort3 5 x
+    # recommended,minimal; zeek 6 x recommended,minimal — each x 4 corpora
+    # — plus the 3 not_expressible items (1 tool x 2 profiles x 4 corpora).
+    assert len(campaign.cells) == 200
+    assert sum(1 for c in campaign.cells if isinstance(c.ruleset, matrix.NotExpressible)) == 24
+    per_tool = sorted({(c.tool, c.config_profile) for c in campaign.cells})
+    assert per_tool == [
+        ("mmt-probe", "recommended"),
+        ("mmt-probe", "tuned"),
+        ("snort3", "minimal"),
+        ("snort3", "recommended"),
+        ("suricata", "minimal"),
+        ("suricata", "recommended"),
+        ("zeek", "minimal"),
+        ("zeek", "recommended"),
+    ]
+    # every layer def deltas against its tool's engine-on 'none' cell
+    layers = {
+        (c.tool, c.ruleset.layer)
+        for c in campaign.cells
+        if isinstance(c.ruleset, Ruleset) and c.ruleset.layer is not None
+    }
+    for tool in ("mmt-probe", "suricata", "snort3", "zeek"):
+        n_layers = 4 if tool != "zeek" else 5
+        assert sum(1 for t, _layer in layers if t == tool) == n_layers

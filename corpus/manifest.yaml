@@ -2877,7 +2877,7 @@ entries:
       ip-fragment-non-initial: 912
 - label: c-layers-match
   path: data/c-layers-match.pcap
-  sha256: 58768d2c11719e81de742d6a43be74e7bd1d0cb262881264e5117bda51742c7c
+  sha256: b315291e5b3ba135d3f67f14928f378da427451c7edbaea6409bc7d27d596c31
   size_bytes: 888924
   packets: 10000
   avg_packet_bytes: 72.89
@@ -2886,11 +2886,11 @@ entries:
   licence: CC0-1.0
   ground_truth: data/c-layers-match.truth.json
   local_only: false
-  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; match
-    variant, 100 trigger units per layer
+  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes (HTTP
+    on ports 80 and 8080); match variant, 100 trigger units per layer
   generator:
     kind: layers
-    version: 1
+    version: 2
     seed: 0
     packets: 10000
     flows: 64
@@ -2903,7 +2903,7 @@ entries:
       l7-http: 100
 - label: c-layers-nomatch
   path: data/c-layers-nomatch.pcap
-  sha256: 7c4dfa0ce14a6134b4ad6497d6dc7c42d3a4111a965db0b851661867e110f73b
+  sha256: 194635634b92df68dfaf13b00ac87dd62647ad5afd0218929f0612a933145245
   size_bytes: 886524
   packets: 10000
   avg_packet_bytes: 72.65
@@ -2912,11 +2912,11 @@ entries:
   licence: CC0-1.0
   ground_truth: data/c-layers-nomatch.truth.json
   local_only: false
-  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; nomatch
-    variant, 100 trigger units per layer
+  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes (HTTP
+    on ports 80 and 8080); nomatch variant, 100 trigger units per layer
   generator:
     kind: layers
-    version: 1
+    version: 2
     seed: 0
     packets: 10000
     flows: 64

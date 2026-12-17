@@ -34,7 +34,9 @@ validate data/<label>.truth.json` checks the file.
 `rulesets/p5-layers/`): deterministic trigger units, ~1% of the packets per
 network layer — an ARP reply from a watched sender IP, an IPv4 packet with
 TTL 99, a TCP SYN carrying payload, a UDP datagram to a watched port with a
-fixed payload prefix, an HTTP/1.1 GET whose URI carries a fixed token — over
+fixed payload prefix, an HTTP/1.1 GET whose URI carries a fixed token — the
+HTTP units alternate between ports 80 and 8080, so the port-agnostic l7-http
+rules must prove it on both — over
 benign filler that satisfies no trigger. TCP and HTTP units run complete
 handshakes. The `match` variant's truth names each
 trigger packet with the rule ids every tool reports for it; the `nomatch`

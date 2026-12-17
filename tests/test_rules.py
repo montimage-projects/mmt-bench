@@ -674,8 +674,17 @@ def _layout_with_def(
     tmp_path: Path, ident: str, def_doc: dict[str, Any], def_dir: str = "p2"
 ) -> dict[str, Any]:
     """A mini layout whose campaign names ``ident``, with ``def_doc`` written
-    under ``rulesets/<def_dir>/<ident>.yaml``."""
-    parts = layout(tmp_path, campaign_doc([{"label": "x"}], rulesets=[ident]))
+    under ``rulesets/<def_dir>/<ident>.yaml``. The campaign's ``tools`` is the
+    def's own tool (#89): a def scopes its ruleset to that adapter, so naming
+    another would produce no cells."""
+    parts = layout(
+        tmp_path,
+        campaign_doc(
+            [{"label": "x"}],
+            rulesets=[ident],
+            tools=[def_doc.get("tool", "mmt-probe")],
+        ),
+    )
     root = parts["root"]
     (root / "rulesets" / f"{ident}.so").unlink()  # layout's auto fixture
     rules_dir = root / "local" / "rulesets" / "mmt-security"
@@ -702,6 +711,7 @@ def test_a_bare_id_resolves_a_def_in_a_rulesets_subdir(tmp_path: Path, fake_tool
     (parts["root"] / "local/rulesets/mmt-security/1.a.so").write_bytes(b"one")
     loaded = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
     (ruleset,) = {cell.ruleset for cell in loaded.cells}
+    assert isinstance(ruleset, Ruleset)
     assert ruleset.id == "r-5"
     assert ruleset.rule_files == ("1.a.so",)
 
@@ -763,6 +773,7 @@ def test_expect_rules_counts_the_subset(tmp_path: Path, fake_tool: None) -> None
     )
     loaded = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
     (ruleset,) = {cell.ruleset for cell in loaded.cells}
+    assert isinstance(ruleset, Ruleset)
     assert ruleset.rule_files == ("a.so", "b.so")
 
 

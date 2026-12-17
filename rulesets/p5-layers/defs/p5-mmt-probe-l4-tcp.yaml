@@ -1,0 +1,13 @@
+# The mmt-probe rule for P5 layer l4-tcp (#89): the compiled .so of rulesets/p5-layers/l4-tcp/mmt.xml — built under local/, never committed.
+schema_version: 1
+kind: ruleset
+tool: mmt-probe
+description: "P5 layer l4-tcp — TCP SYN carrying payload — for mmt-probe"
+rules: local/p5-layers/mmt/l4-tcp.so
+security:
+  enable: true
+layer: l4-tcp
+baseline: p5-mmt-probe-none-r0b
+provenance:
+  source: 'rulesets/p5-layers/l4-tcp (mmt-probe file)'
+  from_image: false

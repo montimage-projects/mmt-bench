@@ -47,9 +47,12 @@ def _task(
 
 
 def _snap(
-    at: float, tasks: Sequence[proc.TaskJiffies], usage_usec: int | None = None
+    at: float,
+    tasks: Sequence[proc.TaskJiffies],
+    usage_usec: int | None = None,
+    peak_rss: int | None = None,
 ) -> proc.TaskSnap:
-    return proc.TaskSnap(at, {t.tid: t for t in tasks}, usage_usec)
+    return proc.TaskSnap(at, {t.tid: t for t in tasks}, usage_usec, peak_rss)
 
 
 def _task_stat(tid: int, utime: int, stime: int, starttime: int, cpu: int) -> str:
@@ -643,6 +646,146 @@ def test_a_timeout_still_closes_the_window(tmp_path: Path) -> None:
         "unavailable": "not_supported",
         "reason": "the run handle exposes no cgroup or pid: the tool's cpu cannot be attributed",
     }
+
+
+# --- the pass's own resources (#89) -------------------------------------------
+
+
+def test_resources_read_the_cgroup_totals() -> None:
+    probe = _probe()
+    watch = proc.Watch(
+        source="cgroup",
+        snaps=[
+            _snap(0.1, [_task(1, 10, 0)], usage_usec=100_000, peak_rss=10_000_000),
+            _snap(1.0, [_task(1, 30, 0)], usage_usec=900_000, peak_rss=42_000_000),
+        ],
+    )
+    rec = probe.resources(watch)
+    # usage_usec is the container's whole usage — the last sample carries it
+    assert rec["cpu_s"] == 0.9 and rec["cpu_basis"] == "cpu.stat"
+    # memory.peak is the kernel's own high-water mark
+    assert rec["peak_rss_bytes"] == 42_000_000 and rec["rss_basis"] == "memory.peak"
+    assert rec["window_s"] == pytest.approx(0.9)
+
+
+def test_resources_on_a_pid_watch_use_task_deltas_and_vmhwm() -> None:
+    probe = _probe()
+    watch = proc.Watch(
+        source="pid",
+        snaps=[
+            _snap(0.1, [_task(1, 10, 0)], peak_rss=4_194_304),
+            _snap(0.5, [_task(1, 30, 0)], peak_rss=8_388_608),
+        ],
+    )
+    rec = probe.resources(watch)
+    # no cpu.stat: 10 first-sight + 20 delta ticks = 30 ticks at 100 Hz
+    assert rec["cpu_s"] == pytest.approx(0.3) and rec["cpu_basis"] == "task_cpu"
+    assert rec["peak_rss_bytes"] == 8_388_608 and rec["rss_basis"] == "VmHWM"
+
+
+def test_resources_without_a_source_is_not_supported() -> None:
+    for watch in (None, proc.Watch(source="")):
+        rec = _probe().resources(watch)
+        assert rec["unavailable"] == "not_supported"
+        assert "no cgroup or pid" in rec["reason"]
+
+
+def test_resources_on_a_source_never_read_is_an_error_marker() -> None:
+    rec = _probe().resources(proc.Watch(source="cgroup"))
+    assert rec["unavailable"] == "error"
+    assert "cgroup" in rec["reason"]
+
+
+def test_resources_keep_null_fields_when_only_tasks_were_seen() -> None:
+    # a pid watch whose tasks were seen but whose status was never
+    # readable: cpu is measured, the peak RSS is honestly null
+    watch = proc.Watch(source="pid", snaps=[_snap(0.1, [_task(1, 5, 0)])])
+    rec = _probe().resources(watch)
+    assert rec["cpu_s"] == pytest.approx(0.05)
+    assert rec["peak_rss_bytes"] is None and rec["rss_basis"] is None
+
+
+def test_resources_with_no_measurements_at_all_are_nulls_not_zeros() -> None:
+    watch = proc.Watch(source="cgroup", snaps=[_snap(0.3, [])])
+    rec = _probe().resources(watch)
+    assert rec["cpu_s"] is None and rec["cpu_basis"] is None
+    assert rec["peak_rss_bytes"] is None and rec["rss_basis"] is None
+
+
+def test_task_snap_reads_memory_peak(tmp_path: Path) -> None:
+    cg = tmp_path / "cg" / "x.scope"
+    _write(cg / "cgroup.procs", "1234\n")
+    _write(cg / "cpu.stat", "usage_usec 250000\n")
+    _write(cg / "memory.peak", "16777216\n")
+    probe = _probe(proc_root=tmp_path / "proc", cgroup_root=tmp_path / "cg")
+    snap = probe._task_snap("x.scope", None)
+    assert snap is not None and snap.peak_rss == 16777216
+
+
+def test_task_snap_on_a_pid_reads_vmhwm(tmp_path: Path) -> None:
+    root = tmp_path / "proc"
+    _write(root / "4242/task/4242/stat", _task_stat(4242, 3, 2, 9, 0))
+    _write(root / "4242/status", "Name:\tfake\nVmPeak:\t 9000 kB\nVmHWM:\t   2048 kB\n")
+    probe = _probe(proc_root=root)
+    snap = probe._task_snap(None, 4242)
+    assert snap is not None and snap.peak_rss == 2048 * 1024
+
+
+def test_a_measured_pass_records_the_resources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_pcap(tmp_path, "x.pcap")
+    root = tmp_path / "proc"
+    _write(root / "4242/task/4242/stat", _task_stat(4242, 30, 10, 1, 0))
+    _write(root / "4242/status", "Name:\tfake\nVmHWM:\t   2048 kB\n")
+    handle = _SlowProcess()
+    handle.pid = 4242
+    adapter = FakeAdapter(run_counters=Counters(10, 640, 0))
+    monkeypatch.setattr(adapter, "run_offline", lambda *a, **k: handle)
+    probe = _ScriptedProbe(
+        [{0: proc.CpuJiffies(0, 100)}, {0: proc.CpuJiffies(60, 300)}],
+        proc_root=root,
+        user_hz=HZ,
+        poll_s=0.005,
+    )
+    outcome = offline.run_pass(
+        adapter,
+        _ruleset(tmp_path),
+        "recommended",
+        tmp_path / "wd",
+        tmp_path / "x.pcap",
+        1,
+        (0,),
+        5.0,
+        bg_probe=probe,
+    )
+    assert outcome.status == "ok"
+    res = outcome.resources
+    assert res is not None
+    assert res["source"] == "pid" and res["cpu_basis"] == "task_cpu"
+    assert res["cpu_s"] == pytest.approx(0.4)  # the task's 40 ticks at 100 Hz
+    assert res["peak_rss_bytes"] == 2048 * 1024 and res["rss_basis"] == "VmHWM"
+
+
+def test_an_unpinned_pass_records_a_resources_marker_too(tmp_path: Path) -> None:
+    # the watch now runs unpinned as well: a source-less handle still gets
+    # an honest marker, never a missing field (#89)
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(run_counters=Counters(10, 640, 0))
+    outcome = offline.run_pass(
+        adapter,
+        _ruleset(tmp_path),
+        "recommended",
+        tmp_path / "wd",
+        tmp_path / "x.pcap",
+        1,
+        (),
+        5.0,
+        bg_probe=_probe(),
+    )
+    assert outcome.status == "ok"
+    assert outcome.resources is not None
+    assert outcome.resources["unavailable"] == "not_supported"
 
 
 @pytest.fixture

@@ -1,0 +1,13 @@
+# The suricata rule for P5 layer l4-udp (#89): the committed rulesets/p5-layers/l4-udp/suricata.rules.
+schema_version: 1
+kind: ruleset
+tool: suricata
+description: "P5 layer l4-udp — UDP datagram to port 53535 with payload prefix 'P5UDPX:' — for suricata"
+rules: rulesets/p5-layers/l4-udp/suricata.rules
+security:
+  enable: true
+layer: l4-udp
+baseline: p5-suricata-none
+provenance:
+  source: 'rulesets/p5-layers/l4-udp (suricata file)'
+  from_image: false

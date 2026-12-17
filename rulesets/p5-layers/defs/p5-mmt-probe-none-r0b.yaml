@@ -1,0 +1,16 @@
+# P5 'none' baseline for mmt-probe — variant r0b (#89): R0b: the engine stays on, zero rules staged — the engine's own cost.
+# The shared empty dir under local/ holds no rule file; the campaign never
+# commits it.
+schema_version: 1
+kind: ruleset
+tool: mmt-probe
+description: "P5 'none' (r0b) for mmt-probe: R0b: the engine stays on, zero rules staged — the engine's own cost."
+rules: local/p5-layers/none
+security:
+  enable: true
+allow_empty: true
+none: r0b
+provenance:
+  source: 'P5 none — no rules (#89)'
+  extract: 'mkdir -p local/p5-layers/none'
+  from_image: false

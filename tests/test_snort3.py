@@ -234,9 +234,12 @@ def test_the_minimal_profile_loads_only_the_needed_inspectors(tmp_path: Path) ->
     conf = (workdir / "snort.lua").read_text(encoding="utf-8")
     # Only the bench's inspectors (#86): the stream framework plus
     # stream_tcp/stream_udp and http_inspect — never the rest of the
-    # shipped snort.lua's detection stack.
+    # shipped snort.lua's detection stack. `search_engine` is detection
+    # plumbing, not an inspector: the bench needs its raw-TCP pass so
+    # packet-level payload rules see the packet, not the PDU (#89).
     for module in ("stream", "stream_tcp", "stream_udp", "http_inspect"):
         assert re.search(rf"^{module} = ", conf, re.M), module
+    assert "search_engine = { detect_raw_tcp = true }" in conf
     for absent in (
         "appid",
         "dce_smb",
@@ -247,7 +250,6 @@ def test_the_minimal_profile_loads_only_the_needed_inspectors(tmp_path: Path) ->
         "rate_filter",
         "reputation",
         "rna",
-        "search_engine",
         "trace",
         "wizard",
     ):
@@ -510,6 +512,39 @@ def test_counters_read_the_exit_statistics(tmp_path: Path) -> None:
     assert counters.extra["processing_s"] == pytest.approx(0.044505)
 
 
+def test_counters_discount_fragment_records_from_the_decode_total(tmp_path: Path) -> None:
+    """``codec.total`` counts decode events — every wire frame plus every
+    datagram the defragmenter injects back — so ``report_packets`` drops
+    the wire fragments to match the corpus's declared accounting (#89):
+    100 wire frames, 4 of them fragments forming 2 reassembled datagrams,
+    report 98 = 96 non-fragments + 2 reassembled."""
+    adapter, _, workdir = _prepared(tmp_path)
+    _run(adapter, workdir, tmp_path)
+    text = (FIXTURES / "snort.log").read_text(encoding="utf-8")
+    text = (
+        text.replace(
+            "codec\n                    total: 20000",
+            "codec\n                    total: 102",
+        )
+        .replace(
+            "analyzed: 20000",
+            "analyzed: 100",
+            1,
+        )
+        .replace(
+            "stream_tcp\n",
+            "stream_ip\n             total_frags: 4\n              reassembled: 2\nstream_tcp\n",
+        )
+    )
+    (workdir / "snort.log").write_text(text, encoding="utf-8")
+    counters = adapter.counters()
+    assert counters.packets == 100
+    assert counters.extra["codec_total"] == 102
+    assert counters.extra["stream_ip_frags"] == 4
+    assert counters.extra["stream_ip_reassembled"] == 2
+    assert counters.extra["report_packets"] == 98
+
+
 def test_counters_raise_when_snort_wrote_no_stats(tmp_path: Path) -> None:
     adapter, _, workdir = _prepared(tmp_path)
     _run(adapter, workdir, tmp_path)
@@ -564,6 +599,44 @@ def test_alerts_normalise_the_alert_json_records(tmp_path: Path) -> None:
     # seconds' epoch + timestamp's microsecond tail = the pcap timestamp.
     assert first.ts == pytest.approx(1767225600.0)
     assert alerts[3].ts == pytest.approx(1767225600.000003)
+
+
+def test_alerts_proto_is_the_rules_protocol_not_the_packets(tmp_path: Path) -> None:
+    """An `alert tcp ... service:http` rule's alerts report ``http`` — the
+    protocol the rule operates on (#89's truth gate keys on it), even when
+    the packet's own proto field says TCP."""
+    rules = tmp_path / "set"
+    rules.mkdir(parents=True, exist_ok=True)
+    (rules / "web.rules").write_text(
+        'alert tcp any any -> any any (msg:"web"; service:http; http_uri; sid:9100005;)\n',
+        encoding="utf-8",
+    )
+    adapter = Snort3Adapter(f"img@example.test/snort3@{DIGEST}", docker=RecordingDocker())
+    workdir = tmp_path / "work"
+    adapter.prepare(Ruleset("web", rules), "recommended", workdir)
+    _run(adapter, workdir, tmp_path)
+    (workdir / "alert_json.txt").write_text(
+        '{"seconds":1,"timestamp":"1/1-0:0:0.500000","rule":"1:9100005:1","class":"x",'
+        '"src_addr":"1.2.3.4","dst_addr":"5.6.7.8","proto":"TCP"}\n'
+        # a sid no inventory knows keeps the packet's proto
+        '{"seconds":1,"timestamp":"1/1-0:0:0.500000","rule":"9:9:1","class":"x",'
+        '"src_addr":"1.2.3.4","dst_addr":"5.6.7.8","proto":"ICMP"}\n',
+        encoding="utf-8",
+    )
+    alerts = adapter.alerts()
+    assert [a.proto for a in alerts] == ["http", "icmp"]
+
+
+def test_the_inventory_reads_the_service_option(tmp_path: Path) -> None:
+    adapter, _, _ = _prepared(tmp_path)
+    rules = tmp_path / "svc"
+    rules.mkdir(exist_ok=True)
+    (rules / "web.rules").write_text(
+        'alert tcp any any -> any any (msg:"web"; service:http; sid:1;)\n',
+        encoding="utf-8",
+    )
+    (rule,) = adapter.rule_inventory(Ruleset("svc", rules))
+    assert rule.protocols == ("tcp", "http")
 
 
 def test_a_missing_alert_file_is_no_alerts(tmp_path: Path) -> None:

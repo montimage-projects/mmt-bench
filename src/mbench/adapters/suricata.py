@@ -303,7 +303,9 @@ def _eve_events(path: Path) -> Iterator[dict[str, Json]]:
             yield event
 
 
-def _eve_alert(event: Mapping[str, Json]) -> Alert | None:
+def _eve_alert(
+    event: Mapping[str, Json], rule_protos: Mapping[str, Sequence[str]] | None = None
+) -> Alert | None:
     """One eve ``alert`` event as an :class:`Alert`; ``None`` when it is not one.
 
     ``timestamp`` is the packet's time (the pcap's, offline). ``rule_id``
@@ -311,10 +313,13 @@ def _eve_alert(event: Mapping[str, Json]) -> Alert | None:
     spelling (a truth ``rule_ids`` entry keys on it, and the plain number
     could collide with another tool's ids); ``category`` is the classtype's
     category (or ``unknown`` — a rule with no classtype reports an empty
-    string), the endpoints ``src_ip``/``dest_ip`` and ``proto`` the IP
-    protocol of the packet, lowercased. An alert event without an IP pair —
-    a decoder event on a non-IP frame — is skipped: fabricating addresses
-    would make it scoreable on a flow it never saw.
+    string), the endpoints ``src_ip``/``dest_ip``. ``proto`` is the rule's
+    protocol — the ``rule_protos`` entry for the sid (``prepare``/
+    ``rule_inventory`` seed it), most specific last — falling back to the
+    packet's IP protocol when the sid is not in the inventory. An alert
+    event without an IP pair — a decoder event on a non-IP frame — is
+    skipped: fabricating addresses would make it scoreable on a flow it
+    never saw.
     """
     src, dst = event.get("src_ip"), event.get("dest_ip")
     proto = event.get("proto")
@@ -331,6 +336,10 @@ def _eve_alert(event: Mapping[str, Json]) -> Alert | None:
     sid = alert.get("signature_id")
     if not isinstance(sid, int):
         return None
+    rule_id = f"sid:{sid}"
+    protos = (rule_protos or {}).get(rule_id)
+    if protos:
+        proto = protos[-1]
     category = alert.get("category")
     if not isinstance(category, str) or not category:
         category = _UNKNOWN_CATEGORY
@@ -340,7 +349,7 @@ def _eve_alert(event: Mapping[str, Json]) -> Alert | None:
         return None
     return Alert(
         ts=seconds,
-        rule_id=f"sid:{sid}",
+        rule_id=rule_id,
         category=category,
         src=src,
         dst=dst,
@@ -455,6 +464,8 @@ class SuricataAdapter(Adapter):
         self._prepared: dict[str, Json] | None = None
         self._run: _Run | None = None
         self._versions: dict[str, str] | sut.Marker | None = None
+        #: rule id → the rule's protocols, for the alerts' ``proto``.
+        self._rule_protos: dict[str, tuple[str, ...]] = {}
 
     # -- construction helpers --------------------------------------------------
 
@@ -829,7 +840,7 @@ class SuricataAdapter(Adapter):
         for event in self._events():
             if event.get("event_type") != "alert":
                 continue
-            alert = _eve_alert(event)
+            alert = _eve_alert(event, self._rule_protos)
             if alert is not None:
                 out.append(alert)
         return out
@@ -864,6 +875,8 @@ class SuricataAdapter(Adapter):
                 rule = _parse_rule_line(line)
                 if rule is not None:
                     rules.append(rule)
+        # ``alerts()`` names the rule's protocol, not the packet's.
+        self._rule_protos.update({r.id: r.protocols for r in rules})
         return rules
 
     # -- the tools record ---------------------------------------------------------

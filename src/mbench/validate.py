@@ -812,13 +812,58 @@ def run_errors(record: Any) -> list[str]:
     return sorted(errors)
 
 
+def _def_tool(rs_item: Any, anchor: Path) -> str | None:
+    """The ``tool`` a campaign's ruleset item resolves to through its def —
+    ``None`` for a path-pinned item or an id with no (or an ambiguous) def.
+    Best-effort for the cell-count summary: matrix.load's own resolution
+    stays the strict path."""
+    ident = rs_item["id"] if isinstance(rs_item, dict) else rs_item
+    if isinstance(rs_item, dict) and "path" in rs_item:
+        # A path-pinned item never resolves a def (matrix's rule).
+        return None
+    if not isinstance(ident, str):
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", ident):
+        return None
+    candidates = sorted((anchor / "rulesets").rglob(f"{ident}.yaml"))
+    if len(candidates) != 1:
+        return None
+    try:
+        data = yaml.safe_load(candidates[0].read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    if (
+        isinstance(data, dict)
+        and data.get("kind") == "ruleset"
+        and isinstance(data.get("tool"), str)
+    ):
+        return str(data["tool"])
+    return None
+
+
 def _validate_run(p: Path, data: Any) -> Report:
     """Check a run record: its embedded sut.json must validate in run scope,
     and its own fields the run schema's.
 
     A run without an embedded SUT (an adapter-failure record) is checked as
-    the empty record: the schema names everything that is missing.
+    the empty record: the schema names everything that is missing. A
+    ``not-expressible`` record (#89) holds no SUT — the cell never ran;
+    its check is structural: the marker flag on the cell's ruleset, an
+    empty passes list and no SUT.
     """
+    if isinstance(data, dict) and data.get("status") == "not-expressible":
+        errors = run_errors(data)
+        ruleset = (data.get("cell") or {}).get("ruleset") or {}
+        if not isinstance(ruleset, dict) or ruleset.get("not_expressible") is not True:
+            errors.append("cell.ruleset.not_expressible: a not-expressible run must carry it")
+        if data.get("passes") != []:
+            errors.append("passes: a not-expressible run holds none — the cell never ran")
+        if "sut" in data:
+            errors.append("sut: a not-expressible run holds none — nothing ran")
+        report = Report(str(p), "run", sorted(errors))
+        if report.ok:
+            report.summary = "not-expressible (declared, never run)"
+        return report
     embedded = data["sut"] if isinstance(data.get("sut"), dict) else {}
     report = Report(str(p), "run", sorted(sut_errors(embedded) + run_errors(data)))
     if report.ok:
@@ -881,9 +926,26 @@ def _validate_yaml(p: Path, text: str) -> Report:
     if is_campaign(p, data):
         report = Report(str(p), "campaign", campaign_errors(data))
         if report.ok:
-            pairs = 0
+            tools = set(data["tools"])
+            # A ruleset's or profile's tools: scope (#89) and a def's own
+            # tool shrink its share of the product — the count sums per
+            # tool inside each item's scope, like matrix.expand does.
+            profiles = [
+                set(item.get("tools") or tools) & tools if isinstance(item, dict) else tools
+                for item in data.get("config_profiles") or ["recommended"]
+            ]
+            cells = 0
             for rs in data["rulesets"]:
                 rs_t = set(rs.get("threads", ())) if isinstance(rs, dict) else set()
+                scope = set(rs.get("tools") or tools) & tools if isinstance(rs, dict) else tools
+                # A def's own `tool` scopes its ruleset too (#89): read the
+                # def the same way matrix's resolution finds it.
+                def_tool = _def_tool(
+                    rs, p.parent.parent if p.parent.name == "campaigns" else p.parent
+                )
+                if def_tool is not None:
+                    scope &= {def_tool}
+                pairs = 0
                 for cs in data["cpusets"]:
                     cs_t = set(cs.get("threads", ())) if isinstance(cs, dict) else set()
                     pairs += sum(
@@ -891,12 +953,11 @@ def _validate_yaml(p: Path, text: str) -> Report:
                         for t in data["threads"]
                         if (not rs_t or t in rs_t) and (not cs_t or t in cs_t)
                     )
-            cells = (
-                len(data["tools"])
-                * len(data.get("config_profiles") or ["recommended"])
-                * len(data["corpus"])
-                * pairs
-            )
+                cells += (
+                    sum(sum(1 for p in profiles if t in p) for t in scope)
+                    * len(data["corpus"])
+                    * pairs
+                )
             report.summary = (
                 f"{cells} matrix cell{'s' if cells != 1 else ''}, "
                 f"repeats {data['repeats']}, timeout {data['timeout_s']:g} s"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Compile rulesets/p5-layers/<layer>/mmt.xml into local/p5-layers/<layer>.so
-# using the scratch toolchain image (default mmt-bench/mmt-probe:f88, built
-# from tools/docker/rule-compile/Dockerfile). local/ is never committed.
+# Compile rulesets/p5-layers/<layer>/mmt.xml into
+# local/p5-layers/mmt/<layer>.so using the scratch toolchain image
+# (default mmt-bench/mmt-probe:f88, built from
+# tools/docker/rule-compile/Dockerfile). local/ is never committed.
 #
 # Layers whose mmt.xml carries no <property> (not-expressible cells in
 # rulesets/p5-layers/mapping.yaml) are skipped. Usage:
@@ -11,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 IMAGE="mmt-bench/mmt-probe:f88"
 SRC_DIR="$ROOT/rulesets/p5-layers"
-OUT_DIR="$ROOT/local/p5-layers"
+OUT_DIR="$ROOT/local/p5-layers/mmt"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,7 +31,7 @@ for xml in "$SRC_DIR"/*/mmt.xml; do
     continue
   fi
   mkdir -p "$OUT_DIR"
-  echo "== $layer: compiling mmt.xml -> local/p5-layers/$layer.so"
+  echo "== $layer: compiling mmt.xml -> local/p5-layers/mmt/$layer.so"
   timeout 120 docker run --rm \
     --network none \
     -v "$SRC_DIR/$layer:/in:ro" \

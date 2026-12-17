@@ -306,6 +306,30 @@ def test_alerts_normalise_notice_rows(tmp_path: Path) -> None:
         assert alert.rule_id == "Mbench::Tcp_Syn_With_Payload"
 
 
+def test_alerts_proto_is_the_rules_protocol_not_the_conns(tmp_path: Path) -> None:
+    """A notice raised from ``new_packet`` is an ``ip`` detection — the rule's
+    protocol (#89's truth gate keys on it), not the conn's transport."""
+    rules = tmp_path / "set" / "zeek"
+    rules.mkdir(parents=True)
+    (rules / "ttl.zeek").write_text(
+        "module Mbench;\n"
+        "export { redef enum Notice::Type += { Low_Ttl }; }\n"
+        "event new_packet(c: connection, p: pkt_hdr) {\n"
+        "    NOTICE([$note=Low_Ttl, $conn=c]);\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    adapter = _adapter(tmp_path)
+    adapter.prepare(Ruleset("zeek-set", rules, from_image=False), "recommended", tmp_path / "work")
+    workdir = _worked_run(adapter, tmp_path)
+    text = (workdir / NOTICE_LOG).read_text(encoding="utf-8")
+    (workdir / NOTICE_LOG).write_text(
+        text.replace("Mbench::Tcp_Syn_With_Payload", "Mbench::Low_Ttl"), encoding="utf-8"
+    )
+    # The fixture rows' conn proto is tcp; the rule's is ip.
+    assert {a.proto for a in adapter.alerts()} == {"ip"}
+
+
 def test_alerts_are_empty_without_a_notice_log(tmp_path: Path) -> None:
     adapter = _adapter(tmp_path)
     workdir = tmp_path / "work"

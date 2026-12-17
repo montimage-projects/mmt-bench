@@ -44,6 +44,21 @@
       "type": "boolean",
       "description": "True when zero rules are the point (r0, r0b); the adapter refuses an empty staging without it, so a silently missing extraction still fails the run."
     },
+    "layer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The rule's layer label (the P5 layer axis, #89): recorded in the cell's ruleset record for the layer report."
+    },
+    "none": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Marks the rule set as a 'no detection' baseline of that variant (r0, r0b, none) — the reference the layer report's delta column subtracts (#89)."
+    },
+    "baseline": {
+      "type": "string",
+      "minLength": 1,
+      "description": "For a layer ruleset: the id of the 'none' ruleset the report deltas it against, same tool (#89)."
+    },
     "security": {
       "type": "object",
       "required": [

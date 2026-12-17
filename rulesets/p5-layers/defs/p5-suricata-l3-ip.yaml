@@ -1,0 +1,13 @@
+# The suricata rule for P5 layer l3-ip (#89): the committed rulesets/p5-layers/l3-ip/suricata.rules.
+schema_version: 1
+kind: ruleset
+tool: suricata
+description: "P5 layer l3-ip — IPv4 packet with TTL 99 — for suricata"
+rules: rulesets/p5-layers/l3-ip/suricata.rules
+security:
+  enable: true
+layer: l3-ip
+baseline: p5-suricata-none
+provenance:
+  source: 'rulesets/p5-layers/l3-ip (suricata file)'
+  from_image: false

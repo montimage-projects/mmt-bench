@@ -28,7 +28,9 @@ static int em_arp_sip_in_watched_set(const void *data) {
              description="Context: an ARP reply"
              boolean_expression="(arp.ar_op == 2)"/>
       <event value="COMPUTE" event_id="2"
-             description="Trigger: sender IP in the watched set"
-             boolean_expression="(#em_arp_sip_in_watched_set(arp.ar_sip) != 0)"/>
+             description="Trigger: sender IP in the watched set. The ar_tip term
+                          emits the reply's target too, so the sighting carries
+                          both endpoints"
+             boolean_expression="((#em_arp_sip_in_watched_set(arp.ar_sip) != 0) &amp;&amp; (arp.ar_tip != arp.ar_sip))"/>
 </property>
 </beginning>

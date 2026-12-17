@@ -291,6 +291,12 @@ class Ruleset:
     those, and the provenance check verifies each against the extraction's
     recorded digests. ``None`` means the whole directory — or the file
     itself when ``path`` is a single ``.so``.
+
+    The last three fields are the P5 layer axis (#89): ``layer`` names the
+    layer the rule covers (``l4-udp``) for the layer report; ``none``
+    marks the set itself as a "no detection" baseline of that variant
+    (``r0``, ``r0b``, ``none``) — the delta reference; ``baseline`` names
+    the id of the ``none`` ruleset a layer set deltas against, same tool.
     """
 
     id: str
@@ -299,9 +305,18 @@ class Ruleset:
     allow_empty: bool = False
     from_image: bool = True
     rule_files: tuple[str, ...] | None = None
+    layer: str | None = None
+    none: str | None = None
+    baseline: str | None = None
 
     def __post_init__(self) -> None:
         _text("id", self.id)
+        for name in ("layer", "none", "baseline"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise InvalidValue(f"{name}: {value!r} is not a string")
+        if self.none is not None and (self.baseline is not None or self.layer is not None):
+            raise InvalidValue("none is exclusive — a baseline set names no layer or baseline")
         if self.rule_files is None:
             return
         names = tuple(self.rule_files)

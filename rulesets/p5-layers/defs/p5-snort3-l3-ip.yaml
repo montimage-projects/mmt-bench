@@ -1,0 +1,13 @@
+# The snort3 rule for P5 layer l3-ip (#89): the committed rulesets/p5-layers/l3-ip/snort.rules.
+schema_version: 1
+kind: ruleset
+tool: snort3
+description: "P5 layer l3-ip — IPv4 packet with TTL 99 — for snort3"
+rules: rulesets/p5-layers/l3-ip/snort.rules
+security:
+  enable: true
+layer: l3-ip
+baseline: p5-snort3-none
+provenance:
+  source: 'rulesets/p5-layers/l3-ip (snort3 file)'
+  from_image: false

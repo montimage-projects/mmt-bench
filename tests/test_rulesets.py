@@ -17,6 +17,7 @@ from campaignfiles import campaign_doc, layout
 from fakeadapter import FakeAdapter
 
 from mbench import adapters, matrix, validate
+from mbench.adapters.base import Ruleset
 
 REPO = Path(__file__).resolve().parent.parent
 RULESETS = REPO / "rulesets"
@@ -125,6 +126,7 @@ def test_a_definition_resolves_security_and_allow_empty(tmp_path: Path, fake_too
     )
     campaign = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
     ruleset = campaign.cells[0].ruleset
+    assert isinstance(ruleset, Ruleset)
     assert ruleset.security is False and ruleset.allow_empty is True
 
 

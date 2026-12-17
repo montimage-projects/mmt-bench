@@ -310,7 +310,9 @@ def test_a_matching_staging_runs(tmp_path: Path) -> None:
     block = record["sut"]["tools"][0]["ruleset"]["provenance"]
     assert block["from_image"] is True
     assert block["image_id"] == DIGEST
-    assert block["digest"] == campaign.cells[0].ruleset.sha256()
+    ruleset = campaign.cells[0].ruleset
+    assert isinstance(ruleset, Ruleset)
+    assert block["digest"] == ruleset.sha256()
     assert validate.sut_errors(record["sut"]) == []
 
 
@@ -601,12 +603,16 @@ def test_a_def_defaults_to_from_image_and_can_opt_out(tmp_path: Path, fake_tool:
     def_path = parts["root"] / "rulesets" / "rs.yaml"
     def_path.write_text(yaml.safe_dump(doc), encoding="utf-8")
     campaign = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
-    assert campaign.cells[0].ruleset.from_image is True
+    ruleset = campaign.cells[0].ruleset
+    assert isinstance(ruleset, Ruleset)
+    assert ruleset.from_image is True
 
     doc["provenance"] = {"from_image": False}
     def_path.write_text(yaml.safe_dump(doc), encoding="utf-8")
     campaign = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
-    assert campaign.cells[0].ruleset.from_image is False
+    ruleset = campaign.cells[0].ruleset
+    assert isinstance(ruleset, Ruleset)
+    assert ruleset.from_image is False
 
 
 def test_a_campaign_ruleset_item_defaults_and_overrides(tmp_path: Path, fake_tool: None) -> None:
@@ -618,7 +624,9 @@ def test_a_campaign_ruleset_item_defaults_and_overrides(tmp_path: Path, fake_too
         parts = layout(tmp_path / str(expected), doc)
         (parts["root"] / "rulesets" / "rs.so").write_bytes(b"\x7fELF fake rules")
         campaign = matrix.load(parts["campaign_path"], manifest_path=parts["manifest"])
-        assert campaign.cells[0].ruleset.from_image is expected
+        ruleset = campaign.cells[0].ruleset
+        assert isinstance(ruleset, Ruleset)
+        assert ruleset.from_image is expected
 
 
 def test_a_non_boolean_from_image_is_a_schema_error(tmp_path: Path, fake_tool: None) -> None:

@@ -457,6 +457,29 @@ def test_alerts_normalise_the_eve_alert_events(tmp_path: Path) -> None:
     assert alert.ts == pytest.approx(1700000000.001)
 
 
+def test_alerts_proto_is_the_rules_protocol_not_the_packets(tmp_path: Path) -> None:
+    """An `alert http` rule's alerts report ``http`` — the protocol the rule
+    operates on (#89's truth gate keys on it), even when the eve event's
+    own ``proto`` is the packet's TCP."""
+    adapter, _, workdir = _prepared(tmp_path)
+    _run(adapter, tmp_path)
+    log = workdir / "log"
+    log.mkdir(exist_ok=True)
+    (log / "eve.json").write_text(
+        '{"timestamp":"2023-11-14T22:13:20.001000+0000","event_type":"alert",'
+        '"src_ip":"10.0.0.1","dest_ip":"10.0.0.2","proto":"TCP",'
+        '"alert":{"signature_id":2001220,"category":""}}\n'
+        # a sid no inventory knows keeps the packet's proto
+        '{"timestamp":"2023-11-14T22:13:20.002000+0000","event_type":"alert",'
+        '"src_ip":"10.0.0.1","dest_ip":"10.0.0.2","proto":"UDP",'
+        '"alert":{"signature_id":9999999,"category":""}}\n',
+        encoding="utf-8",
+    )
+    alerts = adapter.alerts()
+    # sid 2001220 is `alert http ... app-layer-protocol:http` -> ("http",).
+    assert [a.proto for a in alerts] == ["http", "udp"]
+
+
 def test_counters_needs_a_stats_event(tmp_path: Path) -> None:
     adapter, _, workdir = _prepared(tmp_path)
     _run(adapter, tmp_path)

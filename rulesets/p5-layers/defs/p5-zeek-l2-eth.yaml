@@ -1,0 +1,13 @@
+# The zeek rule for P5 layer l2-eth (#89): the committed rulesets/p5-layers/l2-eth/zeek.zeek.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: "P5 layer l2-eth — ARP reply whose sender IP is in a watched set — for zeek"
+rules: rulesets/p5-layers/l2-eth/zeek.zeek
+security:
+  enable: true
+layer: l2-eth
+baseline: p5-zeek-none
+provenance:
+  source: 'rulesets/p5-layers/l2-eth (zeek file)'
+  from_image: false

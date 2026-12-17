@@ -383,6 +383,10 @@ def _check_rules_provenance(
     seen: set[tuple[str, Ruleset]] = set()
     problems: list[str] = []
     for cell in cells:
+        if not isinstance(cell.ruleset, Ruleset):
+            # A not-expressible cell (#89) stages and runs nothing — no
+            # provenance to check.
+            continue
         if (cell.tool, cell.ruleset) in seen:
             continue
         seen.add((cell.tool, cell.ruleset))
@@ -567,6 +571,8 @@ def _pass_record(
         record["perf"] = outcome.perf
     if outcome.background is not None:
         record["background"] = outcome.background
+    if outcome.resources is not None:
+        record["resources"] = outcome.resources
     if outcome.status != "ok":
         record["detail"] = outcome.detail
         return record
@@ -588,6 +594,44 @@ def _pass_record(
     if gt is not None:
         record["detection"] = truth.score(outcome.alerts, gt, tool=tool).to_dict()
     return record
+
+
+def _not_expressible_record(
+    campaign: Campaign,
+    cell: Cell,
+    *,
+    batch: str,
+    tmpfs: bool,
+    at: datetime,
+) -> dict[str, Json]:
+    """The run record of a cell that never runs (#89): the tool cannot
+    express the layer's trigger, so no pass exists — the record makes the
+    cell's ``not-expressible`` status inspectable and listed, never faked.
+    """
+    ruleset_desc: dict[str, Json] = {"id": cell.ruleset.id, "not_expressible": True}
+    layer = getattr(cell.ruleset, "layer", None)
+    if layer is not None:
+        ruleset_desc["layer"] = layer
+    return {
+        "schema_version": 1,
+        "batch": batch,
+        "campaign": campaign.meta(),
+        "cell": {
+            "index": cell.index,
+            "tool": cell.tool,
+            "ruleset": ruleset_desc,
+            "config_profile": cell.config_profile,
+            "corpus": cell.corpus.ref,
+            "threads": cell.threads,
+            "cpuset": cell.cpuset_str,
+        },
+        "status": "not-expressible",
+        "problems": [],
+        "started_at": _iso(at),
+        "ended_at": _iso(at),
+        "mode": {"name": campaign.mode, "tmpfs": tmpfs},
+        "passes": [],
+    }
 
 
 def run_cell(
@@ -614,6 +658,9 @@ def run_cell(
     itself to for this cell (the cores the tool does not use), recorded so a
     run proves the measurement was not self-disturbed.
     """
+    # run_campaign routes a not-expressible cell to its own record; a
+    # direct call always carries a real ruleset.
+    assert isinstance(cell.ruleset, Ruleset), type(cell.ruleset)
     started = clock()
     staged = offline.stage_pcap(cell.corpus.path, cell.corpus.sha256, stage_dir)
 
@@ -678,10 +725,18 @@ def run_cell(
     else:
         status = "ok"
 
+    ruleset_desc: dict[str, Json] = {"id": cell.ruleset.id, "sha256": cell.ruleset.sha256()}
+    # The P5 layer axis fields (#89) ride along when the ruleset carries
+    # them: the layer label and, for a 'none' baseline or a layer ruleset,
+    # the variant it is or the baseline it deltas against.
+    for name in ("layer", "none", "baseline"):
+        value = getattr(cell.ruleset, name, None)
+        if value is not None:
+            ruleset_desc[name] = value
     cell_desc: dict[str, Json] = {
         "index": cell.index,
         "tool": cell.tool,
-        "ruleset": {"id": cell.ruleset.id, "sha256": cell.ruleset.sha256()},
+        "ruleset": ruleset_desc,
         "config_profile": cell.config_profile,
         "corpus": cell.corpus.ref,
         "threads": cell.threads,
@@ -1061,72 +1116,82 @@ def run_campaign(
                     stage_dir = stage_dir_root / f"mbench-{batch_id}"
                 for cell in campaign.cells:
                     interrupt: BaseException | None = None
-                    try:
-                        adapter = factories[cell.tool]()
-                    except Exception as exc:
-                        err(f"cell {cell.index} ({cell.tool}): adapter failed: {exc}")
-                        record = _failed_cell_record(
-                            campaign,
-                            cell,
-                            exc,
-                            batch=batch_id,
-                            tmpfs=on_tmpfs,
-                            at=now,
-                            what=f"adapter {cell.tool}",
+                    if not isinstance(cell.ruleset, Ruleset):
+                        # A not-expressible cell (#89): it exists so the
+                        # dry run and the report show it, but it never
+                        # runs — no adapter call, no container, no faked
+                        # measurement. Its record still goes through the
+                        # deferred-write path below like every cell's.
+                        record = _not_expressible_record(
+                            campaign, cell, batch=batch_id, tmpfs=on_tmpfs, at=now
                         )
                     else:
-                        harness_cpus: tuple[int, ...] = ()
-                        if saved_affinity is not None:
-                            candidate = _harness_cpus(cell, online)
-                            if candidate is None:
-                                if cell.cpuset:
-                                    err(
-                                        f"cell {cell.index}: the tool pins every online "
-                                        "cpu; the harness stays unpinned"
-                                    )
-                            else:
-                                try:
-                                    assert _setaffinity is not None
-                                    _setaffinity(0, set(candidate))
-                                    harness_cpus = candidate
-                                except OSError as exc:
-                                    err(
-                                        f"cell {cell.index}: cannot pin the harness "
-                                        f"({exc}); running unpinned"
-                                    )
                         try:
-                            record = run_cell(
-                                adapter,
-                                campaign,
-                                cell,
-                                workdir=work / f"cell-{cell.index:03d}",
-                                stage_dir=stage_dir,
-                                tmpfs=on_tmpfs,
-                                host_record=host_record,
-                                batch=batch_id,
-                                clock=clock,
-                                monotonic=monotonic,
-                                perf_probe=probe,
-                                bg_probe=bg,
-                                harness_cpuset=harness_cpus,
-                            )
-                        except BaseException as exc:
-                            # A crashed cell is a run record, not a lost campaign:
-                            # ``error`` — the campaign continues; ``interrupted``
-                            # (Ctrl-C, SystemExit) — it is recorded, then re-raised.
+                            adapter = factories[cell.tool]()
+                        except Exception as exc:
+                            err(f"cell {cell.index} ({cell.tool}): adapter failed: {exc}")
                             record = _failed_cell_record(
                                 campaign,
                                 cell,
                                 exc,
                                 batch=batch_id,
                                 tmpfs=on_tmpfs,
-                                at=clock(),
-                                what="the run",
+                                at=now,
+                                what=f"adapter {cell.tool}",
                             )
-                            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
-                                interrupt = exc
-                            else:
-                                err(f"cell {cell.index} ({cell.tool}): run failed: {exc}")
+                        else:
+                            harness_cpus: tuple[int, ...] = ()
+                            if saved_affinity is not None:
+                                candidate = _harness_cpus(cell, online)
+                                if candidate is None:
+                                    if cell.cpuset:
+                                        err(
+                                            f"cell {cell.index}: the tool pins every online "
+                                            "cpu; the harness stays unpinned"
+                                        )
+                                else:
+                                    try:
+                                        assert _setaffinity is not None
+                                        _setaffinity(0, set(candidate))
+                                        harness_cpus = candidate
+                                    except OSError as exc:
+                                        err(
+                                            f"cell {cell.index}: cannot pin the harness "
+                                            f"({exc}); running unpinned"
+                                        )
+                            try:
+                                record = run_cell(
+                                    adapter,
+                                    campaign,
+                                    cell,
+                                    workdir=work / f"cell-{cell.index:03d}",
+                                    stage_dir=stage_dir,
+                                    tmpfs=on_tmpfs,
+                                    host_record=host_record,
+                                    batch=batch_id,
+                                    clock=clock,
+                                    monotonic=monotonic,
+                                    perf_probe=probe,
+                                    bg_probe=bg,
+                                    harness_cpuset=harness_cpus,
+                                )
+                            except BaseException as exc:
+                                # A crashed cell is a run record, not a lost campaign:
+                                # ``error`` — the campaign continues; ``interrupted``
+                                # (Ctrl-C, SystemExit) — it is recorded, then re-raised.
+                                record = _failed_cell_record(
+                                    campaign,
+                                    cell,
+                                    exc,
+                                    batch=batch_id,
+                                    tmpfs=on_tmpfs,
+                                    at=clock(),
+                                    what="the run",
+                                )
+                                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                                    interrupt = exc
+                                else:
+                                    err(f"cell {cell.index} ({cell.tool}): run failed: {exc}")
                     outcome.runs.append(record)
                     path = runs_dir / f"{batch_id}-{cell.index:03d}-{_slug(cell)}.json"
                     # The record write runs under the same deferral as the

@@ -86,6 +86,27 @@ real packet share). No committed P2 campaign file yet — those run when the
 corpora are exercised for real; the pipeline check stays local
 (`local/c82-corpora.yaml`).
 
+## p5-layers.yaml (#89)
+
+The layers campaign: what does one layer rule cost each tool — and does it
+alert the truth? `mbench run campaigns/p5-layers.yaml --dry-run` lists the
+200 cells (176 runs + 24 `not-expressible` records): the four tools over
+their per-tool `none` and layer rulesets (`rulesets/p5-layers/defs/` — a
+def's `tool` field scopes it to its adapter), the profile pairs
+(`recommended` + `tuned` for mmt-probe, `recommended` + `minimal` for the
+rest), the four corpora (`c-layers-match`, `c-layers-nomatch`, `c-small`,
+`c-l7`), t1 on `core:x925@1`. A `not_expressible: true` ruleset item (a
+(tool, layer) the mapping declares unexpressible — mmt's l4-udp,
+suricata's and snort3's l2-eth) makes cells that never run: the dry run
+and the report list them as `not-expressible`.
+
+The mmt-probe defs point at `local/p5-layers/mmt/<layer>.so` — the
+committed `rulesets/p5-layers/<layer>/mmt.xml` sources compiled by the
+rule-compile image — and the `none` defs at the empty
+`local/p5-layers/none/`; both are git-ignored and built before the run.
+`p5-layers-pilot.yaml` is the same matrix non-quiet at `repeats: 1` — a
+pipeline check under `local/p5-pilot/`, never a result.
+
 ## smoke.yaml (#9)
 
 The 10-s smoke campaign: two offline cells, mmt-probe on the generated

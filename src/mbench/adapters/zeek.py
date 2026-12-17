@@ -317,6 +317,8 @@ class ZeekAdapter(Adapter):
         self, image: ImageRef | str = DEFAULT_IMAGE, *, docker: Docker | None = None
     ) -> None:
         self.docker: Docker = docker if docker is not None else CliDocker()
+        #: rule id → the rule's protocols, for the alerts' ``proto``.
+        self._rule_protos: dict[str, tuple[str, ...]] = {}
         self._image = image if isinstance(image, ImageRef) else parse_image_ref(image, self.docker)
         self._prepared: dict[str, Json] | None = None
         self._run: _Run | None = None
@@ -364,6 +366,9 @@ class ZeekAdapter(Adapter):
             )
         workdir.mkdir(parents=True, exist_ok=True)
         sources = _script_files(ruleset)
+        # ``alerts()`` names the rule's protocol — seed the map now; a later
+        # ``rule_inventory`` refreshes it.
+        self.rule_inventory(ruleset)
         scripts_dir = workdir / SCRIPTS_DIR
         scripts_dir.mkdir(exist_ok=True)
         staged: list[Path] = []
@@ -617,6 +622,7 @@ class ZeekAdapter(Adapter):
             dst = row.get("dst") or row.get("id.resp_h")
             if src is None or dst is None or row.get("note") is None:
                 continue
+            protos = self._rule_protos.get(row["note"] or "")
             out.append(
                 Alert(
                     ts=float(row["ts"] or 0),
@@ -624,7 +630,7 @@ class ZeekAdapter(Adapter):
                     category=row["note"] or "",
                     src=src,
                     dst=dst,
-                    proto=row.get("proto") or "ip",
+                    proto=protos[-1] if protos else row.get("proto") or "ip",
                 )
             )
         return out
@@ -642,6 +648,8 @@ class ZeekAdapter(Adapter):
         for script in _script_files(ruleset):
             text = script.read_text(encoding="utf-8", errors="replace")
             inventory += _script_inventory(text, script.name)
+        # ``alerts()`` names the rule's protocol, not the conn's.
+        self._rule_protos.update({r.id: r.protocols for r in inventory})
         return inventory
 
     # -- the tools record ---------------------------------------------------------

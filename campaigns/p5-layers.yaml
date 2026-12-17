@@ -1,0 +1,101 @@
+# P5 — the layers campaign (issue #89, plan §B6): one trigger per network
+# layer, expressed in all four tools, with its cost measured against the
+# same tool's "none".
+#
+#     What does one layer rule cost each tool — and does it alert the
+#     truth?
+#
+# Rules: each tool's own file from rulesets/p5-layers/mapping.yaml (#88),
+# resolved through the defs in rulesets/p5-layers/defs/ — a def's `tool`
+# field scopes its ruleset to that tool, so a single ruleset list gives
+# every tool its own file. A cell the mapping declares not-expressible
+# (`not_expressible: true` here) never runs: the dry run and the report
+# show it as `not-expressible` — a different trigger is never substituted.
+#
+# "none" per tool (Luong's decision 1): mmt-probe R0 (`security.enable:
+# false`) and R0b (engine on, zero rules); Suricata and Snort 3 with no
+# rules staged; Zeek with no detection script — every one `allow_empty`
+# over the shared empty local dir, `from_image: false`. Each layer cell
+# deltas against the baseline its ruleset names (`baseline`): the
+# engine-on none — mmt's r0b — so the column reads the rule's cost, not
+# the engine's.
+#
+# Profiles: `recommended` plus each tool's second — `tuned` for mmt-probe,
+# `minimal` for the other three (methodology "Fair comparison").
+#
+# Corpora: c-layers-{match,nomatch} (the layer triggers — on c-layers-match
+# each layer cell's truth gate is its own layer's rows: every trigger
+# alerted, zero false positives, one alert per attack; on -nomatch the
+# gate is zero alerts), c-small and c-l7 (no truth — throughput only).
+# Threads: t1 on one X925 core for every tool — Zeek is one process (the
+# cluster comes later, labelled as processes, methodology "P5 layers").
+#
+# The cells run on `core:x925@1` — the same fenced core type for every
+# tool. The run containers keep docker's default cgroup; the host's own
+# containers stay untouched. A quiet window is required (`quiet_host`) —
+# the runner names what must be stopped first.
+#
+# The mmt-probe defs point at `local/p5-layers/mmt/*.so` — compiled from
+# rulesets/p5-layers/<layer>/mmt.xml by the rule-compile image, never
+# committed; and the `none` defs at `local/p5-layers/none/` (an empty
+# dir). `mbench run` refuses until both exist. The other tools' defs point
+# at the committed rule files.
+schema_version: 1
+name: p5-layers
+question: >-
+  What does one layer rule cost each tool — and does it alert the truth?
+description: >-
+  The P5 layers campaign (#89): per-tool none + layer rules over
+  c-layers-match, c-layers-nomatch, c-small and c-l7, t1 on one X925 core,
+  profiles recommended + tuned/minimal. A tool-comparison campaign — the
+  results and report stay under local/ until the licence and fairness
+  review.
+mode: offline
+quiet_host: true
+perf: false
+tools: [mmt-probe, suricata, snort3, zeek]
+rulesets:
+  # mmt-probe: the two "none" variants then the expressible layers;
+  # l4-udp is not-expressible (mmt-dpi has no UDP payload attribute).
+  - {id: p5-mmt-probe-none-r0}
+  - {id: p5-mmt-probe-none-r0b}
+  - {id: p5-mmt-probe-l2-eth}
+  - {id: p5-mmt-probe-l3-ip}
+  - {id: p5-mmt-probe-l4-tcp}
+  - {id: p5-mmt-probe-l4-udp, tools: [mmt-probe], layer: l4-udp, not_expressible: true}
+  - {id: p5-mmt-probe-l7-http}
+  # suricata: l2-eth needs `alert arp`, Suricata 9.0+ — not-expressible
+  # on the pinned 8.0.9.
+  - {id: p5-suricata-none}
+  - {id: p5-suricata-l2-eth, tools: [suricata], layer: l2-eth, not_expressible: true}
+  - {id: p5-suricata-l3-ip}
+  - {id: p5-suricata-l4-tcp}
+  - {id: p5-suricata-l4-udp}
+  - {id: p5-suricata-l7-http}
+  # snort3: no rule option inspects ARP fields — l2-eth not-expressible.
+  - {id: p5-snort3-none}
+  - {id: p5-snort3-l2-eth, tools: [snort3], layer: l2-eth, not_expressible: true}
+  - {id: p5-snort3-l3-ip}
+  - {id: p5-snort3-l4-tcp}
+  - {id: p5-snort3-l4-udp}
+  - {id: p5-snort3-l7-http}
+  # zeek: every layer expressible (packet events cover ARP/UDP payloads).
+  - {id: p5-zeek-none}
+  - {id: p5-zeek-l2-eth}
+  - {id: p5-zeek-l3-ip}
+  - {id: p5-zeek-l4-tcp}
+  - {id: p5-zeek-l4-udp}
+  - {id: p5-zeek-l7-http}
+config_profiles:
+  - recommended
+  - {id: tuned, tools: [mmt-probe]}
+  - {id: minimal, tools: [suricata, snort3, zeek]}
+corpus:
+  - {label: c-layers-match}
+  - {label: c-layers-nomatch}
+  - {label: c-small}
+  - {label: c-l7}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 5
+timeout_s: 600

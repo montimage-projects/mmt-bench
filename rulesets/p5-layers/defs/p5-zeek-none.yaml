@@ -1,0 +1,16 @@
+# P5 'none' baseline for zeek — variant none (#89): engine on, zero rules — suricata/snort3 with no rules, zeek with no detection script.
+# The shared empty dir under local/ holds no rule file; the campaign never
+# commits it.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: "P5 'none' (none) for zeek: engine on, zero rules — suricata/snort3 with no rules, zeek with no detection script."
+rules: local/p5-layers/none
+security:
+  enable: true
+allow_empty: true
+none: none
+provenance:
+  source: 'P5 none — no rules (#89)'
+  extract: 'mkdir -p local/p5-layers/none'
+  from_image: false

@@ -19,6 +19,7 @@ import statistics
 from dataclasses import dataclass, field
 from math import comb
 from pathlib import Path
+from typing import TypeGuard
 
 from mbench import sut
 from mbench.adapters.base import Json
@@ -75,9 +76,11 @@ class CellStats:
     bg_unknown: int = 0  # measured passes too short to resolve the limit
     bg_markers: tuple[str, ...] = ()  # why passes could not account background
     bg_warnings: tuple[str, ...] = ()  # warnings the passes' records carried
+    cpu_cores_median: float | None = None  # cpu_s / wall_s — cores the tool kept busy (#89)
+    rss_peak_median: float | None = None  # peak RSS in bytes
 
 
-def _is_num(value: Json) -> bool:
+def _is_num(value: Json) -> TypeGuard[int | float]:
     """A real JSON number: a bool is an int in Python, so a bare
     ``isinstance(_, int | float)`` lets a hand-written ``true`` through as
     1 or 0 (#40, review M2)."""
@@ -200,6 +203,21 @@ def cell_stats(run: RunFile) -> CellStats:
             bg_over = bg_over or bg.get("over_limit") is True
         elif bg.get("resolved") is False:
             bg_unknown += 1
+    # The tool's own resources over the ok passes (#89): cpu_s / wall_s is
+    # the share of a core the tool kept busy — cpu_s spans the container's
+    # life and wall_s bounds it — and peak_rss_bytes is the kernel's
+    # high-water mark.
+    cores: list[float] = []
+    rss: list[float] = []
+    for p in ok:
+        res = p.get("resources")
+        wall = p.get("wall_s")
+        if not isinstance(res, dict) or "unavailable" in res:
+            continue
+        if _is_num(res.get("cpu_s")) and _is_num(wall) and float(wall) > 0:
+            cores.append(float(res["cpu_s"]) / float(wall))
+        if _is_num(res.get("peak_rss_bytes")):
+            rss.append(float(res["peak_rss_bytes"]))
     return CellStats(
         run=run,
         measured=measured,
@@ -219,6 +237,8 @@ def cell_stats(run: RunFile) -> CellStats:
         bg_unknown=bg_unknown,
         bg_markers=tuple(sorted(bg_markers)),
         bg_warnings=tuple(sorted(bg_warnings)),
+        cpu_cores_median=_median(cores),
+        rss_peak_median=_median(rss),
     )
 
 
@@ -579,6 +599,243 @@ def _cell_key(run: RunFile) -> tuple[str, ...]:
     )
 
 
+# --- the P5 layer section (#89) -----------------------------------------------
+
+
+def _ruleset_desc(stats: CellStats) -> dict[str, Json]:
+    """The run's ``cell.ruleset`` record — the layer axis fields ride there."""
+    rs = stats.run.record.get("cell", {}).get("ruleset")
+    return rs if isinstance(rs, dict) else {}
+
+
+def _is_layer_cell(stats: CellStats) -> bool:
+    """A real (runnable) cell of the layer campaign: 'none' or a layer set."""
+    rs = _ruleset_desc(stats)
+    return rs.get("layer") is not None or rs.get("none") is not None
+
+
+def _is_ne_cell(stats: CellStats) -> bool:
+    return _ruleset_desc(stats).get("not_expressible") is True
+
+
+def _expected_matched(p: dict[str, Json], prefix: str | None) -> tuple[set[str], set[str], int]:
+    """One pass's (expected attack ids, matched attack ids, raw false positives).
+
+    ``expected`` is the pass's truth attacks the cell's layer owns: the
+    c-layers corpus names every attack ``<layer>-<n>`` (corpus/README.md),
+    so the prefix scopes the truth — empty for a 'none' cell, which expects
+    no alert at all. ``matched`` is the attacks the pass's alerts detected.
+    """
+    det = p.get("detection")
+    apa = det.get("alerts_per_attack") if isinstance(det, dict) else None
+    apa = apa if isinstance(apa, dict) else {}
+    expected = {k for k in apa if prefix is not None and k.startswith(prefix)}
+    matched = {k for k, n in apa.items() if _is_num(n) and n > 0}
+    raw_fp = det.get("fp") if isinstance(det, dict) else None
+    return expected, matched, int(raw_fp) if _is_num(raw_fp) else 0
+
+
+def _layer_gate(stats: CellStats) -> bool | None:
+    """The truth gate of a 'none'/layer cell (#89).
+
+    ``True`` — every ok measured pass's alerts are exactly the cell's own
+    set (a layer cell: all of its layer's attacks and nothing else; a 'none'
+    cell: no alerts). ``False`` — one pass deviated: the cell's throughput
+    does not count and the row is flagged. ``None`` — no ok pass carried a
+    detection to check (a corpus without truth on a layer cell): nothing is
+    claimed either way.
+    """
+    ruleset = _ruleset_desc(stats)
+    layer = ruleset.get("layer")
+    prefix = f"{layer}-" if isinstance(layer, str) else None
+    verdicts: list[bool] = []
+    for p in stats.ok:
+        if isinstance(p.get("detection"), dict):
+            expected, matched, fp = _expected_matched(p, prefix)
+            verdicts.append(matched == expected and fp == 0)
+        elif prefix is None and ruleset.get("none") is not None:
+            # A 'none' cell on a truth-less corpus: its zero-alerts
+            # expectation is still checkable from the pass's counter.
+            verdicts.append(p.get("alerts") == 0)
+    return all(verdicts) if verdicts else None
+
+
+def _layer_counts(stats: CellStats) -> tuple[str, str, str]:
+    """The layer-scoped TP/FN/FP medians over ok passes; '—' without truth.
+
+    FP counts the alerts matching no attack plus the detections of attacks
+    outside the cell's layer — a stray match is a false positive of the
+    layer's declared scope.
+    """
+    layer = _ruleset_desc(stats).get("layer")
+    prefix = f"{layer}-" if isinstance(layer, str) else None
+    tps: list[float] = []
+    fns: list[float] = []
+    fps: list[float] = []
+    for p in stats.ok:
+        if not isinstance(p.get("detection"), dict):
+            continue
+        expected, matched, fp = _expected_matched(p, prefix)
+        tps.append(len(matched & expected))
+        fns.append(len(expected - matched))
+        fps.append(fp + len(matched - expected))
+    if not tps:
+        return ("—", "—", "—")
+    return (f"{_median(tps):.0f}", f"{_median(fns):.0f}", f"{_median(fps):.0f}")
+
+
+def _layer_row_key(stats: CellStats) -> tuple[str, str, int, str, str]:
+    """Tool, profile, 'none' cells before layer cells, then the layer name."""
+    cell = stats.run.record.get("cell", {})
+    rs = _ruleset_desc(stats)
+    return (
+        str(cell.get("tool", "")),
+        str(cell.get("config_profile", "")),
+        0 if rs.get("none") is not None else 1,
+        str(rs.get("layer") or rs.get("none") or ""),
+        stats.run.name,
+    )
+
+
+def _layers_section(cells: list[CellStats]) -> list[str]:
+    """The `Layer rules` section of the P5 report (#89).
+
+    Per tool x layer x profile x corpus: the throughput, the tool's cpu and
+    peak RSS, the layer-scoped TP/FN/FP, and the rule's cost as the delta
+    to the same tool's 'none' cell — the cell's ``baseline`` names it. A
+    cell's rates show only while every ok measured pass's alerts hit the
+    truth exactly (the truth gate); a deviation flags the row instead.
+    ``not-expressible`` cells are listed, never faked.
+    """
+    layer_cells = [c for c in cells if _is_layer_cell(c) and not _is_ne_cell(c)]
+    ne_cells = [c for c in cells if _is_ne_cell(c)]
+    if not layer_cells and not ne_cells:
+        return []
+
+    def corpus_label(stats: CellStats) -> str:
+        corpus = stats.run.record.get("cell", {}).get("corpus")
+        return str(corpus.get("label", "?")) if isinstance(corpus, dict) else "?"
+
+    # The 'none' cells the deltas are taken against, keyed by everything a
+    # baseline shares with the layer cell — corpus, tool, profile, threads,
+    # cpuset — plus the ruleset id the cell's `baseline` names. Two runs of
+    # one baseline keep the one with more ok passes.
+    baselines: dict[tuple[Json, ...], CellStats] = {}
+    for stats in layer_cells:
+        cell, rs = stats.run.record.get("cell", {}), _ruleset_desc(stats)
+        if rs.get("none") is None:
+            continue
+        key = (
+            corpus_label(stats),
+            cell.get("tool"),
+            cell.get("config_profile"),
+            cell.get("threads"),
+            cell.get("cpuset"),
+            rs.get("id"),
+        )
+        cur = baselines.get(key)
+        if cur is None or len(stats.ok) > len(cur.ok):
+            baselines[key] = stats
+
+    ne_seen: set[tuple[str, str, str]] = set()
+    lines = ["## Layer rules", ""]
+    for corpus in sorted({corpus_label(c) for c in [*layer_cells, *ne_cells]}):
+        lines += [
+            f"### {corpus}",
+            "",
+            "| tool | profile | layer | ruleset | passes | Mpps | Gbit/s | CPU "
+            "| peak RSS | TP | FN | FP | Δ Mpps | Δ % | run |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- "
+            "| --- | --- | --- | --- |",
+        ]
+        for stats in sorted(
+            (c for c in layer_cells if corpus_label(c) == corpus), key=_layer_row_key
+        ):
+            cell = stats.run.record.get("cell", {})
+            rs = _ruleset_desc(stats)
+            gate = _layer_gate(stats)
+            flagged = gate is False
+            if flagged:
+                rates = ("⚠", "⚠")
+            else:
+                rates = (_fmt(stats.mpps_median), _fmt(stats.gbps_median, "{:.4g}"))
+            tp, fn, fp = _layer_counts(stats)
+            cpu = _fmt(stats.cpu_cores_median, "{:.2f}")
+            rss = (
+                f"{stats.rss_peak_median / 1048576:.0f} MiB"
+                if stats.rss_peak_median is not None
+                else "—"
+            )
+            if rs.get("none") is not None:
+                delta, delta_pct = "—", "—"
+            else:
+                base = baselines.get(
+                    (
+                        corpus_label(stats),
+                        cell.get("tool"),
+                        cell.get("config_profile"),
+                        cell.get("threads"),
+                        cell.get("cpuset"),
+                        rs.get("baseline"),
+                    )
+                )
+                if (
+                    flagged
+                    or base is None
+                    or base.mpps_median in (None, 0)
+                    or stats.mpps_median is None
+                    or _layer_gate(base) is False
+                ):
+                    delta, delta_pct = "⚠" if flagged else "—", "⚠" if flagged else "—"
+                else:
+                    cost = base.mpps_median - stats.mpps_median
+                    delta = f"{cost:+.4g}"
+                    delta_pct = f"{100 * cost / base.mpps_median:+.1f}%"
+            run = stats.run.name
+            status = stats.run.record.get("status")
+            if status not in (None, "ok"):
+                run = f"{run} ({status})"
+            layer = rs.get("layer") if rs.get("layer") is not None else f"none ({rs.get('none')})"
+            lines.append(
+                f"| {cell.get('tool', '?')} | {cell.get('config_profile', '?')} "
+                f"| {layer} | `{rs.get('id', '?')}` "
+                f"| {len(stats.ok)}/{len(stats.measured)} | {rates[0]} | {rates[1]} "
+                f"| {cpu} | {rss} | {tp} | {fn} | {fp} | {delta} | {delta_pct} "
+                f"| `{run}` |"
+            )
+        for stats in sorted((c for c in ne_cells if corpus_label(c) == corpus), key=_layer_row_key):
+            cell = stats.run.record.get("cell", {})
+            rs = _ruleset_desc(stats)
+            ne_key = (corpus, str(cell.get("tool", "")), str(rs.get("layer", "")))
+            if ne_key in ne_seen:
+                continue
+            ne_seen.add(ne_key)
+            lines.append(
+                f"| {cell.get('tool', '?')} | — | {rs.get('layer') or '?'} "
+                f"| `{rs.get('id', '?')}` | — | *not-expressible* | — | — | — "
+                "| — | — | — | — | — | — |"
+            )
+        lines.append("")
+    lines += [
+        "A `⚠` row's alerts miss the truth: at least one measured pass did "
+        "not produce exactly the cell's own attacks — a layer cell owes all "
+        "of its layer's attacks (`<layer>-<n>` in the truth) and nothing "
+        "else; a 'none' cell owes no alert at all. Its throughput is not a "
+        "measurement (the campaign's truth-before-throughput rule) and no "
+        "delta is taken against it. TP/FN/FP are layer-scoped medians over "
+        "the ok passes; FP also counts detections of attacks outside the "
+        "cell's layer. `Δ Mpps` and `Δ %` are the rule's cost — the same "
+        "tool's `none` cell (the ruleset's `baseline`) minus the layer "
+        "cell's median — positive when the rule is slower. `CPU` is the "
+        "tool's busy share of a core over the pass (cpu_s/wall_s), `peak "
+        "RSS` its kernel high-water mark — medians over the ok passes. "
+        "Cells on a corpus without ground truth show — for TP/FN/FP and "
+        "are not truth-gated.",
+        "",
+    ]
+    return lines
+
+
 def render(
     campaign: dict[str, Json] | None,
     host: dict[str, Json] | None,
@@ -632,7 +889,9 @@ def render(
     # (P1: the X925 and A725 series); a single-type campaign keeps one table.
     series: dict[str, list[CellStats]] = {}
     for stats in cells:
-        if stats.run.record.get("status") == "invalid":
+        # not-expressible cells never ran: they are listed in the layer
+        # section, not as empty rows of the results table.
+        if stats.run.record.get("status") in ("invalid", "not-expressible"):
             continue
         core = stats.run.record.get("cell", {}).get("core_type")
         key = core if isinstance(core, str) else "—"
@@ -661,6 +920,7 @@ def render(
         "(each pass's background record says why).",
         "",
     ]
+    out += _layers_section(cells)
     wall_based = [
         p
         for stats in cells

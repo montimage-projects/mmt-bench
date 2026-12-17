@@ -1,0 +1,13 @@
+# The zeek rule for P5 layer l4-udp (#89): the committed rulesets/p5-layers/l4-udp/zeek.zeek.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: "P5 layer l4-udp — UDP datagram to port 53535 with payload prefix 'P5UDPX:' — for zeek"
+rules: rulesets/p5-layers/l4-udp/zeek.zeek
+security:
+  enable: true
+layer: l4-udp
+baseline: p5-zeek-none
+provenance:
+  source: 'rulesets/p5-layers/l4-udp (zeek file)'
+  from_image: false
