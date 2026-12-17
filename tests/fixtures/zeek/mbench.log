@@ -1,0 +1,10 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	mbench
+#open	2026-12-17-09-47-20
+#fields	pkts_recvd	pkts_dropped	pkts_link	bytes_recvd
+#types	count	count	count	count
+20000	0	0	1280000
+#close	2026-12-17-09-47-20

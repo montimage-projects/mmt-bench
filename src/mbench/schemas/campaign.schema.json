@@ -74,7 +74,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Adapter names (mmt-probe, suricata; Snort 3 comes with P5)."
+      "description": "Adapter names (mmt-probe, suricata, zeek; Snort 3 comes with P5)."
     },
     "rulesets": {
       "type": "array",

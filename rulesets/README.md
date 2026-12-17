@@ -137,3 +137,22 @@ sha256 (the `.so` files' digest lines — the `.xml` sources and
 the `expect_rules` count, and `mbench run` refuses until `PROVENANCE.json`
 matches the image under test — so re-run the script after every rebuild
 (#66).
+
+## Zeek rule sets (#87)
+
+Zeek rules are committed `.zeek` scripts, not image extracts: a zeek
+ruleset's `rules` path holds the scripts the adapter stages into the run's
+`zeek-scripts/` and passes to `zeek` after the generated prelude. Their
+`provenance.from_image` is always `false` — there is nothing in the image
+to verify against — and `rule_files` does not apply (it names `.so`
+subsets, an mmt-probe concept).
+
+| id | rules | `security.enable` | what it measures |
+| --- | --- | --- | --- |
+| `zeek-syn-payload` | `rulesets/zeek-syn-payload/` | `true` | the smoke-test script: one `Mbench::Tcp_Syn_With_Payload` notice per TCP SYN carrying payload |
+| `zeek-r0` | `rulesets/empty/` | `false` | no detection scripts — the prelude-only baseline |
+
+A zeek rule's id is the `Notice::Type` the script declares (its module
+qualifier included), its protocols the event handlers it defines; an alert
+is a `notice.log` row with endpoints — a notice without endpoints is
+operational, not a detection.

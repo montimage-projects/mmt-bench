@@ -19,11 +19,13 @@ from typing import Protocol, cast
 from mbench.adapters.base import Adapter, InvalidValue
 from mbench.adapters.mmt_probe import MmtProbeAdapter
 from mbench.adapters.suricata import SuricataAdapter
+from mbench.adapters.zeek import ZeekAdapter
 
 #: Tool name -> adapter class, resolved by ``mbench run``.
 ADAPTERS: dict[str, type[Adapter]] = {
     "mmt-probe": MmtProbeAdapter,
     "suricata": SuricataAdapter,
+    "zeek": ZeekAdapter,
 }
 
 

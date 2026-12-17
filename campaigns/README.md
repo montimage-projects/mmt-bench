@@ -128,3 +128,25 @@ The pytest Docker tests use their own tag (`MBENCH_TEST_IMAGE`, default
 through `mbench run --image TOOL=REF` — a repeatable, per-tool image
 override recorded in the campaign meta — or `run_campaign`'s `adapters=`
 map when they drive the runner in-process.
+
+## smoke-zeek.yaml (#87)
+
+The zeek twin of `smoke.yaml`: the zeek adapter offline on the generated
+`smoke` and `smoke-large` entries, on both config profiles —
+`recommended` is Zeek's default site policy (`zeek -r <pcap> local`),
+`tuned` is bare mode (`zeek -b`, only the prelude's logging/notice/stats
+frameworks plus the script). The ruleset is the committed
+`rulesets/zeek-syn-payload/` script — one `Mbench::Tcp_Syn_With_Payload`
+notice per TCP SYN carrying payload — so a pass must report one alert per
+attack and detection rate 1.0, and `tools/ci/check_smoke_result.py` gates
+the results dir the same way. On each host:
+
+```sh
+docker build -t mmt-bench/zeek:local tools/docker/zeek
+uv run mbench corpus gen c-small --seed 0 --packets 20000 --flows 64 --label smoke --data-in-syn 4
+uv run mbench corpus gen c-large --seed 0 --packets 500 --flows 8 --label smoke-large --data-in-syn 4
+uv run mbench run campaigns/smoke-zeek.yaml --results local/zeek-smoke
+```
+
+Results stay under `local/` (git-ignored): a two-tool comparison is out of
+git until the licence and fairness review (decision 1).

@@ -1,0 +1,13 @@
+# The zeek no-rule baseline (#87): `security.enable = false` stages and
+# loads no scripts — the prelude still runs, so the pass keeps its packet
+# counter and notice stream under both profiles (bare and default).
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: no detection scripts — the zeek baseline (prelude only)
+rules: rulesets/empty
+allow_empty: true
+security:
+  enable: false
+provenance:
+  from_image: false
