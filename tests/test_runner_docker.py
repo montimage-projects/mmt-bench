@@ -10,12 +10,17 @@ sha256 either way). The rules come out of the image.
 
 Skipped wherever docker is not usable (CI). The tag is
 ``testimage.image_tag()``'s — ``MBENCH_TEST_IMAGE`` or the test-only
-``mmt-bench/mmt-probe:test`` — never ``:local`` (#84).
+``mmt-bench/mmt-probe:test`` — never ``:local`` (#84). The campaign
+path gets it the way ``mbench run`` offers it: in-process through
+``run_campaign``'s ``adapters=`` map, and the spawned ``mbench run``
+children through ``--image TOOL=REF`` — a ``docker`` shim on ``PATH``
+logs every daemon call and the tests assert none names ``:local``.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -32,7 +37,7 @@ from testimage import image_tag, probe_adapter
 
 from mbench import corpus, matrix, pcap, runner, validate
 from mbench.adapters.base import ImageRef, Ruleset
-from mbench.adapters.mmt_probe import CliDocker, MmtProbeAdapter
+from mbench.adapters.mmt_probe import DEFAULT_IMAGE, CliDocker, MmtProbeAdapter
 from mbench.modes import offline
 
 pytestmark = pytest.mark.docker
@@ -45,6 +50,44 @@ IMAGE = image_tag()
 def adapter() -> MmtProbeAdapter:
     """The adapter on the test image (built first when the tag is absent)."""
     return probe_adapter(IMAGE, CliDocker())
+
+
+@pytest.fixture
+def docker_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A ``docker`` shim first on ``PATH``, logging every argv; the log path.
+
+    The shim writes one ``docker <args>`` line per call to the log and
+    execs the real docker — spawned ``mbench run`` children inherit the
+    PATH too, so in-process and subprocess calls land in the same file.
+    """
+    real = shutil.which("docker")
+    assert real is not None, "docker is not usable"
+    log = tmp_path / "docker-calls.log"
+    shim_dir = tmp_path / "bin"
+    shim_dir.mkdir()
+    shim = shim_dir / "docker"
+    shim.write_text(
+        f'#!/bin/sh\necho docker "$@" >> "{log}"\nexec "{real}" "$@"\n',
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim_dir}{os.pathsep}{os.environ['PATH']}")
+    return log
+
+
+def _assert_never_touched_local(log: Path, expect_ref: str | None = None) -> None:
+    """The shim recorded docker calls — none may name ``DEFAULT_IMAGE``.
+
+    Every daemon call the campaign path makes — the tag-to-digest
+    ``docker image inspect``, a ``docker build``, the run containers —
+    lands in the log; ``expect_ref`` is the ref the run must in fact
+    have used, asserted present so a dead shim cannot pass (#84).
+    """
+    calls = log.read_text(encoding="utf-8") if log.exists() else ""
+    assert calls, "the docker shim recorded no call"
+    assert DEFAULT_IMAGE not in calls
+    if expect_ref is not None:
+        assert expect_ref in calls
 
 
 #: The check pcap: the local private checkout first, the image copy else.
@@ -60,7 +103,9 @@ def _check_pcap(adapter: MmtProbeAdapter, tmp_path: Path) -> Path:
 
 
 @needs_docker
-def test_a_tiny_campaign_runs_end_to_end(adapter: MmtProbeAdapter, tmp_path: Path) -> None:
+def test_a_tiny_campaign_runs_end_to_end(
+    adapter: MmtProbeAdapter, tmp_path: Path, docker_log: Path
+) -> None:
     pcap_path = _check_pcap(adapter, tmp_path)
     assert pcap.sha256_file(pcap_path) == PCAP_SHA256
     stats = pcap.stats(pcap_path)
@@ -99,12 +144,17 @@ def test_a_tiny_campaign_runs_end_to_end(adapter: MmtProbeAdapter, tmp_path: Pat
         timeout_s=300,
         path=tmp_path / "campaigns" / "integration.yaml",
         cells=(cell,),
+        image_overrides={"mmt-probe": IMAGE},
     )
 
     outcome = runner.run_campaign(
         campaign,
         results_dir=tmp_path / "results",
         collect=replay,
+        # The test image reaches the campaign path like the CLI's
+        # ``--image``: the factory builds the adapter on it, never on the
+        # DEFAULT_IMAGE tag (#84).
+        adapters={"mmt-probe": lambda: adapter},
     )
 
     # One run file, one REPORT.md, one sut.json; the run measured.
@@ -125,6 +175,14 @@ def test_a_tiny_campaign_runs_end_to_end(adapter: MmtProbeAdapter, tmp_path: Pat
     # The embedded run-scope SUT validates, and the run file itself checks.
     assert validate.sut_errors(record["sut"]) == []
     assert validate.sut_errors(record["sut"]) == validate.validate_file(outcome.run_files[0]).errors
+
+    # The override is visible in the campaign meta and the tools record.
+    assert record["campaign"]["image_overrides"] == {"mmt-probe": IMAGE}
+    recorded = record["sut"]["tools"][0]["image"]
+    assert recorded["ref"] == IMAGE and recorded["digest"] == image.digest
+    # And no docker call the run made named the :local tag — the run
+    # image is the resolved digest of the test tag (#84).
+    _assert_never_touched_local(docker_log, expect_ref=image.digest)
 
     # The corpus reference names the capture by label and sha256 only.
     assert record["cell"]["corpus"]["label"] == "check-14-illegal-port"
@@ -220,14 +278,17 @@ def _no_mbench_container() -> None:
 
 
 @needs_docker
-def test_sigint_during_a_pass_leaves_no_container(adapter: MmtProbeAdapter, tmp_path: Path) -> None:
+def test_sigint_during_a_pass_leaves_no_container(
+    adapter: MmtProbeAdapter, tmp_path: Path, docker_log: Path
+) -> None:
     """Ctrl-C mid-pass kills the run container (review B2).
 
     ``mbench run`` is spawned for real over a generated capture big enough
     that the measured pass lives tens of seconds; once the pass's
     ``mbench-mmt-probe-run-*`` container is up it gets SIGINT. The
     interrupted cell must still be recorded and no ``mbench-`` container
-    may remain.
+    may remain. The spawned run gets the test image through
+    ``--image`` (#84).
     """
     rules_dir = _extract(adapter, "mmt-rules", "/opt/mmt/security/rules", tmp_path)
     image = adapter.image
@@ -236,7 +297,17 @@ def test_sigint_during_a_pass_leaves_no_container(adapter: MmtProbeAdapter, tmp_
     campaign = _long_campaign(tmp_path / "proj", rules_dir)
     results = tmp_path / "results"
     proc = subprocess.Popen(
-        [sys.executable, "-m", "mbench", "run", str(campaign), "--results", str(results)],
+        [
+            sys.executable,
+            "-m",
+            "mbench",
+            "run",
+            str(campaign),
+            "--results",
+            str(results),
+            "--image",
+            f"mmt-probe={IMAGE}",
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
@@ -249,9 +320,14 @@ def test_sigint_during_a_pass_leaves_no_container(adapter: MmtProbeAdapter, tmp_
     # rendered over it, and no mbench- container is left running.
     run_files = sorted(results.rglob("runs/*.json"))
     assert run_files, f"no run file; mbench stderr: {stderr}"
-    statuses = {json.loads(p.read_text(encoding="utf-8"))["status"] for p in run_files}
+    records = [json.loads(p.read_text(encoding="utf-8")) for p in run_files]
+    statuses = {r["status"] for r in records}
     assert "interrupted" in statuses
     assert list(results.rglob("REPORT*.md")), "no REPORT.md after a Ctrl-C"
+    # The override is recorded in the campaign meta, and the spawned run
+    # resolved the test tag — never the :local one (#84).
+    assert records[0]["campaign"]["image_overrides"] == {"mmt-probe": IMAGE}
+    _assert_never_touched_local(docker_log, expect_ref=IMAGE)
     # docker kill is synchronous; a short grace covers the daemon's --rm sweep.
     _no_mbench_container()
 
@@ -259,7 +335,7 @@ def test_sigint_during_a_pass_leaves_no_container(adapter: MmtProbeAdapter, tmp_
 @needs_docker
 @pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGHUP])
 def test_sigterm_and_sighup_during_a_pass_take_the_interrupted_path(
-    adapter: MmtProbeAdapter, tmp_path: Path, signum: int
+    adapter: MmtProbeAdapter, tmp_path: Path, docker_log: Path, signum: int
 ) -> None:
     """SIGTERM and SIGHUP mid-pass take the interrupted path (review N1).
 
@@ -278,7 +354,17 @@ def test_sigterm_and_sighup_during_a_pass_take_the_interrupted_path(
     stage_root = offline.tmpfs_dir()
     staged_before = set(stage_root.glob("mbench-*")) if stage_root else set()
     proc = subprocess.Popen(
-        [sys.executable, "-m", "mbench", "run", str(campaign), "--results", str(results)],
+        [
+            sys.executable,
+            "-m",
+            "mbench",
+            "run",
+            str(campaign),
+            "--results",
+            str(results),
+            "--image",
+            f"mmt-probe={IMAGE}",
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
@@ -299,6 +385,10 @@ def test_sigterm_and_sighup_during_a_pass_take_the_interrupted_path(
     assert list(results.rglob("REPORT*.md")), f"no REPORT.md after {signame}"
     # 128 + signum, the status of an uncaught signal — not -signum (killed).
     assert proc.returncode == 128 + signum
+    # The override is recorded in the campaign meta, and the spawned run
+    # resolved the test tag — never the :local one (#84).
+    assert interrupted[0]["campaign"]["image_overrides"] == {"mmt-probe": IMAGE}
+    _assert_never_touched_local(docker_log, expect_ref=IMAGE)
 
     _no_mbench_container()
     # And the tmpfs stage dir is gone: nothing new under the staging root.

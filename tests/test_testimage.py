@@ -13,6 +13,7 @@ from typing import BinaryIO
 import pytest
 import testimage
 
+from mbench.adapters.base import InvalidValue
 from mbench.adapters.mmt_probe import DEFAULT_IMAGE
 
 
@@ -57,8 +58,9 @@ class _NoDocker:
 
 
 class _FakeAdapter:
-    """An ``MmtProbeAdapter`` stand-in: ``__init__`` raises for a tag that is
-    absent — i.e. not in ``present`` — and ``build`` creates it."""
+    """An ``MmtProbeAdapter`` stand-in: ``__init__`` raises ``InvalidValue``
+    for a tag that is absent — i.e. not in ``present`` — and ``build``
+    creates it."""
 
     present: set[str]
     calls: list[tuple[str, str]]
@@ -66,7 +68,7 @@ class _FakeAdapter:
     def __init__(self, image: str, *, docker: object = None) -> None:
         self.calls.append(("init", image))
         if image not in self.present:
-            raise RuntimeError("the tag is absent")
+            raise InvalidValue(f"the tag {image!r} is absent")
 
     @classmethod
     def build(cls, tag: str, *, docker: object = None) -> None:

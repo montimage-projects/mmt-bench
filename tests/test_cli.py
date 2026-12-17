@@ -9,13 +9,16 @@ test_report.py. ``sweep`` is implemented (#17): see test_sweep.py.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from campaignfiles import campaign_doc, layout
+from fakeadapter import FakeAdapter
 
-from mbench import __version__
+from mbench import __version__, adapters
 from mbench.cli import EXIT_NOT_IMPLEMENTED, SUBCOMMANDS, Subcommand, main
 
 EXPECTED = {"sut", "corpus", "run", "sweep", "rules", "report", "validate"}
@@ -116,3 +119,97 @@ def test_console_script_installed_by_uv_sync() -> None:
     assert proc.returncode == 0
     for name in EXPECTED:
         assert name in proc.stdout
+
+
+# --- mbench run --image TOOL=REF (#84) -----------------------------------------
+
+
+class _ImageAdapter(FakeAdapter):
+    """A fake that takes the image ref first, like the real adapters."""
+
+    def __init__(self, image: str = "fake:default") -> None:
+        super().__init__()
+        self.ref = image
+
+
+def test_run_image_bad_form_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
+    # ``TOOL=REF`` — an item without `=`, or with an empty side, is
+    # refused before the campaign is even read (``c.yaml`` may not exist).
+    for item in ("bare-ref", "=only-ref", "mmt-probe=", "mmt-probe = x"):
+        assert main(["run", "c.yaml", "--image", item]) == 2
+        assert "TOOL=REF" in capsys.readouterr().err
+
+
+def test_run_image_unknown_tool_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["run", "c.yaml", "--image", "snort3=x"]) == 2
+    err = capsys.readouterr().err
+    assert "snort3" in err and "not a tool under test" in err
+
+
+def test_run_image_one_override_per_tool(capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["run", "c.yaml", "--image", "mmt-probe=a", "--image", "mmt-probe=b"]
+    assert main(argv) == 2
+    assert "twice" in capsys.readouterr().err
+
+
+def test_run_image_must_name_a_cell_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # ``mmt-probe`` is a known tool but this campaign runs only ``fake``
+    # cells — an override recorded without effect is refused (#84).
+    monkeypatch.setitem(adapters.ADAPTERS, "fake", _ImageAdapter)
+    parts = layout(tmp_path, campaign_doc([{"label": "x"}]))
+    argv = [
+        "run",
+        str(parts["campaign_path"]),
+        "--manifest",
+        str(parts["manifest"]),
+        "--image",
+        "mmt-probe=x",
+    ]
+    assert main(argv) == 2
+    assert "no cell" in capsys.readouterr().err
+
+
+def test_run_image_override_lands_in_the_campaign_meta(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The happy path without docker: a registered fake tool takes the
+    # override through ``image_factories``; the run record's campaign
+    # meta carries it.
+    monkeypatch.setitem(adapters.ADAPTERS, "fake", _ImageAdapter)
+    parts = layout(tmp_path, campaign_doc([{"label": "x"}]))
+    results = tmp_path / "results"
+    argv = [
+        "run",
+        str(parts["campaign_path"]),
+        "--manifest",
+        str(parts["manifest"]),
+        "--results",
+        str(results),
+        "--image",
+        "fake=registry.invalid/fake:1",
+    ]
+    assert main(argv) == 0
+    run = json.loads(next(iter(results.rglob("runs/*.json"))).read_text(encoding="utf-8"))
+    assert run["campaign"]["image_overrides"] == {"fake": "registry.invalid/fake:1"}
+    assert run["status"] == "ok"
+
+
+def test_parse_image_overrides_and_factories(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The helpers without the CLI: parse maps the repeatable items, the
+    # factories map binds each override into a zero-arg adapter factory.
+    monkeypatch.setitem(adapters.ADAPTERS, "fake", _ImageAdapter)
+    assert adapters.parse_image_overrides([]) == {}
+    overrides = adapters.parse_image_overrides(["fake=x", "mmt-probe=y"])
+    assert overrides == {"fake": "x", "mmt-probe": "y"}
+
+    factories = adapters.image_factories({"fake": "x"})
+    assert set(factories) == set(adapters.ADAPTERS)
+    made = factories["fake"]()
+    assert isinstance(made, _ImageAdapter)
+    assert made.ref == "x"
+    # A tool without an override keeps the stock factory object.
+    assert factories["mmt-probe"] is adapters.ADAPTERS["mmt-probe"]

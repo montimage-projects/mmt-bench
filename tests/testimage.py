@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 
+from mbench.adapters.base import InvalidValue
 from mbench.adapters.mmt_probe import DEFAULT_IMAGE, Docker, MmtProbeAdapter
 
 #: The tag the Docker tests use when ``MBENCH_TEST_IMAGE`` is unset — a
@@ -40,9 +41,14 @@ def image_tag() -> str:
 
 
 def probe_adapter(image: str, docker: Docker) -> MmtProbeAdapter:
-    """The probe adapter on ``image``, building that tag first when absent."""
+    """The probe adapter on ``image``, building that tag first when absent.
+
+    Only a tag the daemon cannot resolve — the ``InvalidValue`` the
+    inspect's non-digest answer raises — gets a build; any other failure
+    (a missing docker CLI, a malformed ref) is the test's to fail on.
+    """
     try:
         return MmtProbeAdapter(image, docker=docker)
-    except Exception:
+    except InvalidValue:
         MmtProbeAdapter.build(image, docker=docker)
         return MmtProbeAdapter(image, docker=docker)

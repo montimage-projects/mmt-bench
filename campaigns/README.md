@@ -123,4 +123,7 @@ artefact — never a commit.
 
 The pytest Docker tests use their own tag (`MBENCH_TEST_IMAGE`, default
 `mmt-bench/mmt-probe:test`) — only the `docker build` line above creates
-`mmt-bench/mmt-probe:local` (#84).
+`mmt-bench/mmt-probe:local` (#84). Their campaign runs get the tag
+through `mbench run --image TOOL=REF` — a repeatable, per-tool image
+override recorded in the campaign meta — or `run_campaign`'s `adapters=`
+map when they drive the runner in-process.

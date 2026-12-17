@@ -47,7 +47,11 @@ python3 tools/ci/check_smoke_result.py "$dir"
 
 The Docker-marked tests use their own image tag — `MBENCH_TEST_IMAGE`,
 default `mmt-bench/mmt-probe:test` — and never create or overwrite
-`:local`; only the `docker build` line above does (#84).
+`:local`; only the `docker build` line above does (#84). Their campaign
+runs get the tag through `run_campaign`'s `adapters=` map in-process,
+and a spawned `mbench run` through `--image TOOL=REF` — a repeatable
+per-tool override recorded in the campaign meta and the run's tools
+record — so the suite needs no `:local` tag on the host.
 
 `mbench sut`, `mbench validate`, `mbench corpus`, `mbench run`, `mbench
 sweep`, `mbench report` and `mbench rules` (`classify`) are implemented.
