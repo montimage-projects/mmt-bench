@@ -143,9 +143,9 @@ def test_run_image_bad_form_is_a_usage_error(capsys: pytest.CaptureFixture[str])
 def test_run_image_unknown_tool_is_a_usage_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["run", "c.yaml", "--image", "snort3=x"]) == 2
+    assert main(["run", "c.yaml", "--image", "no-such-tool=x"]) == 2
     err = capsys.readouterr().err
-    assert "snort3" in err and "not a tool under test" in err
+    assert "no-such-tool" in err and "not a tool under test" in err
 
 
 def test_run_image_one_override_per_tool(capsys: pytest.CaptureFixture[str]) -> None:
