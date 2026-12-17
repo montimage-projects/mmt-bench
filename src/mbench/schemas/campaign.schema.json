@@ -206,6 +206,11 @@
               "label": {
                 "type": "string",
                 "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+              },
+              "replay": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loop the capture this many times per pass (#53): the runner stages the corpus replayed N times, keeps timestamps monotonic with a gap past every tool's flow timeout, and scales packets, bytes and truth by N. Default 1."
               }
             },
             "additionalProperties": false,
@@ -232,6 +237,11 @@
               "name": {
                 "type": "string",
                 "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+              },
+              "replay": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loop the capture this many times per pass (#53). Default 1."
               }
             },
             "additionalProperties": false,

@@ -41,6 +41,15 @@ MAGICS = (
 
 _CHUNK = 1 << 20
 
+#: The gap between two loops of a replayed capture, in microseconds. It is
+#: longer than every tool's largest flow or session timeout — the mmt-probe
+#: configs the harness generates set ``long-session-timeout = 6000`` s,
+#: Suricata's tcp.established timeout is 600 s, Snort's stream_tcp idle
+#: timeout defaults to 180 s and Zeek's inactivity timeouts are minutes —
+#: so a flow whose packets reappear in the next loop is scored as a new
+#: flow: no loop can carry flow state into the next (#53).
+LOOP_GAP_US = 6_600_000_000
+
 
 class CaptureError(ValueError):
     """The file is not a capture this module reads, or it is truncated."""
@@ -81,6 +90,15 @@ def sha256_file(path: str | Path) -> str:
         while chunk := f.read(_CHUNK):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def is_classic(path: str | Path) -> bool:
+    """Whether ``path`` opens as a classic pcap (never pcapng)."""
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) in MAGICS[:4]
+    except OSError:
+        return False
 
 
 def _read_exact(f: BinaryIO, n: int, what: str) -> bytes:
@@ -189,6 +207,64 @@ def write_packets(
         os.replace(tmp, p)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+@dataclass(frozen=True)
+class Looped:
+    """A capture written by :func:`loop`: ``src`` replayed ``loops`` times.
+
+    ``packets``, ``first_ts_us`` and ``span_us`` describe one loop (the base
+    capture); the looped file holds ``packets * loops`` records.
+    ``shifts_us[k]`` is the timestamp shift loop ``k`` was written under —
+    what a scaled ground truth offsets its attacks by.
+    """
+
+    path: Path
+    sha256: str
+    packets: int
+    first_ts_us: int
+    span_us: int
+    gap_us: int
+    loops: int
+    shifts_us: tuple[int, ...]
+
+
+def loop(src: str | Path, dst: str | Path, loops: int, gap_us: int = LOOP_GAP_US) -> Looped:
+    """Write ``src`` repeated ``loops`` times to ``dst`` (#53).
+
+    The base capture's packets are read once; the ``loops`` passes are
+    streamed through :func:`write_packets`, so the looped capture never
+    exists in memory. Loop ``k`` keeps the base capture's relative timing,
+    shifted by ``k * (span + gap_us)``: the replay is monotonic and every
+    loop starts ``gap_us`` after the previous loop's last packet — a gap
+    longer than every tool's flow or session timeout, so each loop is
+    scored from fresh flow state. Addresses, ports and payloads are
+    copied untouched; the output is always little-endian microsecond pcap.
+    """
+    linktype, packets = read_packets(src)
+    if not packets:
+        raise CaptureError(f"{src} has no packets")
+    first = packets[0].ts_us
+    span = max(0, packets[-1].ts_us - first)
+    step = span + gap_us
+
+    def _frames() -> Iterator[Packet]:
+        for k in range(loops):
+            offset = k * step
+            for pkt in packets:
+                yield Packet(pkt.ts_us + offset, pkt.wire_len, pkt.data)
+
+    write_packets(dst, _frames(), linktype=linktype)
+    return Looped(
+        Path(dst),
+        sha256_file(dst),
+        len(packets),
+        first,
+        span,
+        gap_us,
+        loops,
+        tuple(k * step for k in range(loops)),
+    )
 
 
 def _pcap_lengths(f: BinaryIO, header: bytes) -> Iterator[int]:

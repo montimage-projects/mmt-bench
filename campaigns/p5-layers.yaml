@@ -91,10 +91,16 @@ config_profiles:
   - {id: tuned, tools: [mmt-probe]}
   - {id: minimal, tools: [suricata, snort3, zeek]}
 corpus:
-  - {label: c-layers-match}
-  - {label: c-layers-nomatch}
-  - {label: c-small}
-  - {label: c-l7}
+  # replay (#53): the corpus's capture is looped N times per pass so the
+  # fastest cell's measured pass reaches ~2 s — under it a few ms of
+  # other activity can already break the 5 % background limit, and the
+  # report flags the cell `⚠ <2s`. Sized from this host's fastest passes:
+  # the c-layers pair (<0.05 s → ~2.5 s), c-small (0.2-0.8 s → 2-8 s),
+  # c-l7 (0.06-0.4 s → 2.1-14 s; the looped file is ~3.4 GB on the tmpfs).
+  - {label: c-layers-match, replay: 50}
+  - {label: c-layers-nomatch, replay: 50}
+  - {label: c-small, replay: 10}
+  - {label: c-l7, replay: 35}
 threads: [1]
 cpusets: ["core:x925@1"]
 repeats: 5

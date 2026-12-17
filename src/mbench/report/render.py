@@ -33,6 +33,12 @@ CV_FLAG = 0.05
 #: median is used from; below it the report prints the range, labelled.
 CI_MIN_N = 5
 
+#: The measured-pass duration the methodology asks for (#53): under ~2 s a
+#: few milliseconds of other activity on the core can already break the 5 %
+#: background limit, so a cell whose median measured pass is shorter is
+#: flagged — its corpus's ``replay`` count is the fix.
+MIN_PASS_S = 2.0
+
 #: The hashed fields whose value depends on whether the collector ran as
 #: root (dmidecode, bpf_jit sysctls): a mismatch confined to these means the
 #: runs were probably collected with different privileges, not on a
@@ -78,6 +84,8 @@ class CellStats:
     bg_warnings: tuple[str, ...] = ()  # warnings the passes' records carried
     cpu_cores_median: float | None = None  # cpu_s / wall_s — cores the tool kept busy (#89)
     rss_peak_median: float | None = None  # peak RSS in bytes
+    pass_s_median: float | None = None  # median measured-pass duration on its timing basis (#53)
+    short_pass: bool = False  # that median is under the methodology's ~2 s ask
 
 
 def _is_num(value: Json) -> TypeGuard[int | float]:
@@ -85,6 +93,19 @@ def _is_num(value: Json) -> TypeGuard[int | float]:
     ``isinstance(_, int | float)`` lets a hand-written ``true`` through as
     1 or 0 (#40, review M2)."""
     return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _pass_seconds(p: dict[str, Json]) -> float | None:
+    """The pass's measured duration on the basis its rates used (#53):
+    the tool's own processing interval when it reported one
+    (``timing.basis: tool``), else wall time."""
+    timing = p.get("timing")
+    if isinstance(timing, dict):
+        key = "processing_s" if timing.get("basis") == "tool" else "wall_s"
+        if _is_num(timing.get(key)):
+            return float(timing[key])
+    wall = p.get("wall_s")
+    return float(wall) if _is_num(wall) else None
 
 
 def _median(values: list[float]) -> float | None:
@@ -218,6 +239,8 @@ def cell_stats(run: RunFile) -> CellStats:
             cores.append(float(res["cpu_s"]) / float(wall))
         if _is_num(res.get("peak_rss_bytes")):
             rss.append(float(res["peak_rss_bytes"]))
+    pass_s = [s for p in ok if (s := _pass_seconds(p)) is not None]
+    pass_s_median = _median(pass_s)
     return CellStats(
         run=run,
         measured=measured,
@@ -239,6 +262,8 @@ def cell_stats(run: RunFile) -> CellStats:
         bg_warnings=tuple(sorted(bg_warnings)),
         cpu_cores_median=_median(cores),
         rss_peak_median=_median(rss),
+        pass_s_median=pass_s_median,
+        short_pass=pass_s_median is not None and pass_s_median < MIN_PASS_S,
     )
 
 
@@ -531,15 +556,60 @@ def _fenced_cpuset(cpuset: Json, fencing: Json) -> str:
     return f"{cpuset} (fenced)" if _cell_fenced(cpuset, fencing) else cpuset
 
 
-def _results_table(cells: list[CellStats], fencing: Json = None) -> list[str]:
-    """The results table of one core-type series (or of the whole report)."""
-    lines = [
-        "| corpus | tool | ruleset | profile | threads | cpuset | core type | passes ok "
-        "| Gbit/s median (IQR) | Mpps median (IQR) | cycles/pkt | CV % | background | detection "
-        "| run |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | "
-        "--- | --- |",
+def _declares_replay(stats: CellStats) -> bool:
+    """Whether the run's corpus record carries a loop count (#53).
+
+    Records written before the field existed lack it: their reports re-render
+    byte-identical — published results keep validating (append-only). A new
+    record carries ``replay`` on every cell, 1 included.
+    """
+    corpus = stats.run.record.get("cell", {}).get("corpus")
+    return isinstance(corpus, dict) and "replay" in corpus
+
+
+def _replay_of(stats: CellStats) -> int:
+    corpus = stats.run.record.get("cell", {}).get("corpus")
+    replay = corpus.get("replay") if isinstance(corpus, dict) else None
+    return replay if isinstance(replay, int) and not isinstance(replay, bool) else 1
+
+
+def _pass_s(stats: CellStats) -> str:
+    """The ``pass s`` column: median measured-pass duration, flagged <2 s."""
+    if stats.pass_s_median is None:
+        return "—"
+    return f"{_fmt(stats.pass_s_median)}{' ⚠ <2s' if stats.short_pass else ''}"
+
+
+def _results_table(
+    cells: list[CellStats], fencing: Json = None, replay_cols: bool = False
+) -> list[str]:
+    """The results table of one core-type series (or of the whole report).
+
+    ``replay_cols`` adds the #53 columns — ``replay`` (the corpus's declared
+    loop count) and ``pass s`` (median measured-pass duration, flagged under
+    ~2 s); old records, which carry no ``replay`` field, keep the old table.
+    """
+    cols = ["corpus"]
+    if replay_cols:
+        cols += ["replay"]
+    cols += [
+        "tool",
+        "ruleset",
+        "profile",
+        "threads",
+        "cpuset",
+        "core type",
+        "passes ok",
+        *(["pass s"] if replay_cols else []),
+        "Gbit/s median (IQR)",
+        "Mpps median (IQR)",
+        "cycles/pkt",
+        "CV %",
+        "background",
+        "detection",
+        "run",
     ]
+    lines = ["| " + " | ".join(cols) + " |", "| " + " | ".join("---" for _ in cols) + " |"]
     for stats in cells:
         cell = stats.run.record.get("cell", {})
         corpus = cell.get("corpus", {})
@@ -555,30 +625,27 @@ def _results_table(cells: list[CellStats], fencing: Json = None) -> list[str]:
             if stats.cpp_median is not None
             else "—"
         )
-        lines.append(
-            "| {corpus} | {tool} | {ruleset} | {profile} | {threads} | {cpuset} | {core} | "
-            "{ok}/{n} | {gbps} ({iqr}) | {mpps} ({mpps_iqr}) | {cpp} | {cv} | {bg} | {det} | "
-            "`{run}` |".format(
-                corpus=corpus.get("label", "?"),
-                tool=cell.get("tool", "?"),
-                ruleset=cell.get("ruleset", {}).get("id", "?"),
-                profile=cell.get("config_profile", "?"),
-                threads=cell.get("threads", "?"),
-                cpuset=_fenced_cpuset(cell.get("cpuset"), fencing),
-                core=cell.get("core_type", "?") if isinstance(cell.get("core_type"), str) else "?",
-                ok=len(stats.ok),
-                n=len(stats.measured),
-                gbps=_fmt(stats.gbps_median, "{:.4g}"),
-                iqr=_fmt(stats.gbps_iqr, "{:.4g}"),
-                mpps=_fmt(stats.mpps_median),
-                mpps_iqr=_fmt(stats.mpps_iqr),
-                cpp=cpp,
-                cv=cv_flag,
-                bg=bg_flag,
-                det=_detected(stats),
-                run=stats.run.name,
-            )
-        )
+        row = [str(corpus.get("label", "?"))]
+        if replay_cols:
+            row.append(str(_replay_of(stats)))
+        row += [
+            str(cell.get("tool", "?")),
+            str(cell.get("ruleset", {}).get("id", "?")),
+            str(cell.get("config_profile", "?")),
+            str(cell.get("threads", "?")),
+            _fenced_cpuset(cell.get("cpuset"), fencing),
+            cell.get("core_type", "?") if isinstance(cell.get("core_type"), str) else "?",
+            f"{len(stats.ok)}/{len(stats.measured)}",
+            *([_pass_s(stats)] if replay_cols else []),
+            f"{_fmt(stats.gbps_median, '{:.4g}')} ({_fmt(stats.gbps_iqr, '{:.4g}')})",
+            f"{_fmt(stats.mpps_median)} ({_fmt(stats.mpps_iqr)})",
+            cpp,
+            cv_flag,
+            bg_flag,
+            _detected(stats),
+            f"`{stats.run.name}`",
+        ]
+        lines.append("| " + " | ".join(row) + " |")
     lines.append("")
     return lines
 
@@ -697,7 +764,7 @@ def _layer_row_key(stats: CellStats) -> tuple[str, str, int, str, str]:
     )
 
 
-def _layers_section(cells: list[CellStats]) -> list[str]:
+def _layers_section(cells: list[CellStats], replay_cols: bool = False) -> list[str]:
     """The `Layer rules` section of the P5 report (#89).
 
     Per tool x layer x profile x corpus: the throughput, the tool's cpu and
@@ -705,7 +772,8 @@ def _layers_section(cells: list[CellStats]) -> list[str]:
     to the same tool's 'none' cell — the cell's ``baseline`` names it. A
     cell's rates show only while every ok measured pass's alerts hit the
     truth exactly (the truth gate); a deviation flags the row instead.
-    ``not-expressible`` cells are listed, never faked.
+    ``not-expressible`` cells are listed, never faked. ``replay_cols`` adds
+    the #53 ``replay``/``pass s`` columns, as in the results table.
     """
     layer_cells = [c for c in cells if _is_layer_cell(c) and not _is_ne_cell(c)]
     ne_cells = [c for c in cells if _is_ne_cell(c)]
@@ -740,13 +808,26 @@ def _layers_section(cells: list[CellStats]) -> list[str]:
     ne_seen: set[tuple[str, str, str]] = set()
     lines = ["## Layer rules", ""]
     for corpus in sorted({corpus_label(c) for c in [*layer_cells, *ne_cells]}):
+        layer_cols = ["tool", "profile", "layer", "ruleset", "passes"]
+        if replay_cols:
+            layer_cols += ["replay", "pass s"]
+        layer_cols += [
+            "Mpps",
+            "Gbit/s",
+            "CPU",
+            "peak RSS",
+            "TP",
+            "FN",
+            "FP",
+            "Δ Mpps",
+            "Δ %",
+            "run",
+        ]
         lines += [
             f"### {corpus}",
             "",
-            "| tool | profile | layer | ruleset | passes | Mpps | Gbit/s | CPU "
-            "| peak RSS | TP | FN | FP | Δ Mpps | Δ % | run |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- "
-            "| --- | --- | --- | --- |",
+            "| " + " | ".join(layer_cols) + " |",
+            "| " + " | ".join("---" for _ in layer_cols) + " |",
         ]
         for stats in sorted(
             (c for c in layer_cells if corpus_label(c) == corpus), key=_layer_row_key
@@ -796,10 +877,12 @@ def _layers_section(cells: list[CellStats]) -> list[str]:
             if status not in (None, "ok"):
                 run = f"{run} ({status})"
             layer = rs.get("layer") if rs.get("layer") is not None else f"none ({rs.get('none')})"
+            replay_cols_cell = f" {_replay_of(stats)} | {_pass_s(stats)} |" if replay_cols else ""
             lines.append(
                 f"| {cell.get('tool', '?')} | {cell.get('config_profile', '?')} "
                 f"| {layer} | `{rs.get('id', '?')}` "
-                f"| {len(stats.ok)}/{len(stats.measured)} | {rates[0]} | {rates[1]} "
+                f"| {len(stats.ok)}/{len(stats.measured)} |{replay_cols_cell} "
+                f"{rates[0]} | {rates[1]} "
                 f"| {cpu} | {rss} | {tp} | {fn} | {fp} | {delta} | {delta_pct} "
                 f"| `{run}` |"
             )
@@ -810,11 +893,14 @@ def _layers_section(cells: list[CellStats]) -> list[str]:
             if ne_key in ne_seen:
                 continue
             ne_seen.add(ne_key)
-            lines.append(
+            ne_row = (
                 f"| {cell.get('tool', '?')} | — | {rs.get('layer') or '?'} "
-                f"| `{rs.get('id', '?')}` | — | *not-expressible* | — | — | — "
+                f"| `{rs.get('id', '?')}` | — |"
+                + (" — | — |" if replay_cols else "")
+                + " *not-expressible* | — | — | — "
                 "| — | — | — | — | — | — |"
             )
+            lines.append(ne_row)
         lines.append("")
     lines += [
         "A `⚠` row's alerts miss the truth: at least one measured pass did "
@@ -899,19 +985,37 @@ def render(
     multi = len([k for k in series if k not in {"—", "unpinned"}]) > 1
     noise = host.get("noise") if isinstance(host, dict) else None
     fencing = noise.get("fencing") if isinstance(noise, dict) else None
+    # The #53 columns show once the records carry the loop count; records
+    # written before it existed re-render in the old format, byte-identical,
+    # so the published results keep validating without touching results/.
+    replay_cols = any(_declares_replay(s) for s in cells)
     for name in sorted(series):
         out += [f"## Results — {name}" if multi else "## Results", ""]
-        out += _results_table(series[name], fencing)
+        out += _results_table(series[name], fencing, replay_cols)
+    replay_note = (
+        "`replay` is the corpus's declared loop count — the pass's "
+        "capture was the corpus replayed that many times, addresses, ports "
+        "and payloads untouched (methodology: replay passes) — and `pass s` "
+        "the median measured-pass duration on the pass's timing basis; a "
+        f"cell under ~{MIN_PASS_S:g} s is flagged `⚠ <2s`: a few "
+        "milliseconds of other activity on the core can then already break "
+        "the 5 % background limit, so raise the corpus's replay. "
+        if replay_cols
+        else ""
+    )
     out += [
         "Median over the measured passes of each run; the warm-up pass is never "
-        "counted. A cell flagged ⚠ rerun has a coefficient of variation over "
+        f"counted. {replay_note}A cell "
+        f"flagged ⚠ rerun has a coefficient of variation over "
         f"{CV_FLAG:.0%} (methodology: rerun before comparing). The verdict's "
         "Gbit/s interval is the order-statistic confidence interval for the "
         "median with its exact level at n ≥ 5 measured passes, else the "
         "range, labelled (methodology). Bytes are captured bytes — the "
         "pcap's incl_len, Ethernet header included, no wire overhead — and "
         "Gbit/s and Mpps divide them by the tool's own processing interval "
-        "where it reports one (each pass's timing.basis says which). The "
+        "where it reports one (each pass's timing.basis says which)"
+        + ("; the replayed packets count like the base capture's" if replay_cols else "")
+        + ". The "
         "background column is the largest background share a measured pass "
         "saw on its pinned cores — the /proc/stat jiffies burned there by "
         "anything but the tool — and `⚠ >5%` flags a cell over the "
@@ -920,7 +1024,16 @@ def render(
         "(each pass's background record says why).",
         "",
     ]
-    out += _layers_section(cells)
+    out += _layers_section(cells, replay_cols)
+    short = [s for s in cells if s.short_pass]
+    if replay_cols and short:
+        out += [
+            f"- {len(short)} cell(s) had a median measured pass under ~{MIN_PASS_S:g} s — "
+            "below the methodology's ask for a measured pass: a few "
+            "milliseconds of other activity on the core can already break "
+            "the 5 % background limit; raise the corpus's `replay` count",
+            "",
+        ]
     wall_based = [
         p
         for stats in cells

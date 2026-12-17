@@ -64,8 +64,14 @@ rulesets:
   - {id: r-all, threads: [1, 2, 4, 8]}
 corpus:
   - {label: c-benign}
-  - {label: c-small}
-  - {label: c-large}
+  # replay (#53): the corpus's capture is looped N times per pass so the
+  # fastest cell's measured pass reaches ~2 s — r0/r0b at t0 and the t8
+  # cells run it in ~0.06 s on this host; the report flags a cell under
+  # ~2 s (`⚠ <2s`). The looped c-small is ~2.7 GB, c-large ~5.2 GB on
+  # the tmpfs; c-benign keeps 1 — its cell lengths are left to the report's
+  # flag (the private corpus's replay is for Luong to size).
+  - {label: c-small, replay: 34}
+  - {label: c-large, replay: 34}
 threads: [0, 1, 2, 4, 8]
 cpusets:
   # t0's main-thread pipeline and the t1 headline cell run on exactly one

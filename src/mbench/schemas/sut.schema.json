@@ -3103,7 +3103,20 @@
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "replay": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "description": "Present only on a replayed corpus's entry (#53): the capture looped this many times — sha256 is the looped capture's, base_sha256 the corpus entry's."
+                  },
+                  "base_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
+                },
+                "dependentRequired": {
+                  "replay": ["base_sha256"],
+                  "base_sha256": ["replay"]
                 },
                 "additionalProperties": false
               }
@@ -3345,7 +3358,20 @@
                     "sha256": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "replay": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "description": "Present only on a replayed corpus's entry (#53): the capture looped this many times — sha256 is the looped capture's, base_sha256 the corpus entry's."
+                    },
+                    "base_sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
                     }
+                  },
+                  "dependentRequired": {
+                    "replay": ["base_sha256"],
+                    "base_sha256": ["replay"]
                   },
                   "additionalProperties": false
                 },

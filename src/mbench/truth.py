@@ -25,7 +25,7 @@ import ipaddress
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -165,6 +165,25 @@ def parse(data: Json) -> GroundTruth:
         tolerance_s=tolerance_s,
         source=data.get("source"),
     )
+
+
+def repeat(gt: GroundTruth, shifts_s: Sequence[float], pcap_sha256: str) -> GroundTruth:
+    """The truth of the replayed capture: every attack once per loop (#53).
+
+    Loop ``k``'s attack copies keep their ids distinguishable — the base id
+    suffixed ``#r<k>`` like the importer's re-id — and their span shifted
+    by the loop's timestamp shift. The suffix keeps the ``<layer>-<n>``
+    prefix the report's layer section scopes truth by, so a replayed
+    c-layers cell still answers to its layer's attacks only.
+    """
+    if len(shifts_s) == 1:
+        return gt
+    attacks = tuple(
+        replace(attack, id=f"{attack.id}#r{k}", start=attack.start + s, end=attack.end + s)
+        for k, s in enumerate(shifts_s)
+        for attack in gt.attacks
+    )
+    return GroundTruth(pcap_sha256, attacks, gt.tolerance_s, gt.source)
 
 
 def load(path: str | Path) -> GroundTruth:

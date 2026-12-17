@@ -15,11 +15,14 @@ tools: [mmt-probe]                # adapter names (mmt-probe, suricata); >1 tool
 rulesets: [default]               # rulesets/<id>/, rulesets/<id>.so, or {id, path, threads?}
 config_profiles: [recommended]    # default; the fair-comparison rule wants both:
                                   #   mmt-probe recommended+tuned; suricata, snort3, zeek recommended+minimal
-corpus: [{label: c-small}]        # a manifest label, or {path, sha256, truth?, name?}
+corpus: [{label: c-small}]        # a manifest label, or {path, sha256, truth?, name?};
+                                  #   replay: N (default 1) loops the capture N times per
+                                  #   pass so the fastest cell's pass lasts ~2 s (#53)
 threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
 repeats: 5                        # measured passes per cell, after one warm-up
-timeout_s: 30                     # a longer pass is killed, recorded timeout
+timeout_s: 30                     # a longer pass is killed, recorded timeout — must also
+                                  #   cover a replayed pass's N-times length (#53)
 quiet_host: false                 # true: refuse while a model unit/server is up + pause the stack probe
 verdict_cell:                     # optional: which cell the verdict answers on
   ruleset: default                #   (default: the fastest measured cell)
@@ -41,6 +44,19 @@ A `{path, sha256}` corpus entry pins a local capture — including a private one
 — by its hash; results name it only by `name` (or the file's stem) and sha256,
 never by its path. A `label` entry resolves through `corpus/manifest.yaml`
 (`--manifest` selects another) and checks the file against the manifest's pin.
+
+A corpus item's `replay: N` (default 1, #53) runs each pass over the capture
+looped N times: the runner builds the looped pcap once per batch on the
+tmpfs, shifts every loop's timestamps so they stay monotonic with a gap
+longer than every tool's flow/session timeout — each loop is scored from
+fresh flow state — and never touches addresses, ports or payloads. Expected
+packets, the declared unreported gap and the ground truth scale by N; the
+run record keeps N, the base corpus's sha256 and the looped capture's
+sha256. A measured pass should last about 2 s: the report flags every cell
+whose median is under it, so N is sized from the fastest cell's pass and
+`timeout_s` must cover the replayed length. Size the looped file for the
+tmpfs too — it is staged once per batch under `mbench-<batch>` and removed
+with it.
 
 `quiet_host: true` first refuses the run — before any pause, staging or
 container — while a listed model unit is active (`model_units:`, default
