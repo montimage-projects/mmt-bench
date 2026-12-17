@@ -543,10 +543,21 @@ class ZeekAdapter(Adapter):
                 f"{run.log_path})"
             )
         stats = rows[-1]
+        missing = [
+            k
+            for k in ("pkts_recvd", "pkts_dropped", "pkts_link", "bytes_recvd")
+            if stats.get(k) is None
+        ]
+        if missing:
+            raise RuntimeError(
+                f"zeek's {BENCH_LOG} row lacks {', '.join(missing)} — the "
+                "prelude's BenchStats record writes them all; the file is not "
+                f"this run's counter (the tool's log is {run.log_path})"
+            )
         packets, nbytes, drops = (
-            int(stats.get("pkts_recvd") or 0),
-            int(stats.get("bytes_recvd") or 0),
-            int(stats.get("pkts_dropped") or 0),
+            int(stats["pkts_recvd"] or 0),
+            int(stats["bytes_recvd"] or 0),
+            int(stats["pkts_dropped"] or 0),
         )
         extra: dict[str, Json] = {
             "pkts_link": int(stats.get("pkts_link") or 0),
