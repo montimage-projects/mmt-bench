@@ -658,11 +658,15 @@ def _parse_versions(text: str) -> dict[str, str]:
 
 #: The generated minimal profile: only the inspectors the bench needs
 #: (#86), on top of the shipped ``snort_defaults.lua`` variable tables.
+#: ``stream_ip`` is needed too — the corpora carry IP fragments and every
+#: other tool under test reassembles them, so a defragmenting minimal
+#: keeps the accounting (and the measured work) comparable (#89).
 _MINIMAL_LUA = """\
 -- mmt-bench minimal Snort 3 config (#86).
 -- Only the inspectors the bench needs — the stream framework with
--- stream_tcp/stream_udp for L4 session state and http_inspect for the
--- web rules — over the shipped snort_defaults.lua variable tables.
+-- stream_ip/stream_tcp/stream_udp for fragment reassembly and L4
+-- session state and http_inspect for the web rules — over the shipped
+-- snort_defaults.lua variable tables.
 
 HOME_NET = 'any'
 EXTERNAL_NET = 'any'
@@ -673,6 +677,7 @@ references = default_references
 classifications = default_classifications
 
 stream = { }
+stream_ip = { }
 stream_tcp = { }
 stream_udp = { }
 http_inspect = { }
