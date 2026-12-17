@@ -734,11 +734,17 @@ def _configure_run(p: argparse.ArgumentParser) -> None:
         "(repeatable, one per tool — e.g. mmt-probe=name@sha256:...); "
         "recorded in the campaign meta and the run's tools record (#84)",
     )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="expand the matrix and print each cell — not-expressible cells "
+        "listed as such — without running anything (#89)",
+    )
 
 
 def _run_run(ns: argparse.Namespace) -> int:
     from mbench import adapters, matrix, provenance, runner
-    from mbench.adapters.base import InvalidValue
+    from mbench.adapters.base import InvalidValue, Ruleset
 
     try:
         overrides = adapters.parse_image_overrides(ns.image)
@@ -772,8 +778,21 @@ def _run_run(ns: argparse.Namespace) -> int:
         )
         return EXIT_USAGE
     campaign = replace(campaign, image_overrides=overrides or None)
+    if ns.dry_run:
+        # The matrix, expanded and listed — every cell its run would write,
+        # a not-expressible one shown as such (never run, #89). Nothing is
+        # staged, paused or started.
+        for cell in campaign.cells:
+            mark = " [not-expressible]" if not isinstance(cell.ruleset, Ruleset) else ""
+            print(
+                f"cell {cell.index:3d} {cell.tool} {cell.ruleset.id} "
+                f"{cell.config_profile} {cell.corpus.label} t{cell.threads} "
+                f"{cell.cpuset_str or 'unpinned'}{mark}"
+            )
+        print(f"{len(campaign.cells)} cells", file=sys.stderr)
+        return EXIT_OK
     results_dir = ns.results
-    if len(tools) > 1:
+    if len(tools) > 1 and not results_dir.resolve().is_relative_to(Path("local").resolve()):
         # A tool-comparison report stays out of git until the licence and
         # fairness review: the whole results dir goes under local/.
         results_dir = Path("local") / "results"

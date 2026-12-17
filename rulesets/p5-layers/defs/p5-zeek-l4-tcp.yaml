@@ -1,0 +1,13 @@
+# The zeek rule for P5 layer l4-tcp (#89): the committed rulesets/p5-layers/l4-tcp/zeek.zeek.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: "P5 layer l4-tcp — TCP SYN carrying payload — for zeek"
+rules: rulesets/p5-layers/l4-tcp/zeek.zeek
+security:
+  enable: true
+layer: l4-tcp
+baseline: p5-zeek-none
+provenance:
+  source: 'rulesets/p5-layers/l4-tcp (zeek file)'
+  from_image: false

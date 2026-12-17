@@ -109,13 +109,42 @@
                   "minimum": 0
                 }
               },
+              "tools": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The tools this ruleset item applies to, each named under tools: (#89). Default: every tool. A rulesets/<id>.yaml def's own `tool` field scopes it on top, so a def-resolved ruleset never lands on a tool whose files it does not carry."
+              },
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The rule's layer label (the P5 layer axis): recorded in the cell's ruleset record for the layer report. Default: the def's layer."
+              },
+              "none": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Marks the ruleset as a 'no detection' baseline of that variant (r0, r0b, none) — the reference the report's delta column subtracts. Default: the def's none."
+              },
+              "baseline": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For a layer ruleset: the id of the 'none' ruleset the report deltas this cell against (same tool). Default: the def's baseline."
+              },
+              "not_expressible": {
+                "type": "boolean",
+                "description": "True: the tool cannot express this layer's trigger (mapping.yaml's not-expressible cells, #89) — the cell never runs: the dry run and the report show it as `not-expressible` and the run writes a record of that status. The item then names only id, tools (required — the tool that cannot express it), layer and threads; a path or from_image makes no sense on a cell that never stages anything."
+              },
               "from_image": {
                 "type": "boolean",
                 "description": "False opts the ruleset out of the run's provenance check (#66): the staged rules are not extracted from the image under test (a hand-made set, a single .so for per-rule work). Default: the ruleset def's provenance.from_image, true."
               }
             },
             "additionalProperties": false,
-            "description": "A ruleset by id and path: the .so file or the directory holding it, relative to the working directory or absolute. `path` is optional when `id` names a rulesets/<id>.yaml definition. `threads` restricts the thread counts this ruleset runs under."
+            "description": "A ruleset by id and path: the .so file or the directory holding it, relative to the working directory or absolute. `path` is optional when `id` names a rulesets/<id>.yaml definition. `threads` restricts the thread counts this ruleset runs under, `tools` the tools it applies to (#89)."
           }
         ]
       }
@@ -125,13 +154,43 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {
-        "enum": [
-          "recommended",
-          "tuned",
-          "minimal"
+        "anyOf": [
+          {
+            "enum": [
+              "recommended",
+              "tuned",
+              "minimal"
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "recommended",
+                  "tuned",
+                  "minimal"
+                ]
+              },
+              "tools": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "A profile restricted to the named tools (#89): each must appear under tools:. Default: every tool. The P5 pairs — tuned for mmt-probe, minimal for the other three — use it."
+          }
         ]
       },
-      "description": "Default: [recommended]. One scheme for every tool: recommended is the tool's documented config; the second profile is tuned for mmt-probe and minimal for suricata, snort3 and zeek (stripped to what the ruleset needs; zeek's is bare mode). Each adapter refuses a profile outside its own pair."
+      "description": "Default: [recommended]. One scheme for every tool: recommended is the tool's documented config; the second profile is tuned for mmt-probe and minimal for suricata, snort3 and zeek (stripped to what the ruleset needs; zeek's is bare mode). Each adapter refuses a profile outside its own pair. The object form {id, tools} scopes one to named tools (#89)."
     },
     "corpus": {
       "type": "array",

@@ -1,0 +1,13 @@
+# The snort3 rule for P5 layer l4-tcp (#89): the committed rulesets/p5-layers/l4-tcp/snort.rules.
+schema_version: 1
+kind: ruleset
+tool: snort3
+description: "P5 layer l4-tcp — TCP SYN carrying payload — for snort3"
+rules: rulesets/p5-layers/l4-tcp/snort.rules
+security:
+  enable: true
+layer: l4-tcp
+baseline: p5-snort3-none
+provenance:
+  source: 'rulesets/p5-layers/l4-tcp (snort3 file)'
+  from_image: false

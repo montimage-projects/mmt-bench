@@ -1,0 +1,13 @@
+# The snort3 rule for P5 layer l7-http (#89): the committed rulesets/p5-layers/l7-http/snort.rules.
+schema_version: 1
+kind: ruleset
+tool: snort3
+description: "P5 layer l7-http — HTTP/1.1 request whose URI contains 'mb5token' — for snort3"
+rules: rulesets/p5-layers/l7-http/snort.rules
+security:
+  enable: true
+layer: l7-http
+baseline: p5-snort3-none
+provenance:
+  source: 'rulesets/p5-layers/l7-http (snort3 file)'
+  from_image: false

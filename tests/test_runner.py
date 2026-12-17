@@ -491,6 +491,43 @@ def test_a_sigterm_before_the_first_cell_still_writes_the_report(
     assert not (stage_root / "mbench-20260105T120000Z").exists()
 
 
+# --- A not-expressible cell (#89) ------------------------------------------------
+
+
+def test_a_not_expressible_cell_is_recorded_and_never_runs(tmp_path: Path, fake_tool: None) -> None:
+    # The campaign's ruleset list mixes a real set with a not_expressible
+    # marker (the tool cannot express the layer's trigger): the marker cell
+    # writes a run record of status not-expressible — no pass, no SUT, no
+    # adapter call — beside the real cell's measured run.
+    doc = campaign_doc(
+        [{"label": "x"}],
+        repeats=1,
+        rulesets=[
+            {"id": "rs"},
+            {"id": "p5-fake-l4-udp", "tools": ["fake"], "layer": "l4-udp", "not_expressible": True},
+        ],
+    )
+    campaign = _campaign(tmp_path, doc)
+    assert len(campaign.cells) == 2
+    adapter = FakeAdapter()
+    outcome = _run(campaign, tmp_path, adapter=adapter)
+
+    assert len(outcome.run_files) == 2
+    real, marker = (_load_run(outcome, i) for i in (0, 1))
+    assert real["status"] == "ok"
+    # the marker cell never reached the adapter: warmup + 1 measured only
+    assert len(adapter.calls) == 2
+    assert marker["status"] == "not-expressible"
+    assert marker["passes"] == []
+    assert "sut" not in marker
+    cell = marker["cell"]
+    assert cell["ruleset"] == {"id": "p5-fake-l4-udp", "not_expressible": True, "layer": "l4-udp"}
+    assert cell["tool"] == "fake" and cell["cpuset"] == ""
+    # and the record validates under the not-expressible branch
+    report = validate.validate_file(outcome.run_files[1])
+    assert report.ok and "not-expressible" in report.summary
+
+
 def test_an_invalid_pass_marks_the_run_invalid(tmp_path: Path, fake_tool: None) -> None:
     # B2: a pass whose counters disagree with the corpus manifest never
     # counts — the run records it invalid, with the counts.

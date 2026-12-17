@@ -98,11 +98,15 @@ def layout(tmp_path: Path, campaign: dict[str, Any], name: str = "test") -> dict
     manifest = write_manifest(manifest_dir, entries)
 
     for ruleset in campaign.get("rulesets", []):
-        if not isinstance(ruleset, str):
-            continue  # a {id, path} item names a real path, not a fixture
-        ruleset_path = rulesets_dir / f"{ruleset}.so"
+        if isinstance(ruleset, str):
+            ident = ruleset
+        elif ruleset.get("not_expressible") or "path" in ruleset or "id" not in ruleset:
+            continue  # a never-run or {id, path} item resolves no fixture
+        else:
+            ident = ruleset["id"]
+        ruleset_path = rulesets_dir / f"{ident}.so"
         if not ruleset_path.exists():
-            ruleset_path.write_bytes(b"\x7fELF fake ruleset " + ruleset.encode())
+            ruleset_path.write_bytes(b"\x7fELF fake ruleset " + ident.encode())
 
     campaign_path = campaigns_dir / f"{name}.yaml"
     campaign_path.write_text(yaml.safe_dump(campaign), encoding="utf-8")

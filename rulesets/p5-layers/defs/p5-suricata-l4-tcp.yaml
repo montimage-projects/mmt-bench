@@ -1,0 +1,13 @@
+# The suricata rule for P5 layer l4-tcp (#89): the committed rulesets/p5-layers/l4-tcp/suricata.rules.
+schema_version: 1
+kind: ruleset
+tool: suricata
+description: "P5 layer l4-tcp — TCP SYN carrying payload — for suricata"
+rules: rulesets/p5-layers/l4-tcp/suricata.rules
+security:
+  enable: true
+layer: l4-tcp
+baseline: p5-suricata-none
+provenance:
+  source: 'rulesets/p5-layers/l4-tcp (suricata file)'
+  from_image: false

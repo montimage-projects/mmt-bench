@@ -1,0 +1,13 @@
+# The suricata rule for P5 layer l7-http (#89): the committed rulesets/p5-layers/l7-http/suricata.rules.
+schema_version: 1
+kind: ruleset
+tool: suricata
+description: "P5 layer l7-http — HTTP/1.1 request whose URI contains 'mb5token' — for suricata"
+rules: rulesets/p5-layers/l7-http/suricata.rules
+security:
+  enable: true
+layer: l7-http
+baseline: p5-suricata-none
+provenance:
+  source: 'rulesets/p5-layers/l7-http (suricata file)'
+  from_image: false

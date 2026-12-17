@@ -1,0 +1,69 @@
+# The P5 pilot (issue #89, Luong's decision 5): the whole expressible
+# matrix of campaigns/p5-layers.yaml, run non-quiet, once — a pipeline
+# check, NOT a result.
+#
+#     Same question, pilot: does the expressible matrix run clean and
+#     does every cell alert its truth?
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window (the real campaign's numbers come from the quiet run later).
+# It runs with --results local/p5-pilot, so its files land beside the
+# comparison reports under local/ — git-ignored — and the campaign's own
+# name and description mark every run and the report as a pilot.
+#
+# The ruleset/corpus/profile structure is identical to the real
+# campaign's — see p5-layers.yaml for the reasoning. The mmt-probe defs
+# point at local/p5-layers/mmt/*.so and local/p5-layers/none/; the pilot
+# builds them with the worktree's rule-compile image before running.
+schema_version: 1
+name: p5-layers-pilot
+question: >-
+  PILOT — not a result. Does the expressible P5 matrix run clean and does
+  every cell alert its truth?
+description: >-
+  The P5 pilot (#89): the expressible cells of campaigns/p5-layers.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe, suricata, snort3, zeek]
+rulesets:
+  - {id: p5-mmt-probe-none-r0}
+  - {id: p5-mmt-probe-none-r0b}
+  - {id: p5-mmt-probe-l2-eth}
+  - {id: p5-mmt-probe-l3-ip}
+  - {id: p5-mmt-probe-l4-tcp}
+  - {id: p5-mmt-probe-l4-udp, tools: [mmt-probe], layer: l4-udp, not_expressible: true}
+  - {id: p5-mmt-probe-l7-http}
+  - {id: p5-suricata-none}
+  - {id: p5-suricata-l2-eth, tools: [suricata], layer: l2-eth, not_expressible: true}
+  - {id: p5-suricata-l3-ip}
+  - {id: p5-suricata-l4-tcp}
+  - {id: p5-suricata-l4-udp}
+  - {id: p5-suricata-l7-http}
+  - {id: p5-snort3-none}
+  - {id: p5-snort3-l2-eth, tools: [snort3], layer: l2-eth, not_expressible: true}
+  - {id: p5-snort3-l3-ip}
+  - {id: p5-snort3-l4-tcp}
+  - {id: p5-snort3-l4-udp}
+  - {id: p5-snort3-l7-http}
+  - {id: p5-zeek-none}
+  - {id: p5-zeek-l2-eth}
+  - {id: p5-zeek-l3-ip}
+  - {id: p5-zeek-l4-tcp}
+  - {id: p5-zeek-l4-udp}
+  - {id: p5-zeek-l7-http}
+config_profiles:
+  - recommended
+  - {id: tuned, tools: [mmt-probe]}
+  - {id: minimal, tools: [suricata, snort3, zeek]}
+corpus:
+  - {label: c-layers-match}
+  - {label: c-layers-nomatch}
+  - {label: c-small}
+  - {label: c-l7}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

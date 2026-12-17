@@ -63,12 +63,24 @@ class CorpusRef:
 
 
 @dataclass(frozen=True)
+class NotExpressible:
+    """A ruleset slot a tool cannot express (#89): the cell exists in the
+    matrix — the dry run lists it and the report shows it — but it never
+    runs: no adapter call, no container, and never a substituted trigger.
+    ``layer`` is the axis label the report groups it under.
+    """
+
+    id: str
+    layer: str | None = None
+
+
+@dataclass(frozen=True)
 class Cell:
     """One run of the matrix: the full assignment of every dimension."""
 
     index: int
     tool: str
-    ruleset: Ruleset
+    ruleset: Ruleset | NotExpressible
     config_profile: str
     corpus: CorpusRef
     threads: int
@@ -147,7 +159,7 @@ class Campaign:
         }
 
 
-def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
+def _resolve_def(ident: str, path: Path, base: Path) -> tuple[Ruleset, str]:
     """A ``rulesets/<id>.yaml`` definition: a rule set described, not stored.
 
     The def points at where the ``.so`` files live (for r-all, the pinned
@@ -157,6 +169,10 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
     opt-out of the run's provenance check (#66): the staged rules are not
     extracted from the image under test and need none — the default is
     ``true``, so a hand-made set must say so.
+
+    Returns the ruleset and the def's ``tool`` — the adapter the set's
+    files are for (#89): a def-resolved ruleset only produces cells for
+    that tool, whichever tools the campaign lists.
     """
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -204,21 +220,48 @@ def _resolve_def(ident: str, path: Path, base: Path) -> Ruleset:
         allow_empty=bool(data.get("allow_empty", False)),
         from_image=bool(provenance.get("from_image", True)),
         rule_files=tuple(rule_files) if rule_files is not None else None,
-    )
+        layer=data.get("layer"),
+        none=data.get("none"),
+        baseline=data.get("baseline"),
+    ), str(data["tool"])
 
 
-def _resolve_ruleset(item: str | dict[str, Any], base: Path) -> tuple[Ruleset, frozenset[int]]:
+def _resolve_ruleset(
+    item: str | dict[str, Any], base: Path
+) -> tuple[Ruleset | NotExpressible, frozenset[int], frozenset[str] | None]:
     """A ruleset entry: an id under ``rulesets/``, or ``{id, path?, threads?}``.
 
-    Returns the ruleset and the thread counts it applies to (an empty set
-    means every count). ``threads`` keeps a rule set out of thread counts
-    it cannot run under — the r0/r0b baseline cells, which only the
-    main-thread pipeline (t0) survives on the pinned image.
+    Returns the ruleset (or the :class:`NotExpressible` marker), the thread
+    counts it applies to, and its tool scope — ``None`` means every tool,
+    an empty set none at all. ``threads`` keeps a rule set out of thread
+    counts it cannot run under — the r0/r0b baseline cells, which only the
+    main-thread pipeline (t0) survives on the pinned image. ``tools``
+    (#89) is the campaign-side restriction; a rulesets def's own ``tool``
+    field restricts it further — a def-resolved set never lands on a tool
+    whose files it does not carry.
+
+    A ``not_expressible`` item produces the marker, never a ruleset: the
+    cell it names exists for the report but never runs (#89).
     """
     threads = frozenset(item.get("threads", ())) if isinstance(item, dict) else frozenset()
     ident = item["id"] if isinstance(item, dict) else item
+    if isinstance(item, dict) and item.get("not_expressible"):
+        extra = sorted(set(item) - {"id", "tools", "layer", "threads", "not_expressible"})
+        if extra:
+            raise CampaignError(
+                f"ruleset {ident!r}: not_expressible takes only id, tools, layer "
+                f"and threads — unexpected {', '.join(extra)}"
+            )
+        tools = frozenset(item.get("tools") or ())
+        if not tools:
+            raise CampaignError(
+                f"ruleset {ident!r}: not_expressible must name the tool(s) that cannot express it"
+            )
+        return NotExpressible(ident, layer=item.get("layer")), threads, tools
     raw = item.get("path") if isinstance(item, dict) else None
+    scope = frozenset(item["tools"]) if isinstance(item, dict) and "tools" in item else None
     ruleset = None
+    tool: str | None = None
     if raw is None:
         path = base / "rulesets" / ident
         definition = path.with_suffix(".yaml")
@@ -235,7 +278,7 @@ def _resolve_ruleset(item: str | dict[str, Any], base: Path) -> tuple[Ruleset, f
             if candidates:
                 definition = candidates[0]
         if definition.exists():
-            ruleset = _resolve_def(ident, definition, base)
+            ruleset, tool = _resolve_def(ident, definition, base)
         else:
             if not path.exists():
                 alt = path.with_suffix(".so")
@@ -249,11 +292,23 @@ def _resolve_ruleset(item: str | dict[str, Any], base: Path) -> tuple[Ruleset, f
         if not path.exists():
             raise CampaignError(f"ruleset {ident!r}: no such file or directory: {path}")
         ruleset = Ruleset(ident, path)
-    if isinstance(item, dict) and "from_image" in item:
-        # The campaign item's own word overrides the resolved default: a
-        # hand-made set opts out of the provenance check here too (#66).
-        ruleset = replace(ruleset, from_image=bool(item["from_image"]))
-    return ruleset, threads
+    if isinstance(item, dict):
+        overrides: dict[str, Any] = {}
+        if "from_image" in item:
+            # The campaign item's own word overrides the resolved default:
+            # a hand-made set opts out of the provenance check (#66).
+            overrides["from_image"] = bool(item["from_image"])
+        for name in ("layer", "none", "baseline"):
+            if name in item:
+                overrides[name] = item[name]
+        if overrides:
+            ruleset = replace(ruleset, **overrides)
+    # The def's own tool scopes it too: a def-resolved set applies to the
+    # item's `tools` (or every tool) intersected with the def's — the
+    # intersection may be empty, which selects no tool, never all.
+    if tool is not None:
+        scope = scope & {tool} if scope is not None else frozenset({tool})
+    return ruleset, threads, scope
 
 
 def _resolve_label(
@@ -385,6 +440,20 @@ def anchor(path: str | Path) -> Path:
     return resolved.parent.parent if resolved.parent.name == "campaigns" else resolved.parent
 
 
+def _resolve_profiles(
+    items: Sequence[str | dict[str, Any]],
+) -> list[tuple[str, frozenset[str] | None]]:
+    """Each ``config_profiles`` item as ``(profile id, tools scope)`` —
+    ``None`` means every tool, an empty set none at all (#89: the P5 pairs
+    scope tuned to mmt-probe and minimal to the other three)."""
+    return [
+        (item["id"], frozenset(item["tools"]) if "tools" in item else None)
+        if isinstance(item, dict)
+        else (item, None)
+        for item in items
+    ]
+
+
 def load(
     path: str | Path,
     *,
@@ -440,7 +509,33 @@ def expand(
             manifest = corpus.load(manifest_path)
         except (OSError, corpus.ManifestError) as exc:
             raise CampaignError(f"{manifest_path}: {exc}") from None
+    campaign_tools = frozenset(data["tools"])
     rulesets = [_resolve_ruleset(item, base) for item in data["rulesets"]]
+    profiles = _resolve_profiles(data.get("config_profiles") or ["recommended"])
+    # Every declared tools: scope — on a ruleset, profile or not_expressible
+    # item — names tools the campaign itself lists; a scope outside them is a
+    # typo that would silently shrink the matrix (#89). A ruleset def's own
+    # ``tool`` field is not checked here: it only subsets the campaign's
+    # tools, so listing every tool's defs and running one is legal.
+    problems = [
+        f"{what} {ident!r}: tools {sorted(set(declared) - campaign_tools)} "
+        "are not in the campaign's tools:"
+        for ident, what, declared in (
+            *(
+                (item.get("id", "?"), "ruleset", item["tools"])
+                for item in data["rulesets"]
+                if isinstance(item, dict) and item.get("tools")
+            ),
+            *(
+                (item.get("id", "?"), "config_profile", item["tools"])
+                for item in data.get("config_profiles") or ()
+                if isinstance(item, dict) and item.get("tools")
+            ),
+        )
+        if not set(declared) <= campaign_tools
+    ]
+    if problems:
+        raise CampaignError("campaign: INVALID", problems)
     corpus_refs = [
         _resolve_label(item, manifest_path, manifest)
         if "label" in item
@@ -461,24 +556,29 @@ def expand(
         )
         for (
             tool,
-            (ruleset, ruleset_threads),
-            profile,
+            (ruleset, ruleset_threads, ruleset_tools),
+            (profile, profile_tools),
             ref,
             threads,
             (cpuset, cpuset_str, cpuset_threads),
         ) in itertools.product(
             data["tools"],
             rulesets,
-            data.get("config_profiles") or ["recommended"],
+            profiles,
             corpus_refs,
             data["threads"],
             cpusets,
         )
         # A ruleset's or cpuset's ``threads`` list keeps it out of thread
         # counts it does not apply to (r0/r0b run t0 only; the P1 1-thread
-        # cell gets its own single-core cpuset).
+        # cell gets its own single-core cpuset); a ruleset's or profile's
+        # ``tools`` list keeps it off the tools it does not apply to (#89 —
+        # the P5 per-tool rule files and profile pairs). A ``None`` scope
+        # applies to every tool; an empty one to none.
         if (not ruleset_threads or threads in ruleset_threads)
         and (not cpuset_threads or threads in cpuset_threads)
+        and (ruleset_tools is None or tool in ruleset_tools)
+        and (profile_tools is None or tool in profile_tools)
     ]
     # Dense, stable indexes over the filtered product — never the sparse
     # positions of cells the threads filters dropped.
@@ -496,6 +596,24 @@ def expand(
         )
         for i, c in enumerate(cells)
     ]
+    # A layer ruleset's ``baseline`` names the 'none' ruleset the report
+    # deltas it against (#89) — the target must exist as a none cell of the
+    # same tool, or the delta column would name a reference that never ran.
+    baselines = {
+        (cell.tool, cell.ruleset.id)
+        for cell in cells
+        if isinstance(cell.ruleset, Ruleset) and cell.ruleset.none is not None
+    }
+    problems = [
+        f"ruleset {cell.ruleset.id!r}: baseline {cell.ruleset.baseline!r} "
+        f"is no 'none' cell of tool {cell.tool!r}"
+        for cell in cells
+        if isinstance(cell.ruleset, Ruleset)
+        and cell.ruleset.baseline is not None
+        and (cell.tool, cell.ruleset.baseline) not in baselines
+    ]
+    if problems:
+        raise CampaignError("campaign: INVALID", sorted(set(problems)))
     verdict_cell = _resolve_verdict(data.get("verdict_cell"), cells, topology)
     return Campaign(
         name=name or data.get("name") or "campaign",

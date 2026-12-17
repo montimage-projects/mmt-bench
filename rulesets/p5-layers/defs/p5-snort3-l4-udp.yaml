@@ -1,0 +1,13 @@
+# The snort3 rule for P5 layer l4-udp (#89): the committed rulesets/p5-layers/l4-udp/snort.rules.
+schema_version: 1
+kind: ruleset
+tool: snort3
+description: "P5 layer l4-udp — UDP datagram to port 53535 with payload prefix 'P5UDPX:' — for snort3"
+rules: rulesets/p5-layers/l4-udp/snort.rules
+security:
+  enable: true
+layer: l4-udp
+baseline: p5-snort3-none
+provenance:
+  source: 'rulesets/p5-layers/l4-udp (snort3 file)'
+  from_image: false
