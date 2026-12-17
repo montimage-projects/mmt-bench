@@ -666,6 +666,60 @@ provenance gate of [Duration and safety](#duration-and-safety) then
 refuses the run and names `extract-rules.sh` — so the extraction is
 re-run every time the image is rebuilt, before the next campaign.
 
+## The P5 layers campaign (issue #89)
+
+The layers campaign answers: what does one layer rule cost each tool —
+and does it alert the truth? One trigger per network layer (l2-eth,
+l3-ip, l4-tcp, l4-udp, l7-http), expressed in all four tools' rule
+formats (`rulesets/p5-layers/`, `mapping.yaml`), over the synthetic
+c-layers corpora, c-small and c-l7, at t1 on one pinned X925 core for
+every tool (Luong's decision 3).
+
+- **"none" means no detection configured** (decision 1), and the harness
+  never substitutes a different trigger. mmt-probe runs two nones: R0,
+  the security engine off (`security.enable: false`), and R0b, the
+  engine on with zero rules — R0b is the baseline every layer cell
+  deltas against, so the column reads the rule's cost, not the engine's;
+  R0 is the security-off extreme for context. Suricata and Snort 3 run
+  with no rules staged, Zeek with no detection script.
+- **The profile pairs** follow [Fair comparison](#fair-comparison):
+  `recommended` for every tool, plus its second — `tuned` for mmt-probe,
+  `minimal` for the other three.
+- **A `not-expressible` cell never runs** and is never replaced by a
+  different trigger: when a tool cannot express the layer's check —
+  mmt-probe's l4-udp (mmt-dpi has no UDP payload attribute), Suricata's
+  and Snort 3's l2-eth (no ARP-field match on the pinned versions) — the
+  matrix keeps the cell, the dry run lists it, the results directory
+  carries a `not-expressible` record and the report shows it as such.
+- **Zeek's process model** is one process: the t1 cells measure a single
+  Zeek on the pinned core. A Zeek cluster measurement (manager, proxies,
+  workers) is a later campaign — its cells will be labelled as
+  processes, not threads, so the two are never compared as one axis.
+- **Truth before throughput.** On the c-layers corpora a cell's
+  throughput counts only while its alerts hit the truth exactly: a layer
+  cell owes every attack of its own layer — the truth names each one
+  `<layer>-<n>` — and nothing else, and a "none" cell owes no alert at
+  all. A pass that misses an attack of its layer, matches another
+  layer's, or raises an alert the truth does not cover flags the cell;
+  the report suppresses its rates rather than comparing a wrong
+  measurement. On a corpus without ground truth (c-small, c-l7) nothing
+  gates.
+- **The rule's cost** is the layer cell's median throughput subtracted
+  from its `baseline` cell's — the same tool's engine-on "none" at the
+  same profile, corpus, threads and cpuset — reported absolute and in
+  percent. Each layer cell's resources (the tool's cpu seconds and peak
+  RSS, recorded per pass) ride along so a cheap-on-throughput rule that
+  burns cpu or memory shows it.
+- **The pilot is not a result.** `campaigns/p5-layers-pilot.yaml` runs
+  the whole expressible matrix once, non-quiet, as a pipeline check
+  (decision 5): every expressible cell must end `ok` with the exact
+  truth before the quiet-window run is scheduled. Its results land in
+  `local/p5-pilot/`, and the campaign's name and question mark the
+  report as a pilot. Numbers come only from the quiet, fenced
+  `p5-layers.yaml` run, on a night Luong names — the tool-comparison
+  report stays under `local/` until the licence and fairness review
+  (decision 1, [Duration and safety](#duration-and-safety)).
+
 ## Duration and safety
 
 - The staged rules come from the image under test or the run is refused
