@@ -108,6 +108,11 @@ class Campaign:
     #: the filter text as given, recorded so a window's batch says which
     #: core cluster it covered. ``None`` = the whole matrix ran.
     cpuset_filter: str | None = None
+    #: The ``--image TOOL=REF`` overrides ``mbench run`` applied (not a
+    #: campaign-file field, #84): the adapter image each named tool's cells
+    #: run on instead of its adapter's default. ``None`` = every tool on
+    #: its default image.
+    image_overrides: dict[str, str] | None = None
     #: The ``model_units`` of the file (#78): the model-server units the
     #: quiet-host gate watches and ``noise.services``/``model_stopped``
     #: record — default :data:`mbench.sut.MODEL_UNITS`; ``[]`` watches no
@@ -134,6 +139,9 @@ class Campaign:
             "verdict_cell": self.verdict_cell,
             "cgroup_parent": self.cgroup_parent,
             "cpuset_filter": self.cpuset_filter,
+            "image_overrides": (
+                dict(self.image_overrides) if self.image_overrides is not None else None
+            ),
             "model_units": list(self.model_units),
             "quiet_host_allow": list(self.quiet_host_allow),
         }
