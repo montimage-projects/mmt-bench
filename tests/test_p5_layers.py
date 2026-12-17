@@ -74,7 +74,8 @@ needs_run_image = pytest.mark.skipif(
 )
 needs_suricata_image = pytest.mark.skipif(
     not _image_present(SURICATA_IMAGE),
-    reason=f"{SURICATA_IMAGE} is not built (docker build -t {SURICATA_IMAGE} tools/docker/suricata)",
+    reason=f"{SURICATA_IMAGE} is not built "
+    f"(docker build -t {SURICATA_IMAGE} tools/docker/suricata)",
 )
 needs_snort_image = pytest.mark.skipif(
     not _image_present(SNORT_IMAGE),
@@ -327,18 +328,14 @@ def snort_conf(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return conf
 
 
-_SNORT_LAYERS = [
-    layer for layer in corpus.LAYER_NAMES if (layer, "snort3") not in NOT_EXPRESSIBLE
-]
+_SNORT_LAYERS = [layer for layer in corpus.LAYER_NAMES if (layer, "snort3") not in NOT_EXPRESSIBLE]
 
 
 @docker_test
 @needs_docker
 @needs_snort_image
 @pytest.mark.parametrize("layer", _SNORT_LAYERS)
-def test_snort_rule_loads_in_the_pinned_image(
-    layer: str, snort_conf: Path, tmp_path: Path
-) -> None:
+def test_snort_rule_loads_in_the_pinned_image(layer: str, snort_conf: Path, tmp_path: Path) -> None:
     """``snort -c <shipped snort.lua> -R <rule> -r <pcap>`` exits cleanly — a
     rule-keyword error is a FATAL exit (review FAIL 1)."""
     pcap = _small_pcap(tmp_path)
@@ -377,11 +374,7 @@ def test_snort_rule_loads_in_the_pinned_image(
 @needs_suricata_image
 @pytest.mark.parametrize(
     "layer",
-    [
-        layer
-        for layer in corpus.LAYER_NAMES
-        if (layer, "suricata") not in NOT_EXPRESSIBLE
-    ],
+    [layer for layer in corpus.LAYER_NAMES if (layer, "suricata") not in NOT_EXPRESSIBLE],
 )
 def test_suricata_rule_loads_in_the_pinned_image(layer: str, tmp_path: Path) -> None:
     """``suricata -T -S <rule> --init-errors-fatal`` exits cleanly — a rule
@@ -444,11 +437,7 @@ def test_zeek_script_parses_in_the_pinned_image(layer: str) -> None:
 @needs_compile_image
 @pytest.mark.parametrize(
     "layer",
-    [
-        layer
-        for layer in corpus.LAYER_NAMES
-        if (layer, "mmt-probe") not in NOT_EXPRESSIBLE
-    ],
+    [layer for layer in corpus.LAYER_NAMES if (layer, "mmt-probe") not in NOT_EXPRESSIBLE],
 )
 def test_mmt_xml_compiles_in_the_pinned_image(layer: str, tmp_path: Path) -> None:
     """``compile_rule`` on the layer's mmt.xml — the compile is the load
