@@ -385,6 +385,541 @@ def generate(
     return syn_flows
 
 
+# --- layered set (c-layers, #88) -----------------------------------------------
+#
+# `mbench corpus gen c-layers` writes BOTH variants in one run:
+# `c-layers-match` (~1% trigger units per layer) and `c-layers-nomatch`
+# (same traffic shape, zero triggers). The trigger parameters are constants so
+# the rule files in rulesets/p5-layers/ and the unit tests read the same values.
+
+#: The set name accepted by ``mbench corpus gen``; writes ``<prefix>-match``
+#: and ``<prefix>-nomatch`` (prefix = set name or --label).
+LAYERS_SET = "c-layers"
+#: Bumped whenever the c-layers bytes change for the same parameters.
+LAYERS_GENERATOR_VERSION = 1
+LAYERS_DEFAULT_PACKETS = 10_000
+LAYERS_DEFAULT_FLOWS = 64
+
+#: Trigger parameters shared with rulesets/p5-layers/*.
+LAYER_TRIGGER_TTL = 99
+LAYER_UDP_PORT = 53535
+LAYER_UDP_PREFIX = b"P5UDPX:"
+LAYER_HTTP_TOKEN = "mb5token"
+LAYER_TCP_DPORT = 8080
+LAYER_HTTP_DPORT = 80
+#: ARP sender protocol addresses the l2-eth rules watch.
+LAYER_ARP_WATCHED = ("198.18.0.10", "198.18.0.11")
+
+LAYER_NAMES = ("l2-eth", "l3-ip", "l4-tcp", "l4-udp", "l7-http")
+
+#: Per-layer proto name used in the truth rows (mmt aliases: arp, ip, tcp, udp, http).
+LAYER_PROTOS = {
+    "l2-eth": "arp",
+    "l3-ip": "ip",
+    "l4-tcp": "tcp",
+    "l4-udp": "udp",
+    "l7-http": "http",
+}
+
+#: Rule ids each tool reports for a trigger of that layer: mmt property_id,
+#: Suricata/Snort sid, Zeek notice type. Tools that cannot express a layer are
+#: absent (l2-eth Snort 3, l4-udp mmt).
+LAYER_RULE_IDS = {
+    "l2-eth": {
+        "mmt-probe": ["9101"],
+        "suricata": ["sid:9100001", "9100001"],
+        "zeek": ["P5_L2_ARP_WATCHED_SENDER"],
+    },
+    "l3-ip": {
+        "mmt-probe": ["9102"],
+        "suricata": ["sid:9100002", "9100002"],
+        "snort3": ["sid:9100002", "9100002"],
+        "zeek": ["P5_L3_IPV4_TTL"],
+    },
+    "l4-tcp": {
+        "mmt-probe": ["9103"],
+        "suricata": ["sid:9100003", "9100003"],
+        "snort3": ["sid:9100003", "9100003"],
+        "zeek": ["P5_L4_TCP_SYN_PAYLOAD"],
+    },
+    "l4-udp": {
+        "suricata": ["sid:9100004", "9100004"],
+        "snort3": ["sid:9100004", "9100004"],
+        "zeek": ["P5_L4_UDP_PREFIX"],
+    },
+    "l7-http": {
+        "mmt-probe": ["9105"],
+        "suricata": ["sid:9100005", "9100005"],
+        "snort3": ["sid:9100005", "9100005"],
+        "zeek": ["P5_L7_HTTP_URI_TOKEN"],
+    },
+}
+
+LAYER_DESCRIPTIONS = {
+    "l2-eth": "ARP reply whose sender IP is in the watched set",
+    "l3-ip": f"IPv4 packet with TTL {LAYER_TRIGGER_TTL}",
+    "l4-tcp": "TCP SYN carrying payload",
+    "l4-udp": (
+        f"UDP datagram to port {LAYER_UDP_PORT} with payload prefix {LAYER_UDP_PREFIX.decode()!r}"
+    ),
+    "l7-http": f"HTTP/1.1 request whose URI contains {LAYER_HTTP_TOKEN!r}",
+}
+
+
+def _ipv4_header(src_ip: int, dst_ip: int, proto: int, ttl: int, l4: bytes) -> bytes:
+    """A 20-byte IPv4 header (no options) over ``l4``, with valid checksum."""
+    header = struct.pack(
+        ">BBHHHBBHII", 0x45, 0, 20 + len(l4), 0, 0x4000, ttl, proto, 0, src_ip, dst_ip
+    )
+    checksum = 0xFFFF - _fold(_sum16(header))
+    return header[:10] + struct.pack(">H", checksum) + header[12:]
+
+
+def _arp_frame(src_mac: bytes, dst_mac: bytes, spa: int, tpa: int) -> bytes:
+    """An Ethernet/ARP reply frame (op 2): ``spa`` is at ``src_mac``."""
+    body = (
+        struct.pack(">HHBBH", 1, 0x0800, 6, 4, 2)
+        + src_mac
+        + struct.pack(">I", spa)
+        + dst_mac
+        + struct.pack(">I", tpa)
+    )
+    return dst_mac + src_mac + b"\x08\x06" + body
+
+
+def _udp_frame(
+    src_mac: bytes,
+    dst_mac: bytes,
+    src_ip: int,
+    dst_ip: int,
+    sport: int,
+    dport: int,
+    payload: bytes,
+    ttl: int = 64,
+) -> bytes:
+    """An Ethernet/IPv4/UDP frame with valid checksums."""
+    udp_len = 8 + len(payload)
+    header = struct.pack(">HHHH", sport, dport, udp_len, 0)
+    pseudo = struct.pack(">IIBBH", src_ip, dst_ip, 0, 17, udp_len)
+    checksum = 0xFFFF - _fold(_sum16(pseudo) + _sum16(header) + _sum16(payload))
+    l4 = header[:6] + struct.pack(">H", checksum or 0xFFFF) + payload
+    ip = _ipv4_header(src_ip, dst_ip, 17, ttl, l4)
+    return dst_mac + src_mac + b"\x08\x00" + ip + l4
+
+
+def _tcp_frame(
+    src_mac: bytes,
+    dst_mac: bytes,
+    src_ip: int,
+    dst_ip: int,
+    sport: int,
+    dport: int,
+    seq: int,
+    ack: int,
+    flags: int,
+    payload: bytes = b"",
+    ttl: int = 64,
+) -> bytes:
+    """An Ethernet/IPv4/TCP frame (no options) with valid checksums."""
+    tcp = struct.pack(">HHIIBBHHH", sport, dport, seq, ack, 5 << 4, flags, 65535, 0, 0)
+    pseudo = struct.pack(">IIBBH", src_ip, dst_ip, 0, 6, 20 + len(payload))
+    checksum = 0xFFFF - _fold(_sum16(pseudo) + _sum16(tcp) + _sum16(payload))
+    l4 = tcp[:16] + struct.pack(">H", checksum or 0xFFFF) + tcp[18:] + payload
+    ip = _ipv4_header(src_ip, dst_ip, 6, ttl, l4)
+    return dst_mac + src_mac + b"\x08\x00" + ip + l4
+
+
+def _layers_draw(stream: _Stream) -> tuple[int, int, int, bytes, bytes]:
+    """A fresh 5-tuple (src/dst benchmark IPs, source port) and MAC pair."""
+    src_ip = 0xC6120000 | stream.uint(2)  # 198.18.0.0/16
+    dst_ip = 0xC6130000 | stream.uint(2)  # 198.19.0.0/16
+    sport = 49152 + (stream.uint(2) & 0x3FFF)
+    src_mac = b"\x02" + stream.take(5)
+    dst_mac = b"\x02" + stream.take(5)
+    return src_ip, dst_ip, sport, src_mac, dst_mac
+
+
+def _layers_arp_unit(
+    stream: _Stream, match: bool, index: int
+) -> tuple[list[bytes], dict[str, Any] | None]:
+    """One ARP reply. ``spa`` is a watched IP in match, a random benchmark IP
+    (never a watched one) in nomatch — the single trigger frame is at index 0."""
+    src_ip, dst_ip, _, src_mac, dst_mac = _layers_draw(stream)
+    if match:
+        spa = int(ipaddress.IPv4Address(LAYER_ARP_WATCHED[index % len(LAYER_ARP_WATCHED)]))
+    else:
+        watched = {int(ipaddress.IPv4Address(ip)) for ip in LAYER_ARP_WATCHED}
+        spa = src_ip
+        while spa in watched:
+            spa = 0xC6120000 | stream.uint(2)
+    frame = _arp_frame(src_mac, dst_mac, spa, dst_ip)
+    attack = (
+        {
+            "layer": "l2-eth",
+            "offset": 0,
+            "src": str(ipaddress.IPv4Address(spa)),
+            "dst": str(ipaddress.IPv4Address(dst_ip)),
+        }
+        if match
+        else None
+    )
+    return [frame], attack
+
+
+def _layers_ttl_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[str, Any] | None]:
+    """One IPv4/UDP datagram; TTL is the watched value in match, 64 in nomatch."""
+    src_ip, dst_ip, sport, src_mac, dst_mac = _layers_draw(stream)
+    ttl = LAYER_TRIGGER_TTL if match else 64
+    frame = _udp_frame(src_mac, dst_mac, src_ip, dst_ip, sport, DST_PORT, stream.take(32), ttl=ttl)
+    attack = (
+        {
+            "layer": "l3-ip",
+            "offset": 0,
+            "src": str(ipaddress.IPv4Address(src_ip)),
+            "dst": str(ipaddress.IPv4Address(dst_ip)),
+        }
+        if match
+        else None
+    )
+    return [frame], attack
+
+
+def _layers_tcp_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[str, Any] | None]:
+    """A complete handshake (SYN, SYN/ACK, ACK). In match the SYN carries
+    payload (frame 0 is the trigger); in nomatch it is empty."""
+    src_ip, dst_ip, sport, src_mac, dst_mac = _layers_draw(stream)
+    seq_c, seq_s = stream.uint(4), stream.uint(4)
+    syn_payload = stream.take(24) if match else b""
+    consumed = 1 + len(syn_payload)
+    frames = [
+        _tcp_frame(
+            src_mac, dst_mac, src_ip, dst_ip, sport, LAYER_TCP_DPORT, seq_c, 0, 0x02, syn_payload
+        ),
+        _tcp_frame(
+            dst_mac, src_mac, dst_ip, src_ip, LAYER_TCP_DPORT, sport, seq_s, seq_c + consumed, 0x12
+        ),
+        _tcp_frame(
+            src_mac,
+            dst_mac,
+            src_ip,
+            dst_ip,
+            sport,
+            LAYER_TCP_DPORT,
+            seq_c + consumed,
+            seq_s + 1,
+            0x10,
+        ),
+    ]
+    attack = (
+        {
+            "layer": "l4-tcp",
+            "offset": 0,
+            "src": str(ipaddress.IPv4Address(src_ip)),
+            "dst": str(ipaddress.IPv4Address(dst_ip)),
+        }
+        if match
+        else None
+    )
+    return frames, attack
+
+
+def _layers_udp_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[str, Any] | None]:
+    """One UDP datagram to the watched port; the payload starts with the fixed
+    prefix in match, with random bytes of the same length in nomatch."""
+    src_ip, dst_ip, sport, src_mac, dst_mac = _layers_draw(stream)
+    head = LAYER_UDP_PREFIX if match else stream.take(len(LAYER_UDP_PREFIX))
+    frame = _udp_frame(
+        src_mac, dst_mac, src_ip, dst_ip, sport, LAYER_UDP_PORT, head + stream.take(25)
+    )
+    attack = (
+        {
+            "layer": "l4-udp",
+            "offset": 0,
+            "src": str(ipaddress.IPv4Address(src_ip)),
+            "dst": str(ipaddress.IPv4Address(dst_ip)),
+        }
+        if match
+        else None
+    )
+    return [frame], attack
+
+
+def _layers_http_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[str, Any] | None]:
+    """A full HTTP/1.1 exchange: handshake, GET, 200 response, teardown. The
+    GET (frame 3) is the trigger when its URI carries the token; the nomatch
+    URI is the same length without it."""
+    src_ip, dst_ip, sport, src_mac, dst_mac = _layers_draw(stream)
+    seq_c, seq_s = stream.uint(4), stream.uint(4)
+    query = LAYER_HTTP_TOKEN if match else "r3sult00"  # same length, no token
+    request = f"GET /search?q={query}&p=1 HTTP/1.1\r\nHost: bench.local\r\n\r\n".encode()
+    response = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+
+    def c2s(seq: int, ack: int, flags: int, payload: bytes = b"") -> bytes:
+        return _tcp_frame(
+            src_mac, dst_mac, src_ip, dst_ip, sport, LAYER_HTTP_DPORT, seq, ack, flags, payload
+        )
+
+    def s2c(seq: int, ack: int, flags: int, payload: bytes = b"") -> bytes:
+        return _tcp_frame(
+            dst_mac, src_mac, dst_ip, src_ip, LAYER_HTTP_DPORT, sport, seq, ack, flags, payload
+        )
+
+    frames = [
+        c2s(seq_c, 0, 0x02),  # SYN
+        s2c(seq_s, seq_c + 1, 0x12),  # SYN/ACK
+        c2s(seq_c + 1, seq_s + 1, 0x10),  # ACK
+        c2s(seq_c + 1, seq_s + 1, 0x18, request),  # GET — the trigger frame
+        s2c(seq_s + 1, seq_c + 1 + len(request), 0x18, response),  # 200 OK
+        c2s(seq_c + 1 + len(request), seq_s + 1 + len(response), 0x11),  # FIN/ACK
+        s2c(seq_s + 1 + len(response), seq_c + 2 + len(request), 0x11),  # FIN/ACK
+        c2s(seq_c + 2 + len(request), seq_s + 2 + len(response), 0x10),  # ACK
+    ]
+    attack = (
+        {
+            "layer": "l7-http",
+            "offset": 3,
+            "src": str(ipaddress.IPv4Address(src_ip)),
+            "dst": str(ipaddress.IPv4Address(dst_ip)),
+        }
+        if match
+        else None
+    )
+    return frames, attack
+
+
+def _layers_units(
+    stream: _Stream, match: bool, per_layer: int
+) -> tuple[list[list[bytes]], list[dict[str, Any]]]:
+    """The trigger units, interleaved round-robin by layer. Each attack gets the
+    absolute index of its trigger frame inside the flattened frame list."""
+    units: list[tuple[list[bytes], dict[str, Any] | None]] = []
+    for i in range(per_layer):
+        units.append(_layers_arp_unit(stream, match, i))
+        units.append(_layers_ttl_unit(stream, match))
+        units.append(_layers_tcp_unit(stream, match))
+        units.append(_layers_udp_unit(stream, match))
+        units.append(_layers_http_unit(stream, match))
+    frames: list[list[bytes]] = []
+    attacks: list[dict[str, Any]] = []
+    index = 0
+    for unit_frames, attack in units:
+        if attack is not None:
+            attack["index"] = index + attack.pop("offset")
+            attacks.append(attack)
+        frames.append(unit_frames)
+        index += len(unit_frames)
+    return frames, attacks
+
+
+def _layers_min_packets(per_layer: int) -> int:
+    """Packets the trigger units alone need for ``per_layer`` triggers a layer:
+    ARP 1, TTL 1, TCP handshake 3, UDP 1, HTTP exchange 8."""
+    return per_layer * (1 + 1 + 3 + 1 + 8)
+
+
+def generate_layers(
+    seed: int, packets: int, flows: int, out: Path, *, match: bool
+) -> tuple[list[dict[str, Any]], int]:
+    """Write one ``c-layers`` variant to ``out``; return its attacks and the
+    per-layer trigger count.
+
+    ``match=True`` gives ``per_layer`` trigger units per layer (~1% of the
+    capture) and returns one attack per trigger; ``match=False`` writes the
+    same shape with zero triggers and returns an empty list. The remaining
+    packets are benign 198.18/198.19 UDP frames (TTL 64, discard port 9), so no
+    filler frame can ever satisfy a trigger. Raises :class:`ValueError` when
+    ``packets`` cannot hold the trigger units.
+    """
+    if seed < 0:
+        raise ValueError("the seed must be >= 0")
+    if flows < 1:
+        raise ValueError("the flow count must be >= 1")
+    per_layer = max(1, packets // 100)
+    if packets < _layers_min_packets(per_layer):
+        raise ValueError(
+            f"the packet count must be >= {_layers_min_packets(per_layer)} "
+            f"to hold {per_layer} trigger units per layer"
+        )
+    stream = _Stream(
+        f"mbench corpus gen v{LAYERS_GENERATOR_VERSION} {LAYERS_SET} {seed} "
+        f"{'match' if match else 'nomatch'}".encode()
+    )
+    units, attacks = _layers_units(stream, match, per_layer)
+    # Benign filler flows, drawn after the units so adding a unit never shifts
+    # existing filler bytes for the same seed.
+    filler_flows = [_layers_draw(stream) for _ in range(flows)]
+    flat = [frame for unit in units for frame in unit]
+    for i in range(len(flat), packets):
+        src_ip, dst_ip, sport, src_mac, dst_mac = filler_flows[i % flows]
+        flat.append(_udp_frame(src_mac, dst_mac, src_ip, dst_ip, sport, DST_PORT, stream.take(32)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(f".{out.name}.tmp")
+    try:
+        with open(tmp, "wb") as f:
+            writer = pcap.Writer(f)
+            for i, frame in enumerate(flat):
+                usec = i * GAP_USEC
+                writer.write(frame, BASE_TIME + usec // 1_000_000, usec % 1_000_000)
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return attacks, per_layer
+
+
+def _layers_truth(sha256: str, attacks: Sequence[dict[str, Any]], command: str) -> dict[str, Any]:
+    """The ground truth of a ``c-layers`` variant: one attack per trigger unit,
+    each carrying the per-tool rule ids expected to catch it (empty for
+    ``-nomatch``)."""
+    counts: dict[str, int] = {}
+    rows = []
+    for attack in attacks:
+        layer = attack["layer"]
+        counts[layer] = counts.get(layer, 0) + 1
+        at = BASE_TIME + attack["index"] * GAP_USEC / 1_000_000
+        rows.append(
+            {
+                "id": f"{layer}-{counts[layer]}",
+                "start": at,
+                "end": at,
+                "src": attack["src"],
+                "dst": attack["dst"],
+                "proto": LAYER_PROTOS[layer],
+                "category": "synthetic",
+                "description": LAYER_DESCRIPTIONS[layer],
+                "rule_ids": LAYER_RULE_IDS[layer],
+            }
+        )
+    return {
+        "schema_version": 1,
+        "pcap_sha256": sha256,
+        "source": f"synthetic: {command}",
+        "attacks": rows,
+    }
+
+
+def _layers_generator_params(
+    seed: int, packets: int, flows: int, variant: str, per_layer: int
+) -> dict[str, Any]:
+    """The ``generator`` block of a c-layers entry, with the exact per-layer
+    trigger counts the variant contains."""
+    return {
+        "kind": "layers",
+        "version": LAYERS_GENERATOR_VERSION,
+        "seed": seed,
+        "packets": packets,
+        "flows": flows,
+        "variant": variant,
+        "trigger_counts": {layer: per_layer if variant == "match" else 0 for layer in LAYER_NAMES},
+    }
+
+
+def gen_layers_entry(
+    manifest_path: Path,
+    seed: int,
+    packets: int,
+    flows: int,
+    label_prefix: str,
+    manifest: dict[str, Any],
+) -> list[tuple[dict[str, Any], str]]:
+    """Generate the ``<prefix>-match`` and ``<prefix>-nomatch`` captures and
+    upsert both into the manifest.
+
+    Same contract as :func:`gen_entry`: a label already used by a
+    non-generated entry is refused before any byte is written, an unchanged
+    entry with a matching file and current truth is skipped, and the manifest
+    is validated before and after the write.
+    """
+    from mbench import validate
+
+    command = (
+        f"mbench corpus gen {LAYERS_SET} --seed {seed} --packets {packets} --flows {flows}"
+        + (f" --label {label_prefix}" if label_prefix != LAYERS_SET else "")
+    )
+    labels = [f"{label_prefix}-match", f"{label_prefix}-nomatch"]
+    for label in labels:
+        if not LABEL_RE.fullmatch(label):
+            raise ValueError(f"{label!r}: labels must match {LABEL_RE.pattern}")
+        existing = find_entry(manifest, label)
+        if existing is not None and existing.get("generator") is None:
+            raise ValueError(
+                f"{label}: the manifest uses this label for an entry that was not generated"
+            )
+    per_layer = max(1, packets // 100)
+    if packets < _layers_min_packets(per_layer):
+        raise ValueError(
+            f"the packet count must be >= {_layers_min_packets(per_layer)} "
+            f"to hold {per_layer} trigger units per layer"
+        )
+
+    description = (
+        "synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; "
+        f"{{variant}} variant, {per_layer} trigger units per layer"
+    )
+    planned_entries = []
+    for label, variant in zip(labels, ("match", "nomatch"), strict=True):
+        planned_entries.append(
+            ordered(
+                {
+                    "label": label,
+                    "path": f"{DATA_DIR}/{label}.pcap",
+                    "sha256": "0" * 64,
+                    "size_bytes": 24,
+                    "packets": packets,
+                    "avg_packet_bytes": 0.0,
+                    "source": f"synthetic: {command}",
+                    "licence": GENERATED_LICENCE,
+                    "ground_truth": f"{DATA_DIR}/{label}.truth.json",
+                    "local_only": False,
+                    "description": description.format(variant=variant),
+                    "generator": _layers_generator_params(seed, packets, flows, variant, per_layer),
+                }
+            )
+        )
+    simulated = {**manifest, "entries": [*manifest.get("entries", [])]}
+    for planned in planned_entries:
+        upsert(simulated, planned)
+    problems = validate.manifest_errors(simulated)
+    if problems:
+        raise ManifestError(
+            f"{manifest_path}: refusing to write an INVALID manifest ({len(problems)} problems)",
+            problems,
+        )
+
+    results: list[tuple[dict[str, Any], str]] = []
+    for label, variant in zip(labels, ("match", "nomatch"), strict=True):
+        match = variant == "match"
+        out = manifest_path.parent / DATA_DIR / f"{label}.pcap"
+        truth_path = manifest_path.parent / DATA_DIR / f"{label}.truth.json"
+        provenance: dict[str, Any] = {
+            "source": f"synthetic: {command}",
+            "licence": GENERATED_LICENCE,
+            "ground_truth": f"{DATA_DIR}/{label}.truth.json",
+            "local_only": False,
+            "description": description.format(variant=variant),
+            "generator": _layers_generator_params(seed, packets, flows, variant, per_layer),
+        }
+        existing = find_entry(manifest, label)
+        if out.is_file():
+            try:
+                candidate = entry_from_file(manifest_path, out, label=label, **provenance)
+            except (OSError, pcap.CaptureError):
+                candidate = None
+            if (
+                candidate is not None
+                and existing == candidate
+                and _truth_is_current(manifest_path, candidate)
+            ):
+                results.append((candidate, "unchanged"))
+                continue
+        attacks, _ = generate_layers(seed, packets, flows, out, match=match)
+        entry = entry_from_file(manifest_path, out, label=label, **provenance)
+        _write_truth(truth_path, _layers_truth(entry["sha256"], attacks, command))
+        upsert(manifest, entry)
+        results.append((entry, "generated"))
+    checked_save(manifest_path, manifest)
+    return results
+
+
 # --- the manifest ------------------------------------------------------------
 
 
