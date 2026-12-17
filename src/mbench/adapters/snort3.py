@@ -468,15 +468,20 @@ def _count(group: Mapping[str, str], name: str) -> int | None:
         return None
 
 
-def _alert(record: Mapping[str, Json]) -> Alert | None:
+def _alert(
+    record: Mapping[str, Json], rule_protos: Mapping[str, Sequence[str]] | None = None
+) -> Alert | None:
     """One ``alert_json`` record as an :class:`Alert`; ``None`` when unusable.
 
     ``seconds`` is the packet's epoch second and ``timestamp`` carries its
     microseconds in the ``.%06u`` tail — combined they are the pcap's own
     timestamp (no year guesswork). ``rule`` is ``"gid:sid:rev"`` as the
     tool's rule id; ``category`` the rule's ``class`` field ("none" when
-    the rule names none). ``proto`` is Snort's packet type; ``src``/``dst``
-    the plain addresses (an alert without both cannot normalise).
+    the rule names none). ``proto`` is the rule's protocol — the
+    ``rule_protos`` entry for ``rule`` (``prepare``/``rule_inventory``
+    seed it), most specific last — falling back to Snort's packet type
+    when the rule is not in the inventory. ``src``/``dst`` are the plain
+    addresses (an alert without both cannot normalise).
     """
     try:
         seconds = int(str(record["seconds"]))
@@ -492,6 +497,9 @@ def _alert(record: Mapping[str, Json]) -> Alert | None:
         return None
     if not isinstance(proto, str):
         return None
+    protos = (rule_protos or {}).get(rule)
+    if protos:
+        proto = protos[-1]
     try:
         return Alert(
             ts=seconds + usec / 1e6,
@@ -511,7 +519,7 @@ def _alert(record: Mapping[str, Json]) -> Alert | None:
 #: ``rev``, ``msg``, ``classtype``, ``priority``; the header's first word is
 #: the protocol (``alert tcp any any -> any any (...)``).
 _RULE_HEAD = re.compile(r"^\s*(?:alert|drop|block|reject|pass|log|sdrop)\s+(\S+)", re.I)
-_RULE_OPT = re.compile(r"^\s*(gid|sid|rev|msg|classtype|priority)\s*:\s*")
+_RULE_OPT = re.compile(r"^\s*(gid|sid|rev|msg|classtype|priority|service)\s*:\s*")
 _RULE_STATEFUL = re.compile(r"\b(flowbits|flowint|flowage|detection_filter)\s*:")
 _RULE_TEMPORAL = re.compile(r"\bdetection_filter\s*:[^)]*\bseconds\s+(\d+)")
 _RULE_INCLUDE = re.compile(r"^\s*include\b\s*(\S+)")
@@ -612,6 +620,9 @@ def _rule_inventory(ruleset: Ruleset) -> list[RuleInfo]:
             else:
                 rule_class, delay_max = "single", 0.0
             layer, protos = protos_of.get(proto, ("L4", (proto,)))
+            for service in options.get("service", "").replace(",", " ").split():
+                if service.lower() not in protos:
+                    protos = (*protos, service.lower())
             rules.append(
                 RuleInfo(
                     id=rule_id,
@@ -785,6 +796,8 @@ class Snort3Adapter(Adapter):
         self._run: _Run | None = None
         self._stock_lua: dict[str, str] | None = None
         self._versions: dict[str, str] | sut.Marker | None = None
+        #: rule id → the rule's protocols, for the alerts' ``proto``.
+        self._rule_protos: dict[str, tuple[str, ...]] = {}
 
     # -- construction helpers --------------------------------------------------
 
@@ -877,6 +890,9 @@ class Snort3Adapter(Adapter):
         rules_dir = workdir / RULES_DIR
         rules_dir.mkdir(exist_ok=True)
         staged = self._stage_rules(ruleset, rules_dir)
+        # ``alerts()`` names the rule's protocol — seed the map now; a later
+        # ``rule_inventory`` refreshes it.
+        self.rule_inventory(ruleset)
         if not staged and not ruleset.allow_empty:
             raise FileNotFoundError(
                 f"ruleset {ruleset.id}: no .rules file found under {ruleset.path}"
@@ -1233,7 +1249,7 @@ class Snort3Adapter(Adapter):
                 continue
             if not isinstance(record, Mapping):
                 continue
-            alert = _alert(record)
+            alert = _alert(record, self._rule_protos)
             if alert is not None:
                 out.append(alert)
         return out
@@ -1245,9 +1261,13 @@ class Snort3Adapter(Adapter):
 
         A snort rule set is text — the inventory needs no container, only
         the staged files' contents (``gid:sid:rev``, ``classtype``, the
-        header protocol, and the state mechanisms for ``rule_class``).
+        header protocol and ``service``, and the state mechanisms for
+        ``rule_class``). Also refreshes ``_rule_protos`` — ``alerts()``
+        names the rule's protocol, not the packet's.
         """
-        return _rule_inventory(ruleset)
+        rules = _rule_inventory(ruleset)
+        self._rule_protos.update({r.id: r.protocols for r in rules})
+        return rules
 
     # -- the tools record ---------------------------------------------------------
 

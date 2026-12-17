@@ -187,7 +187,8 @@ def test_suricata_snort_sids_match_the_rule_ids() -> None:
             if ids is None:
                 continue
             cell = (P5 / layer / fname).read_text()
-            sid = re.sub(r"^sid:", "", ids[0])
+            # Spellings differ: suricata "sid:<n>", snort3 "gid:sid:rev".
+            sid = ids[0].split(":")[1]
             assert f"sid:{sid};" in cell, f"{layer}/{tool} missing sid:{sid}"
 
 
@@ -207,7 +208,9 @@ def test_zeek_notice_names_match_the_rule_ids() -> None:
     for layer in corpus.LAYER_NAMES:
         zeek = _expressible(layer, "zeek")
         notice = corpus.LAYER_RULE_IDS[layer]["zeek"][0]
-        assert notice in zeek, f"{layer}: zeek script missing {notice}"
+        # The notice's full name is module-qualified; the script declares the
+        # bare enum member inside its ``module`` block.
+        assert notice.split("::")[-1] in zeek, f"{layer}: zeek script missing {notice}"
 
 
 # --- the corpus's two HTTP ports ----------------------------------------------

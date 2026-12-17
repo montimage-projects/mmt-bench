@@ -425,36 +425,37 @@ LAYER_PROTOS = {
     "l7-http": "http",
 }
 
-#: Rule ids each tool reports for a trigger of that layer: mmt property_id,
-#: Suricata/Snort sid, Zeek notice type. Tools that cannot express a layer are
-#: absent (l2-eth Suricata and Snort 3, l4-udp mmt).
+#: Rule ids each tool reports for a trigger of that layer, in the spelling
+#: the tool itself emits: mmt property_id, Suricata ``sid:<n>``, Snort 3
+#: ``gid:sid:rev``, Zeek the module-qualified ``Notice::Type``. Tools that
+#: cannot express a layer are absent (l2-eth Suricata and Snort 3, l4-udp mmt).
 LAYER_RULE_IDS = {
     "l2-eth": {
         "mmt-probe": ["9101"],
-        "zeek": ["P5_L2_ARP_WATCHED_SENDER"],
+        "zeek": ["P5Layers::P5_L2_ARP_WATCHED_SENDER"],
     },
     "l3-ip": {
         "mmt-probe": ["9102"],
         "suricata": ["sid:9100002", "9100002"],
-        "snort3": ["sid:9100002", "9100002"],
-        "zeek": ["P5_L3_IPV4_TTL"],
+        "snort3": ["1:9100002:1"],
+        "zeek": ["P5Layers::P5_L3_IPV4_TTL"],
     },
     "l4-tcp": {
         "mmt-probe": ["9103"],
         "suricata": ["sid:9100003", "9100003"],
-        "snort3": ["sid:9100003", "9100003"],
-        "zeek": ["P5_L4_TCP_SYN_PAYLOAD"],
+        "snort3": ["1:9100003:1"],
+        "zeek": ["P5Layers::P5_L4_TCP_SYN_PAYLOAD"],
     },
     "l4-udp": {
         "suricata": ["sid:9100004", "9100004"],
-        "snort3": ["sid:9100004", "9100004"],
-        "zeek": ["P5_L4_UDP_PREFIX"],
+        "snort3": ["1:9100004:1"],
+        "zeek": ["P5Layers::P5_L4_UDP_PREFIX"],
     },
     "l7-http": {
         "mmt-probe": ["9105"],
         "suricata": ["sid:9100005", "9100005"],
-        "snort3": ["sid:9100005", "9100005"],
-        "zeek": ["P5_L7_HTTP_URI_TOKEN"],
+        "snort3": ["1:9100005:1"],
+        "zeek": ["P5Layers::P5_L7_HTTP_URI_TOKEN"],
     },
 }
 

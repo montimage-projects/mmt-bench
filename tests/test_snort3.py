@@ -599,6 +599,44 @@ def test_alerts_normalise_the_alert_json_records(tmp_path: Path) -> None:
     assert alerts[3].ts == pytest.approx(1767225600.000003)
 
 
+def test_alerts_proto_is_the_rules_protocol_not_the_packets(tmp_path: Path) -> None:
+    """An `alert tcp ... service:http` rule's alerts report ``http`` — the
+    protocol the rule operates on (#89's truth gate keys on it), even when
+    the packet's own proto field says TCP."""
+    rules = tmp_path / "set"
+    rules.mkdir(parents=True, exist_ok=True)
+    (rules / "web.rules").write_text(
+        'alert tcp any any -> any any (msg:"web"; service:http; http_uri; sid:9100005;)\n',
+        encoding="utf-8",
+    )
+    adapter = Snort3Adapter(f"img@example.test/snort3@{DIGEST}", docker=RecordingDocker())
+    workdir = tmp_path / "work"
+    adapter.prepare(Ruleset("web", rules), "recommended", workdir)
+    _run(adapter, workdir, tmp_path)
+    (workdir / "alert_json.txt").write_text(
+        '{"seconds":1,"timestamp":"1/1-0:0:0.500000","rule":"1:9100005:1","class":"x",'
+        '"src_addr":"1.2.3.4","dst_addr":"5.6.7.8","proto":"TCP"}\n'
+        # a sid no inventory knows keeps the packet's proto
+        '{"seconds":1,"timestamp":"1/1-0:0:0.500000","rule":"9:9:1","class":"x",'
+        '"src_addr":"1.2.3.4","dst_addr":"5.6.7.8","proto":"ICMP"}\n',
+        encoding="utf-8",
+    )
+    alerts = adapter.alerts()
+    assert [a.proto for a in alerts] == ["http", "icmp"]
+
+
+def test_the_inventory_reads_the_service_option(tmp_path: Path) -> None:
+    adapter, _, _ = _prepared(tmp_path)
+    rules = tmp_path / "svc"
+    rules.mkdir(exist_ok=True)
+    (rules / "web.rules").write_text(
+        'alert tcp any any -> any any (msg:"web"; service:http; sid:1;)\n',
+        encoding="utf-8",
+    )
+    (rule,) = adapter.rule_inventory(Ruleset("svc", rules))
+    assert rule.protocols == ("tcp", "http")
+
+
 def test_a_missing_alert_file_is_no_alerts(tmp_path: Path) -> None:
     adapter, _, workdir = _prepared(tmp_path)
     _run(adapter, workdir, tmp_path)
