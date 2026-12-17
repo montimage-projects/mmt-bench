@@ -571,6 +571,8 @@ def _pass_record(
         record["perf"] = outcome.perf
     if outcome.background is not None:
         record["background"] = outcome.background
+    if outcome.resources is not None:
+        record["resources"] = outcome.resources
     if outcome.status != "ok":
         record["detail"] = outcome.detail
         return record

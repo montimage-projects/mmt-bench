@@ -628,3 +628,254 @@ def test_an_old_record_without_fencing_renders_unmarked() -> None:
     host["noise"].pop("fencing", None)
     run = _run("f.json", [1.0], cell_overrides={"cpuset": "5-9"})
     assert "(fenced)" not in render.render({}, host, [run])
+
+
+# --- the P5 layer section (#89) -----------------------------------------------
+
+
+def _layer_pass(
+    mpps: float,
+    *,
+    apa: dict[str, int] | None = None,
+    fp: int = 0,
+    alerts: int = 0,
+    cpu_s: float | None = 1.5,
+    rss: int | None = 32 * 1024 * 1024,
+    n: int = 1,
+) -> dict[str, Any]:
+    """An ok measured pass of a layer cell: detection over the c-layers truth
+    (``apa`` = alerts_per_attack), plus the pass's resources."""
+    wall = 2.0
+    p: dict[str, Any] = {
+        "kind": "measured",
+        "n": n,
+        "status": "ok",
+        "wall_s": wall,
+        "returncode": 0,
+        "packets": int(mpps * wall * 1e6),
+        "bytes": int(mpps * wall * 1e6 * 64),
+        "drops": 0,
+        "gbps": mpps * 64 * 8 / 1000,
+        "mpps": mpps,
+        "alerts": alerts,
+    }
+    if apa is not None:
+        matched = sum(1 for v in apa.values() if v)
+        p["detection"] = {
+            "tp": matched,
+            "fn": len(apa) - matched,
+            "fp": fp,
+            "alerts": sum(apa.values()) + fp,
+            "matched_alerts": sum(apa.values()),
+            "detection_rate": matched / len(apa) if apa else None,
+            "precision": 1.0 if not fp else 0.5,
+            "alerts_per_attack": dict(apa),
+        }
+    if cpu_s is not None or rss is not None:
+        p["resources"] = {
+            "source": "cgroup",
+            "window_s": wall - 0.1,
+            "cpu_s": cpu_s,
+            "cpu_basis": "cpu.stat" if cpu_s is not None else None,
+            "peak_rss_bytes": rss,
+            "rss_basis": "memory.peak" if rss is not None else None,
+        }
+    return p
+
+
+def _layer_run(
+    name: str,
+    tool: str,
+    ruleset: dict[str, Any],
+    corpus: str,
+    passes: list[dict[str, Any]],
+    *,
+    profile: str = "recommended",
+    status: str = "ok",
+) -> render.RunFile:
+    host = replay()
+    host["sut_hash"] = HASH_A
+    cell = {
+        "index": 0,
+        "tool": tool,
+        "ruleset": ruleset,
+        "config_profile": profile,
+        "corpus": {"label": corpus, "sha256": "ab"},
+        "threads": 1,
+        "cpuset": "4",
+        "core_type": "x925",
+    }
+    record: dict[str, Any] = {
+        "schema_version": 1,
+        "batch": "b",
+        "campaign": {"name": "p5-layers", "question": "what does a layer cost?"},
+        "cell": cell,
+        "status": status,
+        "problems": [],
+        "passes": passes,
+        "sut": host,
+    }
+    return render.RunFile(name, record)
+
+
+MATCH = "c-layers-match"
+L3 = {"l2-eth-1": 0, "l3-ip-1": 0, "l3-ip-2": 0, "l4-tcp-1": 0, "l7-http-1": 0}
+
+
+def _match(**seen: int) -> dict[str, int]:
+    return {**L3, **seen}
+
+
+def _layer_row(md: str, run_name: str) -> str:
+    """The `Layer rules` section's row for ``run_name`` (the results table's
+    row carries the name too — the section's half is what is checked)."""
+    section = md.split("## Layer rules", 1)[-1]
+    return next(line for line in section.splitlines() if f"`{run_name}`" in line)
+
+
+def test_the_layer_section_shows_rates_resources_counts_and_the_delta() -> None:
+    none = _layer_run(
+        "none.json",
+        "mmt-probe",
+        {"id": "p5-mmt-none", "none": "none"},
+        MATCH,
+        [_layer_pass(2.0, apa=_match(), alerts=0), _layer_pass(2.0, apa=_match(), n=2)],
+    )
+    layer = _layer_run(
+        "layer.json",
+        "mmt-probe",
+        {"id": "p5-mmt-l3-ip", "layer": "l3-ip", "baseline": "p5-mmt-none"},
+        MATCH,
+        [_layer_pass(1.6, apa=_match(**{"l3-ip-1": 1, "l3-ip-2": 1}), alerts=2)],
+    )
+    md = render.render({}, replay(), [none, layer])
+    assert "## Layer rules" in md and f"### {MATCH}" in md
+    row = _layer_row(md, "layer.json")
+    # mpps 1.6 and gbps 0.8192 shown, cpu 1.5/2.0 = 0.75 cores, 32 MiB,
+    # the layer's 2 attacks detected, delta 2.0 - 1.6 = +0.4 (+20 %)
+    assert "| 1.6 | 0.8192 | 0.75 | 32 MiB | 2 | 0 | 0 | +0.4 | +20.0% |" in row
+    none_row = _layer_row(md, "none.json")
+    assert "| none (none) |" in none_row and "| — | — | `none.json` |" in none_row
+
+
+def test_a_layer_cell_missing_its_truth_is_flagged() -> None:
+    none = _layer_run(
+        "none.json",
+        "mmt-probe",
+        {"id": "p5-mmt-none", "none": "none"},
+        MATCH,
+        [_layer_pass(2.0, apa=_match())],
+    )
+    layer = _layer_run(
+        "layer.json",
+        "mmt-probe",
+        {"id": "p5-mmt-l3-ip", "layer": "l3-ip", "baseline": "p5-mmt-none"},
+        MATCH,
+        [_layer_pass(1.6, apa=_match(**{"l3-ip-1": 1}), alerts=1)],
+    )
+    md = render.render({}, replay(), [none, layer])
+    row = _layer_row(md, "layer.json")
+    # one of the layer's two attacks undetected: the rates do not count
+    assert "| ⚠ | ⚠ |" in row and "| 1 | 1 | 0 | ⚠ | ⚠ |" in row
+
+
+def test_a_layer_cell_with_a_false_positive_is_flagged() -> None:
+    layer = _layer_run(
+        "layer.json",
+        "mmt-probe",
+        {"id": "p5-mmt-l3-ip", "layer": "l3-ip", "baseline": "p5-mmt-none"},
+        MATCH,
+        [_layer_pass(1.6, apa=_match(**{"l3-ip-1": 1, "l3-ip-2": 1}), fp=2, alerts=4)],
+    )
+    md = render.render({}, replay(), [layer])
+    row = _layer_row(md, "layer.json")
+    assert "| 2 | 0 | 2 | ⚠ | ⚠ |" in row
+
+
+def test_a_stray_match_outside_the_layer_counts_as_a_false_positive() -> None:
+    # the rule fired on another layer's attack too: TP covers the layer's
+    # own, the stray match joins FP, and the cell is flagged
+    layer = _layer_run(
+        "layer.json",
+        "mmt-probe",
+        {"id": "p5-mmt-l3-ip", "layer": "l3-ip", "baseline": "p5-mmt-none"},
+        MATCH,
+        [
+            _layer_pass(
+                1.6,
+                apa=_match(**{"l3-ip-1": 1, "l3-ip-2": 1, "l4-tcp-1": 1}),
+                alerts=3,
+            )
+        ],
+    )
+    md = render.render({}, replay(), [layer])
+    row = _layer_row(md, "layer.json")
+    assert "| 2 | 0 | 1 | ⚠ | ⚠ |" in row
+
+
+def test_a_none_cell_that_alerted_is_flagged() -> None:
+    none = _layer_run(
+        "none.json",
+        "suricata",
+        {"id": "p5-suricata-none", "none": "none"},
+        MATCH,
+        [_layer_pass(2.0, apa=_match(**{"l4-tcp-1": 1}), alerts=1)],
+    )
+    md = render.render({}, replay(), [none])
+    row = _layer_row(md, "none.json")
+    assert "| ⚠ | ⚠ |" in row
+
+
+def test_a_layer_cell_on_a_truth_less_corpus_is_not_gated() -> None:
+    layer = _layer_run(
+        "layer.json",
+        "zeek",
+        {"id": "p5-zeek-l7-http", "layer": "l7-http", "baseline": "p5-zeek-none"},
+        "c-l7",
+        [_layer_pass(3.0, apa=None, alerts=0)],
+    )
+    md = render.render({}, replay(), [layer])
+    row = _layer_row(md, "layer.json")
+    assert "| 3 | 1.536 |" in row and "| — | — | — |" in row  # no truth: counts all —
+
+
+def test_a_missing_baseline_shows_no_delta() -> None:
+    layer = _layer_run(
+        "layer.json",
+        "zeek",
+        {"id": "p5-zeek-l3-ip", "layer": "l3-ip", "baseline": "p5-zeek-none"},
+        MATCH,
+        [_layer_pass(1.6, apa=_match(**{"l3-ip-1": 1, "l3-ip-2": 1}), alerts=2)],
+    )
+    md = render.render({}, replay(), [layer])
+    row = _layer_row(md, "layer.json")
+    assert "| 2 | 0 | 0 | — | — |" in row
+
+
+def test_not_expressible_cells_are_listed_once_and_not_in_the_results() -> None:
+    ne = _layer_run(
+        "ne.json",
+        "suricata",
+        {"id": "p5-suricata-l2-eth", "not_expressible": True, "layer": "l2-eth"},
+        MATCH,
+        [],
+        status="not-expressible",
+    )
+    layer = _layer_run(
+        "layer.json",
+        "suricata",
+        {"id": "p5-suricata-l3-ip", "layer": "l3-ip", "baseline": "p5-suricata-none"},
+        MATCH,
+        [_layer_pass(1.6, apa=_match(**{"l3-ip-1": 1, "l3-ip-2": 1}), alerts=2)],
+    )
+    md = render.render({}, replay(), [ne, layer])
+    assert md.count("*not-expressible*") == 1
+    # the NE record is a row of the layer section, not a 0/0 results row
+    results, _, layers = md.partition("## Layer rules")
+    assert "ne.json" not in results and "ne.json" not in layers  # only its id
+    assert "`p5-suricata-l2-eth`" in layers
+
+
+def test_a_campaign_without_layer_runs_has_no_section() -> None:
+    md = render.render({}, replay(), [_run("r1.json", [1.0])])
+    assert "## Layer rules" not in md

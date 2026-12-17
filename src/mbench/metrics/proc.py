@@ -111,11 +111,18 @@ class StatSnap:
 
 @dataclass(frozen=True)
 class TaskSnap:
-    """The tool's tasks at one instant, plus the cgroup's usage when readable."""
+    """The tool's tasks at one instant, plus the cgroup's usage when readable.
+
+    ``peak_rss`` is the cgroup's ``memory.peak`` — its lifetime high-water
+    mark, so the last readable sample before teardown is the pass's peak —
+    or the process's ``VmHWM`` for a bare-process handle; ``None`` when the
+    file was not there.
+    """
 
     at: float
     tasks: dict[int, TaskJiffies]  # tid -> counters
     usage_usec: int | None
+    peak_rss: int | None = None
 
 
 @dataclass
@@ -211,6 +218,21 @@ def parse_keyval(text: str) -> dict[str, int]:
     return out
 
 
+def _vmhwm(status_path: Path) -> int | None:
+    """A process's peak RSS in bytes, from ``/proc/<pid>/status`` ``VmHWM``."""
+    text = _read(status_path)
+    if text is None:
+        return None
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if key.strip() == "VmHWM":
+            parts = value.split()
+            if parts and parts[0].isdigit():
+                # VmHWM is printed in kB (KiB)
+                return int(parts[0]) * 1024
+    return None
+
+
 def _task_dir_stats(proc: Path, tgids: Sequence[int]) -> dict[int, TaskJiffies]:
     """``/proc/<tgid>/task/<tid>/stat`` for every task of ``tgids``.
 
@@ -232,6 +254,30 @@ def _task_dir_stats(proc: Path, tgids: Sequence[int]) -> dict[int, TaskJiffies]:
             except (ValueError, IndexError):
                 continue
     return tasks
+
+
+def _attribute_ticks(snaps: Sequence[TaskSnap]) -> dict[int, float]:
+    """The tool's ticks per cpu over the samples.
+
+    Each task's tick delta between two consecutive samples goes to the cpu
+    the later sample saw it on; a first-seen task brings its cumulative
+    ticks (they were all burned inside the window — the task was born with
+    the pass). A tid whose ``starttime`` changed is a new task (pid reuse):
+    its cumulative ticks are a fresh count, not a delta.
+    """
+    attributed: dict[int, float] = {}
+    seen: dict[int, int] = {}  # tid -> starttime of the sighting
+    prev: dict[int, int] = {}  # tid -> ticks at the previous sample
+    for snap in snaps:
+        for tid, task in snap.tasks.items():
+            if seen.get(tid) == task.starttime:
+                delta = max(task.ticks - prev[tid], 0)
+            else:
+                delta = task.ticks
+            seen[tid], prev[tid] = task.starttime, task.ticks
+            if delta and task.cpu >= 0:
+                attributed[task.cpu] = attributed.get(task.cpu, 0.0) + delta
+    return attributed
 
 
 class Probe:
@@ -288,11 +334,17 @@ class Probe:
                 tgids = []
             stat_text = _read(cdir / "cpu.stat")
             usage = parse_keyval(stat_text).get("usage_usec") if stat_text else None
+            peak_text = _read(cdir / "memory.peak")
+            try:
+                peak = int(peak_text.strip()) if peak_text else None
+            except ValueError:
+                peak = None
         elif pid is not None:
             tgids, usage = [pid], None
+            peak = _vmhwm(self._proc / str(pid) / "status")
         else:
             return None
-        return TaskSnap(self._clock(), _task_dir_stats(self._proc, tgids), usage)
+        return TaskSnap(self._clock(), _task_dir_stats(self._proc, tgids), usage, peak)
 
     def _poll(self, watch: Watch, cgroup: CgroupSource | None, pid: int | None) -> None:
         """Sample until stopped; the last good sample is the pass's "after"."""
@@ -395,22 +447,7 @@ class Probe:
             else:
                 busy[cpu], total[cpu] = d_busy, d_total
 
-        # The tool's cpu per core: each task's tick delta between two
-        # consecutive samples is attributed to the cpu the later sample saw
-        # it on; a first-seen task brings its cumulative ticks (they were
-        # all burned inside the window — the task was born with the pass).
-        attributed: dict[int, float] = {}
-        seen: dict[int, int] = {}  # tid -> starttime of the sighting
-        prev: dict[int, int] = {}  # tid -> ticks at the previous sample
-        for snap in snaps:
-            for tid, task in snap.tasks.items():
-                if seen.get(tid) == task.starttime:
-                    delta = max(task.ticks - prev[tid], 0)
-                else:
-                    delta = task.ticks
-                seen[tid], prev[tid] = task.starttime, task.ticks
-                if delta and task.cpu >= 0:
-                    attributed[task.cpu] = attributed.get(task.cpu, 0.0) + delta
+        attributed = _attribute_ticks(snaps)
         summed = sum(attributed.values())
         usage_usec = next((s.usage_usec for s in reversed(snaps) if s.usage_usec is not None), None)
         usage_ticks = usage_usec * self._hz / 1e6 if usage_usec is not None else None
@@ -500,3 +537,50 @@ class Probe:
         if warnings:
             record["warnings"] = warnings
         return record
+
+    def resources(self, watch: Watch | None) -> dict[str, Json]:
+        """The pass's ``resources`` field: the tool's cpu and peak RSS (#89).
+
+        The watcher's samples bound the pass: ``cpu_s`` is the cgroup's
+        ``cpu.stat`` ``usage_usec`` at the last sample — the container's
+        whole usage, its lifetime being the pass — or the task tick deltas
+        when ``cpu.stat`` was never read (a bare-process handle). ``peak_rss``
+        is the largest ``memory.peak``/``VmHWM`` seen — the high-water mark
+        itself, so one good sample suffices. Both are ``null`` when their
+        source was never readable, and the whole field is a marker when the
+        handle exposed no source or nothing was ever sampled — never a
+        fabricated zero.
+        """
+        if watch is None or not watch.source:
+            return sut.unavailable(
+                "not_supported",
+                "the run handle exposes no cgroup or pid: the tool's resources "
+                "cannot be attributed",
+            )
+        snaps = watch.snaps
+        if not snaps:
+            return sut.unavailable(
+                "error",
+                f"the tool's resources were never sampled: the run's {watch.source} "
+                "was unreadable through the pass",
+            )
+        usage_usec = next((s.usage_usec for s in reversed(snaps) if s.usage_usec is not None), None)
+        cpu_s: float | None
+        cpu_basis: str | None
+        if usage_usec is not None:
+            cpu_s, cpu_basis = usage_usec / 1e6, "cpu.stat"
+        elif any(snap.tasks for snap in snaps):
+            cpu_s, cpu_basis = sum(_attribute_ticks(snaps).values()) / self._hz, "task_cpu"
+        else:
+            cpu_s, cpu_basis = None, None
+        peaks = [s.peak_rss for s in snaps if s.peak_rss is not None]
+        return {
+            "source": watch.source,
+            "window_s": round(snaps[-1].at - snaps[0].at, 6),
+            "cpu_s": round(cpu_s, 6) if cpu_s is not None else None,
+            "cpu_basis": cpu_basis,
+            "peak_rss_bytes": max(peaks) if peaks else None,
+            "rss_basis": (
+                ("memory.peak" if watch.source == "cgroup" else "VmHWM") if peaks else None
+            ),
+        }

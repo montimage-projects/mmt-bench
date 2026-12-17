@@ -74,6 +74,7 @@ class Outcome:
     detail: str = ""  # why a non-ok pass failed
     perf: dict[str, object] | None = None  # the pass's perf stat record (#10)
     background: dict[str, object] | None = None  # per-core background load (#59)
+    resources: dict[str, object] | None = None  # the tool's cpu and peak RSS (#89)
     timing: dict[str, object] | None = None
     expected_packets: int | None = None
     unreported_packets: int | None = None  # the corpus's declared B2 gap
@@ -206,14 +207,16 @@ def run_pass(
         perf_probe.unavailable if perf_probe is not None else None
     )
     bg_record: dict[str, object] | None = None
+    res_record: dict[str, object] | None = None
     exited = False
 
     def _finish_bg() -> None:
         """Stop the task sampling and close the background window (once)."""
-        nonlocal watch, bg_record
+        nonlocal watch, bg_record, res_record
         if bg_probe is None or bg_record is not None:
             return
         assert stat_before is not None  # sampled when bg_probe is not None
+        res_record = bg_probe.resources(watch)
         bg_record = bg_probe.record(stat_before, watch, cpuset)
         watch = None
 
@@ -222,10 +225,12 @@ def run_pass(
         cgroup = getattr(handle, "cgroup", None) if (perf_probe or bg_probe) else None
         if perf_probe is not None:
             session = perf_probe.start(cpuset, cgroup)
-        if bg_probe is not None and cpuset:
+        if bg_probe is not None:
             # The container's cgroup appears a beat after docker run
             # returns — resolve it lazily so the watcher finds it as it
-            # comes up (#59).
+            # comes up (#59). The watch runs on unpinned cells too: the
+            # resources it samples (cpu, peak RSS) are wanted there even
+            # though background accounting is not applicable (#89).
             get_cgroup = (
                 (lambda: getattr(handle, "cgroup", None))
                 if isinstance(getattr(type(handle), "cgroup", None), property)
@@ -256,6 +261,7 @@ def run_pass(
             detail=detail,
             perf=perf_record,
             background=bg_record,
+            resources=res_record,
         )
     except BaseException as exc:
         detail = f"{type(exc).__name__}: {exc}"
@@ -270,7 +276,12 @@ def run_pass(
         _finish_bg()
         if isinstance(exc, Exception):
             return Outcome(
-                "error", clock() - start, detail=detail, perf=perf_record, background=bg_record
+                "error",
+                clock() - start,
+                detail=detail,
+                perf=perf_record,
+                background=bg_record,
+                resources=res_record,
             )
         raise
     finally:
@@ -299,6 +310,7 @@ def run_pass(
             detail=f"exit status {returncode}",
             perf=perf_record,
             background=bg_record,
+            resources=res_record,
         )
     try:
         counters = adapter.counters()
@@ -313,6 +325,7 @@ def run_pass(
             detail=f"outputs unreadable: {type(exc).__name__}: {exc}",
             perf=perf_record,
             background=bg_record,
+            resources=res_record,
         )
     timing, problem = _timing(counters, wall_s)
     problems = _integrity(counters, expected_packets, unreported_packets)
@@ -330,6 +343,7 @@ def run_pass(
         detail="; ".join(problems),
         perf=perf_record,
         background=bg_record,
+        resources=res_record,
         timing=timing,
         expected_packets=expected_packets,
         unreported_packets=unreported_packets,
