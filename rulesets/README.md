@@ -138,6 +138,25 @@ the `expect_rules` count, and `mbench run` refuses until `PROVENANCE.json`
 matches the image under test — so re-run the script after every rebuild
 (#66).
 
+## Zeek rule sets (#87)
+
+Zeek rules are committed `.zeek` scripts, not image extracts: a zeek
+ruleset's `rules` path holds the scripts the adapter stages into the run's
+`zeek-scripts/` and passes to `zeek` after the generated prelude. Their
+`provenance.from_image` is always `false` — there is nothing in the image
+to verify against — and `rule_files` does not apply (it names `.so`
+subsets, an mmt-probe concept).
+
+| id | rules | `security.enable` | what it measures |
+| --- | --- | --- | --- |
+| `zeek-syn-payload` | `rulesets/zeek-syn-payload/` | `true` | the smoke-test script: one `Mbench::Tcp_Syn_With_Payload` notice per TCP SYN carrying payload |
+| `zeek-r0` | `rulesets/empty/` | `false` | no detection scripts — the prelude-only baseline |
+
+A zeek rule's id is the `Notice::Type` the script declares (its module
+qualifier included), its protocols the event handlers it defines; an alert
+is a `notice.log` row with endpoints — a notice without endpoints is
+operational, not a detection.
+
 ## The P5 layer rules (`rulesets/p5-layers/`, #88)
 
 One detection trigger per network layer — l2-eth, l3-ip, l4-tcp, l4-udp,
@@ -145,14 +164,29 @@ l7-http — expressed in each of the four tools: `mmt.xml`, `suricata.rules`,
 `snort.rules` (Snort 3), `zeek.zeek`. `p5-layers/mapping.yaml` maps every
 layer's trigger to its per-tool file, or to `not-expressible` with the
 reason and its evidence when a tool's syntax cannot say it — a different
-trigger is never substituted. `mbench validate rulesets/p5-layers/mapping.yaml`
-checks the mapping and that every named rule file exists.
+trigger is never substituted (17/20 cells expressible: l2-eth is
+not-expressible for suricata *and* snort3, l4-udp for mmt-probe).
+`mbench validate rulesets/p5-layers/mapping.yaml` checks the mapping and
+that every named rule file exists.
+
+One not-expressible cell keeps its unusable rule text beside the mapping
+for a future pin: `l2-eth/suricata.rules.9x` (`alert arp` arrives with
+Suricata 9.0 — commit 232276a, ticket #8313; the pinned 8.0.9 rejects it),
+named `.9x` so nothing globbing `*.rules` stages it. The `l7-http` snort
+rule is port-agnostic (`service:http` + `http_uri`): it needs a profile
+that binds http_inspect to the http service — the shipped snort.lua (the
+adapter's `recommended` profile) does via `wizard = default_wizard` plus
+the `service = 'http'` binder entry; a minimal profile must keep both,
+port bindings alone covering only the ports they name.
 
 The trigger parameters live once in `src/mbench/corpus.py` (the `LAYER_*`
 constants); the `c-layers` corpus and these rules read the same values, and
-`tests/test_p5_layers.py` checks they stay in sync. `mbench corpus gen
-c-layers` writes the `-match`/`-nomatch` corpus pair each layer's rules are
-proved against.
+`tests/test_p5_layers.py` checks they stay in sync — and, when docker and
+the pinned images are present, loads every expressible rule file in its
+tool image (`snort -c snort.lua -R`, `suricata -T -S --init-errors-fatal`,
+`zeek -a`, `compile_rule`) so a rule that does not parse fails in CI.
+`mbench corpus gen c-layers` writes the `-match`/`-nomatch` corpus pair
+each layer's rules are proved against.
 
 The mmt rules compile to `.so` with the toolchain of the pinned probe
 image, extended by a scratch image that adds what `compile_rule` needs —

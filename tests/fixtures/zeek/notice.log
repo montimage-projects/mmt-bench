@@ -1,0 +1,13 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	notice
+#open	2026-12-17-09-47-20
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	fuid	file_mime_type	file_desc	proto	note	msg	sub	src	dst	p	n	peer_descr	actions	email_dest	suppress_for	remote_location.country_code	remote_location.region	remote_location.city	remote_location.latitude	remote_location.longitude
+#types	time	string	addr	port	addr	port	string	string	string	enum	enum	string	string	addr	addr	port	count	string	set[enum]	set[string]	interval	string	string	string	double	double
+1767225600.000000	CJKFoj4bpHEhTeaRoj	198.18.164.96	49156	198.19.209.20	6363	-	-	-	tcp	Mbench::Tcp_Syn_With_Payload	TCP SYN with 10 payload bytes	-	198.18.164.96	198.19.209.20	6363	-	-	Notice::ACTION_LOG	(empty)	3600.000000	-	-	-	-	-
+1767225600.000001	CRdT6w4PA64qWKmBk3	198.18.71.201	57190	198.19.8.175	6363	-	-	-	tcp	Mbench::Tcp_Syn_With_Payload	TCP SYN with 10 payload bytes	-	198.18.71.201	198.19.8.175	6363	-	-	Notice::ACTION_LOG	(empty)	3600.000000	-	-	-	-	-
+1767225600.000002	Cj5C653qaTXsxKtqD2	198.18.32.31	61709	198.19.143.77	6363	-	-	-	tcp	Mbench::Tcp_Syn_With_Payload	TCP SYN with 10 payload bytes	-	198.18.32.31	198.19.143.77	6363	-	-	Notice::ACTION_LOG	(empty)	3600.000000	-	-	-	-	-
+1767225600.000003	CJioLj2aEkGc9R3T0b	198.18.57.21	50083	198.19.44.91	6363	-	-	-	tcp	Mbench::Tcp_Syn_With_Payload	TCP SYN with 10 payload bytes	-	198.18.57.21	198.19.44.91	6363	-	-	Notice::ACTION_LOG	(empty)	3600.000000	-	-	-	-	-
+#close	2026-12-17-09-47-20

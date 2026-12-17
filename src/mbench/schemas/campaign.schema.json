@@ -74,7 +74,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Adapter names (mmt-probe; Suricata and Snort 3 come with P5)."
+      "description": "Adapter names (mmt-probe, suricata, zeek; Snort 3 comes with P5)."
     },
     "rulesets": {
       "type": "array",
@@ -127,7 +127,8 @@
       "items": {
         "enum": [
           "recommended",
-          "tuned"
+          "tuned",
+          "minimal"
         ]
       },
       "description": "Default: [recommended]. The fair-comparison rule wants both."

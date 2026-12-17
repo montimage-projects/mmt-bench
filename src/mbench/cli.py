@@ -14,7 +14,7 @@ import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -725,10 +725,26 @@ def _configure_run(p: argparse.ArgumentParser) -> None:
         "or a core selector like core:x925@1 (the campaign's own cpuset "
         "syntax, #75); one fenced window measures one core cluster",
     )
+    p.add_argument(
+        "--image",
+        action="append",
+        default=[],
+        metavar="TOOL=REF",
+        help="run TOOL's cells on image REF instead of its adapter's default "
+        "(repeatable, one per tool — e.g. mmt-probe=name@sha256:...); "
+        "recorded in the campaign meta and the run's tools record (#84)",
+    )
 
 
 def _run_run(ns: argparse.Namespace) -> int:
-    from mbench import matrix, provenance, runner
+    from mbench import adapters, matrix, provenance, runner
+    from mbench.adapters.base import InvalidValue
+
+    try:
+        overrides = adapters.parse_image_overrides(ns.image)
+    except InvalidValue as exc:
+        print(f"mbench run: --image: {exc}", file=sys.stderr)
+        return EXIT_USAGE
 
     try:
         campaign = matrix.load(ns.campaign, manifest_path=ns.manifest)
@@ -745,6 +761,17 @@ def _run_run(ns: argparse.Namespace) -> int:
         return EXIT_USAGE
 
     tools = {cell.tool for cell in campaign.cells}
+    unrun = set(overrides) - tools
+    if unrun:
+        # A --image for a tool no cell runs is a mistake, not a no-op —
+        # refusing keeps the recorded override honest.
+        print(
+            f"mbench run: --image: {', '.join(sorted(unrun))}: "
+            "the campaign runs no cell of that tool",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    campaign = replace(campaign, image_overrides=overrides or None)
     results_dir = ns.results
     if len(tools) > 1:
         # A tool-comparison report stays out of git until the licence and
@@ -756,7 +783,12 @@ def _run_run(ns: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     try:
-        outcome = runner.run_campaign(campaign, results_dir=results_dir, pin_harness=True)
+        outcome = runner.run_campaign(
+            campaign,
+            results_dir=results_dir,
+            pin_harness=True,
+            adapters=adapters.image_factories(overrides),
+        )
     except provenance.ProvenanceError as exc:
         # The run is refused: the staged rules do not come from the image
         # under test (#66). Nothing was paused, staged or started.
