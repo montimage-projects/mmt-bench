@@ -26,7 +26,8 @@ These rules apply to every campaign:
 - **The same pcaps**, identified by sha256.
 - **The same cores, pinned** (see [Pinning](#pinning)).
 - **Each tool at two configs**: its documented recommended config and a tuned
-  config. Both are recorded, config file included.
+  config. Both are recorded, config file included. A P5 tool may also run the
+  `minimal` profile — only the inspectors the bench needs (#85–#87).
 - **Rule sets matched by attack coverage**, never by rule count alone. The
   coverage-matched sets map the attacks mmt detects to the equivalent rules of
   each tool (`rulesets/mapping.yaml`).

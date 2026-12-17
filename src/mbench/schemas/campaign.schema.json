@@ -127,10 +127,11 @@
       "items": {
         "enum": [
           "recommended",
-          "tuned"
+          "tuned",
+          "minimal"
         ]
       },
-      "description": "Default: [recommended]. The fair-comparison rule wants both."
+      "description": "Default: [recommended]. The fair-comparison rule wants recommended+tuned; the P5 tools' minimal is the stripped-down config (#85/#86). Each adapter accepts the subset it supports."
     },
     "corpus": {
       "type": "array",

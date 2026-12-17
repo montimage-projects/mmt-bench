@@ -43,7 +43,10 @@ Json = Any
 PROTO_PATTERN = re.compile(r"^[a-z][a-z0-9_.+-]*$")
 
 #: The config profiles of the fair-comparison rule (docs/methodology.md).
-CONFIG_PROFILES = ("recommended", "tuned")
+#: ``recommended`` and ``tuned`` are the rule's pair; ``minimal`` is the
+#: P5 tools' stripped-down config (only the inspectors the bench needs,
+#: #85/#86) — an adapter accepts the subset it supports.
+CONFIG_PROFILES = ("recommended", "tuned", "minimal")
 
 #: An image digest, as the sut.json schema spells it.
 DIGEST_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
