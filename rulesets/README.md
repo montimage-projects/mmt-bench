@@ -137,3 +137,31 @@ sha256 (the `.so` files' digest lines — the `.xml` sources and
 the `expect_rules` count, and `mbench run` refuses until `PROVENANCE.json`
 matches the image under test — so re-run the script after every rebuild
 (#66).
+
+## The P5 layer rules (`rulesets/p5-layers/`, #88)
+
+One detection trigger per network layer — l2-eth, l3-ip, l4-tcp, l4-udp,
+l7-http — expressed in each of the four tools: `mmt.xml`, `suricata.rules`,
+`snort.rules` (Snort 3), `zeek.zeek`. `p5-layers/mapping.yaml` maps every
+layer's trigger to its per-tool file, or to `not-expressible` with the
+reason and its evidence when a tool's syntax cannot say it — a different
+trigger is never substituted. `mbench validate rulesets/p5-layers/mapping.yaml`
+checks the mapping and that every named rule file exists.
+
+The trigger parameters live once in `src/mbench/corpus.py` (the `LAYER_*`
+constants); the `c-layers` corpus and these rules read the same values, and
+`tests/test_p5_layers.py` checks they stay in sync. `mbench corpus gen
+c-layers` writes the `-match`/`-nomatch` corpus pair each layer's rules are
+proved against.
+
+The mmt rules compile to `.so` with the toolchain of the pinned probe
+image, extended by a scratch image that adds what `compile_rule` needs —
+gcc, libc6-dev and the include trees — at the same pins:
+
+```sh
+docker build -f tools/docker/rule-compile/Dockerfile \
+  --build-arg BASE=mmt-bench/mmt-probe:local -t mmt-bench/mmt-probe:f88 .
+tools/docker/rule-compile/compile-layer-rules.sh   # -> local/p5-layers/<layer>.so
+```
+
+`local/` is git-ignored like the extracted rules.

@@ -29,6 +29,18 @@ the mmt-security rule-13 trigger — each on its own 5-tuple, and writes
 `ground_truth` names it, so a campaign run scores `detection`. `mbench
 validate data/<label>.truth.json` checks the file.
 
+`gen c-layers` writes a pair, `data/<label>-match.pcap` and
+`data/<label>-nomatch.pcap`, for the P5 layer rules (#88,
+`rulesets/p5-layers/`): deterministic trigger units, ~1% of the packets per
+network layer — an ARP reply from a watched sender IP, an IPv4 packet with
+TTL 99, a TCP SYN carrying payload, a UDP datagram to a watched port with a
+fixed payload prefix, an HTTP/1.1 GET whose URI carries a fixed token — over
+benign filler that satisfies no trigger. TCP and HTTP units run complete
+handshakes. The `match` variant's truth names each
+trigger packet with the rule ids every tool reports for it; the `nomatch`
+variant's truth is empty. Both entries record the exact per-layer counts
+under `generator.trigger_counts`. `--data-in-syn` does not apply.
+
 `check` exits non-zero when a file's sha256 differs from its entry. A missing
 file is reported but not an error: captures are not committed, so any of them
 can be absent and regenerated or fetched again.
