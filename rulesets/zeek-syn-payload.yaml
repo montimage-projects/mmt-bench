@@ -1,0 +1,15 @@
+# The zeek smoke ruleset (#87): the committed test script — one
+# Tcp_Syn_With_Payload notice per TCP SYN carrying payload, the synthetic
+# corpus's injected attack. scripts are committed source (unlike the
+# mmt-security .so files), so the set opts out of the image-extraction
+# provenance check.
+schema_version: 1
+kind: ruleset
+tool: zeek
+description: TCP SYN carrying payload — one Mbench::Tcp_Syn_With_Payload notice each
+rules: rulesets/zeek-syn-payload
+security:
+  enable: true
+provenance:
+  source: committed zeek script (rulesets/zeek-syn-payload/)
+  from_image: false

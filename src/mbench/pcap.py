@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -88,6 +88,107 @@ def _read_exact(f: BinaryIO, n: int, what: str) -> bytes:
     if len(data) != n:
         raise CaptureError(f"truncated {what}: {len(data)} of {n} bytes")
     return data
+
+
+@dataclass(frozen=True)
+class Packet:
+    """One record of a classic pcap file.
+
+    ``ts_us`` is the record timestamp in microseconds since the epoch —
+    nanosecond captures are truncated to microseconds, which is the
+    resolution :func:`write_packets` stores. ``data`` is the captured frame
+    (``wire_len`` is the original length when it is longer).
+    """
+
+    ts_us: int
+    wire_len: int
+    data: bytes
+
+
+def read_packets(path: str | Path) -> tuple[int, list[Packet]]:
+    """The link type and every packet of a classic pcap file.
+
+    Only the classic format is read — the import and mix commands need the
+    raw records, not just lengths, so pcapng is refused (``stats`` still
+    counts it). Raises :class:`OSError` and :class:`CaptureError`.
+    """
+    p = Path(path)
+    with open(p, "rb") as f:
+        return _read_packets(f.read(), str(p))
+
+
+def read_packets_bytes(data: bytes, name: str = "<bytes>") -> tuple[int, list[Packet]]:
+    """:func:`read_packets` for a capture held in memory (a git object)."""
+    return _read_packets(data, name)
+
+
+def _read_packets(data: bytes, name: str) -> tuple[int, list[Packet]]:
+    import io
+
+    packets: list[Packet] = []
+    f = io.BytesIO(data)
+    header = f.read(24)
+    if len(header) != 24:
+        raise CaptureError(f"{name}: truncated pcap file header: {len(header)} of 24 bytes")
+    magic_le = struct.unpack("<I", header[:4])[0]
+    if magic_le == _PCAP_MAGIC_US:
+        endian, scale = "<", 1
+    elif magic_le == _PCAP_MAGIC_NS:
+        endian, scale = "<", 1000
+    elif header[:4] == MAGICS[-1]:
+        raise CaptureError(f"{name}: pcapng is not supported here (classic pcap only)")
+    else:
+        magic_be = struct.unpack(">I", header[:4])[0]
+        if magic_be == _PCAP_MAGIC_US:
+            endian, scale = ">", 1
+        elif magic_be == _PCAP_MAGIC_NS:
+            endian, scale = ">", 1000
+        else:
+            raise CaptureError(f"{name}: not a pcap file (magic {header[:4].hex() or 'none'})")
+    linktype = struct.unpack(endian + "I", header[20:24])[0]
+    record = struct.Struct(endian + "IIII")
+    while True:
+        raw = f.read(record.size)
+        if not raw:
+            break
+        if len(raw) != record.size:
+            raise CaptureError(f"{name}: truncated pcap record header: {len(raw)} of 16 bytes")
+        ts_sec, ts_frac, incl_len, orig_len = record.unpack(raw)
+        frame = _read_exact(f, incl_len, "pcap record")
+        packets.append(Packet(ts_sec * 1_000_000 + ts_frac // scale, orig_len, frame))
+    return linktype, packets
+
+
+def write_packets(
+    path: str | Path, packets: Iterable[Packet], linktype: int = LINKTYPE_ETHERNET
+) -> None:
+    """Write ``packets`` as a classic little-endian microsecond pcap file.
+
+    ``wire_len`` is kept as the record's original length, so a truncated
+    source packet stays truncated. The file is written next to ``path``
+    first and renamed, so a failed write never leaves a partial file under
+    the final name. Raises :class:`OSError`.
+    """
+    import os
+
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f".{p.name}.tmp")
+    record = struct.Struct("<IIII")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(struct.pack("<IHHiIII", _PCAP_MAGIC_US, 2, 4, 0, 0, SNAPLEN, linktype))
+            for pkt in packets:
+                ts_us = pkt.ts_us
+                if ts_us < 0:
+                    raise CaptureError(f"negative packet timestamp: {ts_us}")
+                f.write(
+                    record.pack(ts_us // 1_000_000, ts_us % 1_000_000, len(pkt.data), pkt.wire_len)
+                )
+                f.write(pkt.data)
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _pcap_lengths(f: BinaryIO, header: bytes) -> Iterator[int]:

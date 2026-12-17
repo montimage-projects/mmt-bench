@@ -265,7 +265,7 @@ def test_design_has_track_b_sections_in_order_then_decisions() -> None:
 #: verbatim copy of the plan, so an edit inside a section must be deliberate
 #: and update this pin with it (N2). The heading-order check above cannot
 #: see such an edit; the digest can.
-DESIGN_B_SECTIONS_SHA256 = "37866f240de72e24677c4504361254d375e666ad2f5851e0b1c7d73c19399807"
+DESIGN_B_SECTIONS_SHA256 = "cd8ec60c688eb0145e4d541ba3a39d65afd046a1290d41f83352ee5f962c212f"
 
 
 def test_design_b_sections_are_verbatim() -> None:

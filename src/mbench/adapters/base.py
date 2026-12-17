@@ -463,7 +463,9 @@ class Adapter(abc.ABC):
         """Write the tool's config for ``ruleset`` and ``config_profile`` under ``workdir``.
 
         Returns the config files written, in the order the tool reads them.
-        ``config_profile`` is one of :data:`CONFIG_PROFILES`.
+        ``config_profile`` is one of the adapter's own profiles
+        (:data:`CONFIG_PROFILES` is the fair-comparison pair; a tool's
+        second profile is tool-specific, e.g. Suricata's ``minimal``, #85).
         """
 
     @abc.abstractmethod

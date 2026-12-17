@@ -36,6 +36,7 @@ MODULES = [
     "mbench.adapters.mmt_probe",
     "mbench.adapters.suricata",
     "mbench.adapters.snort3",
+    "mbench.adapters.zeek",
     "mbench.report",
     "mbench.report.render",
     "mbench.report.charts",

@@ -36,3 +36,106 @@ can be absent and regenerated or fetched again.
 An entry marked `local_only` (the anonymised dgx-spark capture and its
 filtered benchmark corpus, `c-benign-all` and `c-benign`) is never
 committed or published: results and reports show only its label and sha256.
+
+## Imported and mixed sets (#82)
+
+`mbench corpus import` assembles every importable capture of one or more
+pinned-commit directories — `REPO@<full-sha>:<dir>`, read only through `git`
+at the commit, never the working tree — into one corpus pcap:
+
+```sh
+uv run mbench corpus import \
+  --from /path/to/mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap \
+  --expect check/expect \
+  --label c-attack --licence Apache-2.0
+
+uv run mbench corpus import \
+  --from /path/to/mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap \
+  --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ftp \
+  --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ip \
+  --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/tcp \
+  --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/ndn \
+  --from /path/to/mmt-test@501bf6632051da8dd3836003786a24efe0fb4cd7:data-sets/THALES \
+  --from /path/to/mmt-dpi@6ca85150ad20cd807b2a330ee41b828dcc0d6893:tools/phase0/ci/pcaps \
+  --skip '^(?:[0-9]+\.|dicom_|http_)(?!.*benign)' \
+  --skip '(?:ssh_logins|gre_pptp_v1|ip_frag_linux|ip_frag_trains|dns_burst|trojan_generic_uris|http_parallel)_benign' \
+  --skip 'teardrop' \
+  --skip 'gtp' \
+  --label c-l7 --licence Apache-2.0
+```
+
+Each source capture is a *unit*: back to back on the timeline (a 1 s gap),
+its packets rewritten into the unit's own reserved address space — unit *u*
+owns `240.u>>8.u&255.0.0/16` inside 240.0.0.0/12 — with IPv4, IPv6, ARP and
+transport checksums recomputed, so the same capture never shares a 5-tuple
+with another unit. `--repeat N` replays the whole assembly N times, each
+pass in new spaces. `--expect <dir>` converts mmt-security `check/expect`
+rows to the entry's truth file (see docs/methodology.md §ground truth). A
+capture is refused — recorded under `generator.excluded` with its reason —
+when its `.opt`/`.env` sidecar cannot be expressed by the probe adapter
+(`-R`, `-x`, or environment variables the adapter cannot pass), when it is
+not Ethernet, is pcapng, is a byte-for-byte duplicate of an imported unit
+(same capture and same expect), names an expect rule the classification
+does not carry, or matches `--skip`.
+
+`mbench corpus mix` interleaves an attacks corpus's units into a base
+capture's timeline at a seeded order and offset, each injected copy in its
+own address space, until the attack packet share reaches `--rate` (a unit is
+never cut mid-attack); the ground truth is the union of both files', with
+duplicate attack ids suffixed `#k`:
+
+```sh
+uv run mbench corpus mix --base c-small --attacks c-attack \
+  --rate 1% --label c-mix-1
+```
+
+A base that already uses the reserved 240.0.0.0/4 range — an imported or
+mixed entry — is refused: injected tuples could not be told apart from the
+base's. Both commands are byte-for-byte deterministic: the same arguments
+regenerate the same sha256 (the second run prints `unchanged`). A rebuild
+keeps the entry's `description` unless `--description` is given.
+
+What the corpus entries carry:
+
+- `c-attack` is every importable capture of mmt-security `check/pcap`,
+  sidecar-dependent captures excluded (`-R`, `-x`, env vars the adapter
+  cannot pass) — the benign units ride along, `95.ngap_initialuemessage_benign`
+  included (its expect file is empty: ten SCTP packets, no truth rows).
+- `c-l7` is the benign set: the mmt-security `check/pcap` units the issue
+  names (FTP `48.ftp_active_benign`, HTTP/2 `98.http2_fuzzing_benign_json`,
+  NGAP `95.ngap_initialuemessage_benign`, the DICOM
+  `dicom_{dcmtk,pynetdicom}_benign_attacks` — `dicom_segmenting_benign`
+  excludes itself on its `.opt`), mmt-test `data-sets` and mmt-dpi's phase0
+  pcaps with NGAP and S1AP included. `gtp.pcap` stays out: GTP is
+  signature-detected on UDP and tunnels inner IP, so the probe attributes
+  its packets once per layer while the derived B2 declaration covers only
+  the IP-protocol tunnels (4/41/47) — the corpus could not honestly declare
+  its own gap with GTP in it. The teardrop sample is excluded as attack
+  traffic (an overlapping-fragment DoS has no place in an unlabeled benign
+  corpus); `ftp_login_fail` and the `*_benign_attacks`/`fuzzing_benign_json`
+  units stay as borderline-benign — their traffic is benign sessions whose
+  quirks mmt-security expects rules to fire on, which a scored c-l7 cell
+  would count as false positives.
+- The `c-mix-*` entries inject `c-attack` units into the synthetic `c-small`
+  base: seeded order and offsets, whole units until the attack packet share
+  reaches `--rate` — so the real share overshoots the rate a little (the
+  manifest records `attack_packets` exactly; at the 0.1 % tier whole units
+  land at 0.143 %).
+
+Known limitations:
+
+- Only addresses are remapped — L3 endpoints and ARP protocol addresses;
+  ports stay, and payloads are never touched: an ICMP error's quoted inner
+  header keeps its original addresses.
+- A mix anchors each injected unit at a seeded offset inside the base
+  window — but a unit longer than the base's whole span pins to the base
+  start: on the generated bases (~1 s for c-small, ~0.1 s for c-large —
+  1 µs between packets) nearly every attack unit outlasts the window, so
+  attacks cluster at the beginning instead of spreading through the
+  duration.
+- The declared B2 gap (`generator.unreported_packets`, see
+  docs/methodology.md) is derived for the pinned probe behaviour — a
+  sessionizer that reassembles IP fragments unconditionally and walks the
+  4/41/47 tunnels. Another tool's accounting can legitimately differ; the
+  field is mmt-probe-specific, and GTP is left out of the corpora for that
+  reason (above).

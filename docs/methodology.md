@@ -26,8 +26,11 @@ These rules apply to every campaign:
 - **The same pcaps**, identified by sha256.
 - **The same cores, pinned** (see [Pinning](#pinning)).
 - **Each tool at two configs**: its documented recommended config and a tuned
-  config. Both are recorded, config file included. A P5 tool may also run the
-  `minimal` profile — only the inspectors the bench needs (#85–#87).
+  config. Both are recorded, config file included. The profile names are
+  the adapter's own — mmt-probe runs `recommended` + `tuned`; Suricata
+  (#85) runs `recommended` + `minimal`, its second profile switching off
+  every app-layer parser the ruleset's protocols do not need. A P5 tool may
+  also run the `minimal` profile — only the inspectors the bench needs.
 - **Rule sets matched by attack coverage**, never by rule count alone. The
   coverage-matched sets map the attacks mmt detects to the equivalent rules of
   each tool (`rulesets/mapping.yaml`).
@@ -47,7 +50,8 @@ How fast a tool processes a pcap it reads from memory.
   tool's own evidence bounds — for mmt-probe, from the `[1]` version
   report's timestamp (written at the last worker's init, just before the
   packet loop) to the last status line's arrival (every packet then
-  counted). The harness records it as `processing_s` and labels the pass
+  counted); for zeek, `zeek -Q`'s `processing` seconds, the tool's own
+  packet-loop interval. The harness records it as `processing_s` and labels the pass
   `timing.basis: tool`. It is cross-checked with `wall_s` (the tool
   process's start-to-exit): a processing interval that does not sit inside
   its wall window (beyond a 50 ms clock-skew tolerance) makes the pass
@@ -58,7 +62,11 @@ How fast a tool processes a pcap it reads from memory.
 - Bytes are **captured bytes** — the pcap's `incl_len`, Ethernet header
   included, no wire overhead (no preamble, IFG or FCS).
 - The tool's packet count answers to the corpus manifest's declared count:
-  a mismatch makes the pass `invalid`, as does an abnormal exit. Upstream
+  a mismatch makes the pass `invalid`, as does an abnormal exit. For zeek
+  the count is the adapter's `mbench.log` row — `get_net_stats()` written
+  at `zeek_done`; `stats.log`'s last record lags the pcap's tail by one
+  packet, so it is kept as evidence (`extra.stats_pkts_proc`), never the
+  source. Upstream
   mmt-probe's signal handlers masked a crash as return code 0 (`_exit(0)`
   on SIGABRT/SIGSEGV), so the log's clean-exit markers, not the exit
   status, say a run ended well; the pinned fork build dies by the signal
@@ -67,6 +75,20 @@ How fast a tool processes a pcap it reads from memory.
   otherwise `null` with the reason.
 - Reported as Gbit/s, Mpps, and cycles per packet (`perf stat` on the pinned
   cores).
+
+Each adapter names its own evidence — the packet count, the processing
+interval, the clean-exit markers and the alert stream:
+
+- **mmt-probe**: packets from the probe log's end-of-run status lines
+  (the reports' packet sum as fallback), the interval from the `[1]`
+  version report's timestamp to the last status line's arrival, clean
+  exit from the log's end markers, alerts from the `mmt-report.json`
+  STIX bundles.
+- **suricata** (#85): packets from the last eve `stats` event's
+  `decoder.pkts`/`decoder.bytes` (pcap-file mode has no drop counter, so
+  `drops` is `null`), the interval from the engine log's `time elapsed`
+  shutdown line, clean exit from `Engine started.` plus `time elapsed`,
+  alerts from the eve `alert` events with `rule_id` = `sid:<signature_id>`.
 
 Offline capacity is not the line rate. Reports state which mode a number comes
 from.
@@ -290,6 +312,64 @@ Then, for one run:
 The run's JSON keeps the alert count per attack, so a report can show which
 attacks a tool missed.
 
+### Imported and mixed truth (#82)
+
+`mbench corpus import --expect` turns mmt-security's `check/expect/<name>.csv`
+into the entry's truth file. The CSV columns relied on are those the
+`Makefile`'s `_check.%` recipe diffs verbatim at `129ce57c` — `cut -d, -f5-`
+of both expect and produced output — i.e. each row is
+`probe_id,0,"",<ts>,<rule_id>,"<verdict>","<type>","<description>",{trace}`:
+field 5 (1-based) is the rule id the engine reports, the verdict is one of
+`detected`, `respected`, `not_respected` (`doc/verdict.md` at the same
+commit gives the enum), and the trace JSON holds the events with each
+event's `timestamp`, its `counter` (the packet's 1-based `packet_id` in the
+capture) and its `attributes` (`proto.att` pairs).
+
+- One truth attack per expect row. `id` is `<unit>:<rule_id>:<n>` — the
+  unit the capture became, the rule, and the row's 1-based number inside
+  the unit — `start`/`end` are the earliest and latest event timestamps,
+  `category`/`description` pass through; a non-`detected` verdict is kept
+  in the description as `[<verdict>] …` so the expectation is documented,
+  while the row is still scored like any other attack.
+- `src`/`dst` are the first `ip.src`/`ip.dst` (or `arp.ar_sip`/`ar_tip`)
+  attributes in trace order; when a row carries none, `counter` resolves
+  the endpoints from that packet's bytes. Both are then rewritten with the
+  unit's packets, so the truth describes the corpus pcap, not the source
+  one.
+- `proto` comes from the committed rule classification
+  (`rulesets/mmt-security.classification.yaml`, `id → protocols`, picked in
+  plan-§B7 order), the same list the adapter trusts; a row naming a rule
+  the classification does not know makes the capture unimportable — the
+  image cannot emit an alert for a rule it does not carry, so the row
+  cannot be checked truth.
+- `rule_ids` is `{"mmt-probe": [<rule_id>]}` — expected output of the
+  named tool, never binding on others, as above.
+
+`mbench corpus mix` unions the base's and the attacks corpus's truth files:
+base rows pass through unchanged, each injected unit copy shifts and remaps
+its rows with its packets, and a repeated attack id gets a `#k` suffix.
+`--repeat N` likewise re-times and re-ids each pass (`<unit>#r<k>:<rule>:<n>`).
+
+One consequence for scoring runs on such an entry: some captures carry
+records the probe never attributes to a session or protocol row — IPv4/IPv6
+fragments of datagrams that never reassemble (mmt-dpi's sessionizer
+reassembles unconditionally — `enable-ip-defragmentation` is parsed by the
+probe but never wired into the engine — so a completed datagram emits one
+packet while every record of an incomplete one counts nowhere), frames it
+cannot sessionize, or encapsulated packets whose inner layer does
+not parse — while an IP-in-IP/GRE packet whose inner sessionizes counts once
+per layer. Rather than let the B2 packet-count check flag the difference,
+`mbench corpus import`/`mix` derive it from the capture bytes themselves
+(`mbench.attribution`, a port of mmt-dpi's datagram reassembly accounting)
+and declare it in the entry as `generator.unreported_packets` with the
+signed cause breakdown `generator.unreported_reasons`. A declared corpus
+passes B2 only when `reported == packets - unreported_packets` **exactly** —
+an over-count is as invalid as a shortfall — and an entry without the field
+keeps the under-count check. The run record keeps the declaration visible as
+`unreported_packets`. The declared packets are still security-checked, so
+truth and detection scoring stay correct (corpus/README.md lists the
+affected units).
+
 ## The P1 headline (issue #10)
 
 The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
@@ -307,6 +387,23 @@ The campaign is `campaigns/p1-headline.yaml`. Its rule sets are defined in
   rules" in the question means the 94 `.so` files the image loads;
   `expect_rules: 94` in `rulesets/r-all.yaml` makes the harness refuse
   to run if the extracted count differs.
+- **The probe conf's `security.max-instances` changed at #82.** The
+  published P1 runs — everything through 2026-12-05, rerun included —
+  ran with 16384 (each run record's `config` block shows the value and
+  its sha256). That number was an mmt-bench choice below the engine's
+  own default: mmt-security's `config.c` defaults to 100000 and
+  upstream's shipped `mmt-probe.conf`/`kafka.conf` document 100000.
+  From this PR on, both profiles write 100000, the engine's default
+  and upstream's shipped value; the denser imported corpora need more
+  than 16384. The value caps per-rule fsm-instance concurrency. No
+  published P1 run reached the 16384 cap: the re-review ran the three
+  P1 corpora — `c-benign` (501 384 packets), `c-small` (1 000 000) and
+  `c-large` (100 000) — under the old config (r-all,
+  `security.thread-nb = 0`, `security.max-instances = 16384`,
+  non-quiet), and every run completed with all packets reported. t0
+  bounds the published t1–t8 cells, because each worker allocates its
+  own security context — at t ≥ 1 the instance pressure splits across
+  engines.
 - **R0/R0b/R-all decompose the cost.** R0 = `security.enable = false`
   (probe only), R0b = engine on with zero rules (the engine's fixed cost),
   R-all = all 94 rules. R0 − R0b − R-all separates probe, engine and
@@ -610,6 +707,8 @@ re-run every time the image is rebuilt, before the next campaign.
 - A tool-comparison report (mmt vs Suricata vs Snort, P5) is not committed
   to `results/`. It stays local, under the git-ignored `local/`, until it
   passes a licence and fairness review (design, decision 1).
+- The tool licences that review clears: Zeek is BSD-3-Clause (#87);
+  Suricata's and Snort 3's are recorded by their adapter issues (#85, #86).
 - Quiet host (#78): when a campaign needs the model servers stopped, the
   harness checks them before any pause, staging or container and *refuses*
   the run while one is up — a listed model unit active or unreadable

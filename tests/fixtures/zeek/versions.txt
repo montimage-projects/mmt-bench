@@ -1,0 +1,313 @@
+zeek version 9.0.2
+MBENCH_PLUGINS
+Zeek::AF_Packet - Packet acquisition via AF_Packet (built-in)
+Zeek::ARP - ARP packet analyzer (built-in)
+Zeek::AsciiReader - ASCII input reader (built-in)
+Zeek::AsciiWriter - ASCII log writer (built-in)
+Zeek::AYIYA - AYIYA packet analyzer (built-in)
+Zeek::BenchmarkReader - Benchmark input reader (built-in)
+Zeek::Binary_Serializer - Serialization using Zeek's custom binary serialization format (built-in)
+Zeek::BinaryReader - Binary input reader (built-in)
+Zeek::BitTorrent - BitTorrent Analyzer (built-in)
+Zeek::Broker_Serializer - Event serialization using Broker event formats (binary and json) (built-in)
+Zeek::Cluster_Backend_Broker - Cluster backend using Broker (built-in)
+Zeek::Cluster_Backend_None - A no-op cluster backend (built-in)
+Zeek::Cluster_Backend_ZeroMQ - Cluster backend using ZeroMQ (built-in)
+Zeek::Cluster_WebSocket - Provides WebSocket access to a Zeek cluster (built-in)
+Zeek::ConfigReader - Configuration file input reader (built-in)
+Zeek::ConnKey_Fivetuple - ConnKey factory for Zeek's default IP/port/proto five-tuples (built-in)
+Zeek::ConnKey_Vlan_Fivetuple - ConnKey factory for 802.1Q VLAN/Q-in-Q + IP/port/proto five-tuples (built-in)
+Zeek::ConnSize - Connection size analyzer (built-in)
+Zeek::DCE_RPC - DCE-RPC analyzer (built-in)
+Zeek::DHCP - DHCP analyzer (built-in)
+Zeek::DNP3 - DNP3 UDP/TCP analyzers (built-in)
+Zeek::DNS - DNS analyzer (built-in)
+Zeek::Ethernet - Ethernet packet analyzer (built-in)
+Zeek::FDDI - FDDI packet analyzer (built-in)
+Zeek::File - Generic file analyzer (built-in)
+Zeek::FileDataEvent - Delivers file content (built-in)
+Zeek::FileEntropy - Entropy test file content (built-in)
+Zeek::FileExtract - Extract file content (built-in)
+Zeek::FileHash - Hash file content (built-in)
+Zeek::FTP - FTP analyzer (built-in)
+Zeek::Geneve - Geneve packet analyzer (built-in)
+Zeek::Gnutella - Gnutella analyzer (built-in)
+Zeek::GRE - GRE packet analyzer (built-in)
+Zeek::GSSAPI - GSSAPI analyzer (built-in)
+Zeek::GTPv1 - GTPv1 analyzer (built-in)
+Zeek::HTTP - HTTP analyzer (built-in)
+Zeek::ICMP - Packet analyzer for ICMP (built-in)
+Zeek::Ident - Ident analyzer (built-in)
+Zeek::IEEE802_11 - IEEE 802.11 packet analyzer (built-in)
+Zeek::IEEE802_11_Radio - IEEE 802.11 Radiotap packet analyzer (built-in)
+Zeek::IMAP - IMAP analyzer (StartTLS only) (built-in)
+Zeek::IP - Packet analyzer for IP fallback (v4 or v6) (built-in)
+Zeek::IPTunnel - IPTunnel packet analyzer (built-in)
+Zeek::IRC - IRC analyzer (built-in)
+Zeek::JavaScript - Experimental JavaScript support for Zeek (built-in)
+Zeek::KRB - Kerberos analyzer (built-in)
+Zeek::LinuxSLL - Linux cooked capture (SLL) packet analyzer (built-in)
+Zeek::LinuxSLL2 - Linux cooked capture version 2 (SLL2) packet analyzer (built-in)
+Zeek::LLC - LLC packet analyzer (built-in)
+Zeek::Login - Telnet/Rsh/Rlogin analyzers (built-in)
+Zeek::MIME - MIME parsing (built-in)
+Zeek::Modbus - Modbus analyzer (built-in)
+Zeek::MPLS - MPLS packet analyzer (built-in)
+Zeek::MQTT - Message Queuing Telemetry Transport v3.1.1 Protocol analyzer (built-in)
+Zeek::MySQL - MySQL analyzer (built-in)
+Zeek::NCP - NCP analyzer (built-in)
+Zeek::NetBIOS - NetBIOS analyzer support (built-in)
+Zeek::NFLog - NFLog packet analyzer (built-in)
+Zeek::NoneWriter - None log writer (primarily for debugging) (built-in)
+Zeek::NOVELL_802_3 - Novell 802.3 variantx packet analyzer (built-in)
+Zeek::NTLM - NTLM analyzer (built-in)
+Zeek::NTP - NTP analyzer (built-in)
+Zeek::Null - Null packet analyzer (built-in)
+Zeek::PacketSourceUDP - A packet source listening on a UDP socket. (built-in)
+Zeek::PBB - PBB packet analyzer (built-in)
+Zeek::Pcap - Packet acquisition via libpcap (built-in)
+Zeek::Pcapng - Packet acquisition via pcapng (built-in)
+Zeek::PE - Portable Executable analyzer (built-in)
+Zeek::PIA - Analyzers implementing Dynamic Protocol (built-in)
+Zeek::POP3 - POP3 analyzer (built-in)
+Zeek::PPP - PPP packet analyzer (built-in)
+Zeek::PPPoE - PPPoE packet analyzer (built-in)
+Zeek::PPPSerial - PPPSerial packet analyzer (built-in)
+Zeek::RADIUS - RADIUS analyzer (built-in)
+Zeek::RawReader - Raw input reader (built-in)
+Zeek::RDP - RDP analyzer (built-in)
+Zeek::RFB - Parser for rfb (VNC) analyzer (built-in)
+Zeek::Root - Root packet analyzer (built-in)
+Zeek::RPC - Analyzers for RPC-based protocols (built-in)
+Zeek::SIP - SIP analyzer UDP-only (built-in)
+Zeek::Skip - Skip packet analyzer (built-in)
+Zeek::SMB - SMB analyzer (built-in)
+Zeek::SMTP - SMTP analyzer (built-in)
+Zeek::SNAP - SNAP packet analyzer (built-in)
+Zeek::SNMP - SNMP analyzer (built-in)
+Zeek::SOCKS - SOCKS analyzer (built-in)
+Zeek::Spicy - Support for Spicy parsers (.hlto) (built-in)
+Zeek::SQLiteReader - SQLite input reader (built-in)
+Zeek::SQLiteWriter - SQLite log writer (built-in)
+Zeek::SSH - Secure Shell analyzer (built-in)
+Zeek::SSL - SSL/TLS and DTLS analyzers (built-in)
+Zeek::Storage_Backend_SQLite - SQLite backend for storage framework (built-in)
+Zeek::Storage_Serializer_JSON - JSON serializer for storage framework (built-in)
+Zeek::StreamEvent - Delivers stream data as events (built-in)
+Zeek::TCP - TCP analyzer (built-in)
+Zeek::TCP_PKT - Packet analyzer for TCP (built-in)
+Zeek::Teredo - Teredo packet analyzer (built-in)
+Zeek::UDP - Packet analyzer for UDP (built-in)
+Zeek::Unknown_IP_Transport - Packet analyzer for unknown IP protocols (built-in)
+Zeek::VLAN - VLAN packet analyzer (built-in)
+Zeek::VNTag - VNTag packet analyzer (built-in)
+Zeek::VXLAN - VXLAN packet analyzer (built-in)
+Zeek::WebSocket - WebSocket analyzer (built-in)
+Zeek::X509 - X509 and OCSP analyzer (built-in)
+Zeek::XMPP - XMPP analyzer (StartTLS only) (built-in)
+Zeek::ZIP - Generic ZIP support analyzer (built-in)
+MBENCH_BUILDINFO
+{
+  "branch": "HEAD",
+  "commit": "98e0626d6dd9cc2169adce66628d49f88e523cc5",
+  "describe": "v9.0.2",
+  "dirty": false,
+  "included_plugins": [
+    {
+      "commit": "6ec496817e12e9d0bf5bed28f7cd9778d08ded7d",
+      "describe": "v0.24.0",
+      "dirty": false,
+      "name": "zeekjs",
+      "version": "0.24.0"
+    },
+    {
+      "commit": "b241ba855ca4033140e84948400d1338bea0840c",
+      "describe": "v0.2.0",
+      "dirty": false,
+      "name": "zeek-packet-source-udp",
+      "version": "0.2.0"
+    }
+  ],
+  "name": "zeek",
+  "source": "git",
+  "submodules": [
+    {
+      "commit": "7cc7a56b0953b57ec023b1a4f1d4b9c850f318c8",
+      "describe": "v2.8.0-dev-330-g7cc7a56b",
+      "dirty": false,
+      "path": "auxil/broker",
+      "version": "2.8.0-dev.329"
+    },
+    {
+      "commit": "76a47a3ecf8e7e4d95c92943b7da6e5490ba6545",
+      "describe": "v1.3-28-g76a47a3",
+      "dirty": false,
+      "path": "auxil/btest",
+      "version": "1.3-28"
+    },
+    {
+      "commit": "c7a3138dcfe3bb0eaaf10c0c24c36dc66dc790ab",
+      "describe": "v1.34.8",
+      "dirty": false,
+      "path": "auxil/c-ares"
+    },
+    {
+      "commit": "3583e95bad46f5af7d8a826632bc68a6f7281551",
+      "describe": "v0.10.0",
+      "dirty": false,
+      "path": "auxil/expected-lite"
+    },
+    {
+      "commit": "5ad3bf8444cfc663b11bf367baaa31f36e7ff7c8",
+      "describe": "5ad3bf8",
+      "dirty": false,
+      "path": "auxil/highwayhash"
+    },
+    {
+      "commit": "95af5a063e96d671b7ce7aca688e6e9b88923835",
+      "describe": "v2.4.0-609-g95af5a0",
+      "dirty": false,
+      "path": "auxil/libkqueue"
+    },
+    {
+      "commit": "bde2718f45a0c031b113ef3da8d153d86f7c7ce3",
+      "describe": "heads/master",
+      "dirty": false,
+      "path": "auxil/libunistd"
+    },
+    {
+      "commit": "e7643a319d36fc32573cb99b363040342f9d8e03",
+      "describe": "v0.6-2-ge7643a3",
+      "dirty": false,
+      "path": "auxil/netcontrol-connectors",
+      "version": "0.6"
+    },
+    {
+      "commit": "ea379b2f35e28d6ee894e05ad4c26ed60a613d30",
+      "describe": "ea379b2",
+      "dirty": false,
+      "path": "auxil/out_ptr"
+    },
+    {
+      "commit": "3b6241467e02bf83a0d2b233f19bcad0ab559103",
+      "describe": "v3.2.0",
+      "dirty": false,
+      "path": "auxil/package-manager",
+      "version": "3.2.0"
+    },
+    {
+      "commit": "a77a170256d4946fddbe2ce600c49901e6b44dc6",
+      "describe": "v0.7.0-8-ga77a170",
+      "dirty": false,
+      "path": "auxil/paraglob",
+      "version": "0.7.0-8"
+    },
+    {
+      "commit": "ad99e21f4706193670c42b36c9824dc997f4c475",
+      "describe": "ad99e21",
+      "dirty": false,
+      "path": "auxil/prometheus-cpp"
+    },
+    {
+      "commit": "6089180ecb704cb2b136777798fa1be303618975",
+      "describe": "v1.1.0-745-g6089180e",
+      "dirty": false,
+      "path": "auxil/rapidjson"
+    },
+    {
+      "commit": "5903441a40892f29863acca2d3febb7df97d6007",
+      "describe": "v1.17.1",
+      "dirty": false,
+      "path": "auxil/spicy",
+      "version": "1.17.1"
+    },
+    {
+      "commit": "83070c04235157ad9db23021f97c97141ed96534",
+      "describe": "2026.06.24-148-g83070c0423",
+      "dirty": false,
+      "path": "auxil/vcpkg"
+    },
+    {
+      "commit": "dd56b66de433f7fd4c2064c9db837462a2372ee4",
+      "describe": "v0.50-240-gdd56b66",
+      "dirty": false,
+      "path": "auxil/zeek-aux",
+      "version": "0.50-240"
+    },
+    {
+      "commit": "351f3b5cca825ee4709ca17c19105daf980c4db0",
+      "describe": "v1.4.0-12-g351f3b5",
+      "dirty": false,
+      "path": "auxil/zeek-client",
+      "version": "1.4.0-12"
+    },
+    {
+      "commit": "b241ba855ca4033140e84948400d1338bea0840c",
+      "describe": "v0.2.0",
+      "dirty": false,
+      "path": "auxil/zeek-packet-source-udp",
+      "version": "0.2.0"
+    },
+    {
+      "commit": "8c1e17b4fab1525678aa620578de201d11938791",
+      "describe": "v2.6.0-68-g8c1e17b",
+      "dirty": false,
+      "path": "auxil/zeekctl",
+      "version": "2.6.0-67"
+    },
+    {
+      "commit": "6ec496817e12e9d0bf5bed28f7cd9778d08ded7d",
+      "describe": "v0.24.0",
+      "dirty": false,
+      "path": "auxil/zeekjs",
+      "version": "0.24.0"
+    },
+    {
+      "commit": "435783c3b73d2c329d0d0fa7496fe48dd551742b",
+      "describe": "release-406-g435783c",
+      "dirty": false,
+      "path": "cmake"
+    },
+    {
+      "commit": "c94c20743ed7d4aa37835a5c46567ab0790d4acc",
+      "describe": "v4.8.1-39-gc94c207",
+      "dirty": false,
+      "path": "src/cluster/backend/zeromq/auxil/cppzmq"
+    },
+    {
+      "commit": "85cd886998519d60f9788776246108429de11a47",
+      "describe": "v12.0.1-10-g85cd8869",
+      "dirty": false,
+      "path": "src/cluster/websocket/auxil/IXWebSocket"
+    },
+    {
+      "commit": "b36c701a2b4f48714e9c23a993c2758717c84123",
+      "describe": "b36c701",
+      "dirty": false,
+      "path": "src/iosource/pcapng/auxil/LightPcapNg"
+    }
+  ],
+  "version": "9.0.2",
+  "zkg": {
+    "provides": [
+      {
+        "commit": "6ec496817e12e9d0bf5bed28f7cd9778d08ded7d",
+        "describe": "v0.24.0",
+        "dirty": false,
+        "name": "zeekjs",
+        "version": "0.24.0"
+      },
+      {
+        "commit": "b241ba855ca4033140e84948400d1338bea0840c",
+        "describe": "v0.2.0",
+        "dirty": false,
+        "name": "zeek-packet-source-udp",
+        "version": "0.2.0"
+      },
+      {
+        "name": "spicy-plugin",
+        "version": "9.0.2"
+      }
+    ]
+  }
+}

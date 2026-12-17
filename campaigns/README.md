@@ -11,9 +11,10 @@ renders `REPORT.md`. See [docs/design.md](../docs/design.md) §B1 and
 ```yaml
 schema_version: 1
 question: does mmt-probe keep line rate on the small-packet set?
-tools: [mmt-probe]                # adapter names; >1 tool -> local/results
+tools: [mmt-probe]                # adapter names (mmt-probe, suricata); >1 tool -> local/results
 rulesets: [default]               # rulesets/<id>/, rulesets/<id>.so, or {id, path, threads?}
-config_profiles: [recommended]    # default; the fair-comparison rule wants both
+config_profiles: [recommended]    # default; the fair-comparison rule wants both:
+                                  #   mmt-probe recommended+tuned, suricata recommended+minimal (#85)
 corpus: [{label: c-small}]        # a manifest label, or {path, sha256, truth?, name?}
 threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
@@ -75,6 +76,16 @@ metrics are a step's ok measured passes: `loss` (drops/packets), `gbps`,
 every step is a full run batch (sut, runs, report, append-only), and
 `SWEEP.json`/`SWEEP.md` summarise the steps — checked by `mbench validate`.
 
+## The P2 corpora (#82)
+
+P2 campaigns score detection on the imported/mixed corpus entries
+(`corpus/manifest.yaml`, rebuilt per its README): `c-attack` (mmt-security
+`check/pcap` with `check/expect` truth), the benign `c-l7`, and the three
+`c-mix-*` tiers (`c-attack` units injected into `c-small` at ~0.1 %/1 %/10 %
+real packet share). No committed P2 campaign file yet — those run when the
+corpora are exercised for real; the pipeline check stays local
+(`local/c82-corpora.yaml`).
+
 ## smoke.yaml (#9)
 
 The 10-s smoke campaign: two offline cells, mmt-probe on the generated
@@ -110,3 +121,32 @@ only throughput plumbing.
 The smoke CI job (`.github/workflows/ci.yml`) runs the same steps on every
 pull request and push to `main` and uploads the results directory as an
 artefact — never a commit.
+
+The pytest Docker tests use their own tag (`MBENCH_TEST_IMAGE`, default
+`mmt-bench/mmt-probe:test`) — only the `docker build` line above creates
+`mmt-bench/mmt-probe:local` (#84). Their campaign runs get the tag
+through `mbench run --image TOOL=REF` — a repeatable, per-tool image
+override recorded in the campaign meta — or `run_campaign`'s `adapters=`
+map when they drive the runner in-process.
+
+## smoke-zeek.yaml (#87)
+
+The zeek twin of `smoke.yaml`: the zeek adapter offline on the generated
+`smoke` and `smoke-large` entries, on both config profiles —
+`recommended` is Zeek's default site policy (`zeek -r <pcap> local`),
+`tuned` is bare mode (`zeek -b`, only the prelude's logging/notice/stats
+frameworks plus the script). The ruleset is the committed
+`rulesets/zeek-syn-payload/` script — one `Mbench::Tcp_Syn_With_Payload`
+notice per TCP SYN carrying payload — so a pass must report one alert per
+attack and detection rate 1.0, and `tools/ci/check_smoke_result.py` gates
+the results dir the same way. On each host:
+
+```sh
+docker build -t mmt-bench/zeek:local tools/docker/zeek
+uv run mbench corpus gen c-small --seed 0 --packets 20000 --flows 64 --label smoke --data-in-syn 4
+uv run mbench corpus gen c-large --seed 0 --packets 500 --flows 8 --label smoke-large --data-in-syn 4
+uv run mbench run campaigns/smoke-zeek.yaml --results local/zeek-smoke
+```
+
+Results stay under `local/` (git-ignored): a two-tool comparison is out of
+git until the licence and fairness review (decision 1).
