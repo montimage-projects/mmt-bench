@@ -329,7 +329,7 @@ def test_compile_script_produces_a_so_per_expressible_layer() -> None:
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    out = ROOT / "local" / "p5-layers"
+    out = ROOT / "local" / "p5-layers" / "mmt"
     for layer in corpus.LAYER_NAMES:
         so = out / f"{layer}.so"
         if layer == "l4-udp":
