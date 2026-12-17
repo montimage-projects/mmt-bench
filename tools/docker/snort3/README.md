@@ -54,6 +54,12 @@ with `libdaq` under `/usr/local`; `snort` is also on `PATH` via a
 
 ## Config and rules
 
+Licence: the test fixtures `tests/fixtures/snort3/stock-snort.lua` and
+`tests/fixtures/snort3/stock-snort_defaults.lua` are Snort 3's own shipped
+config files (copyright Cisco and/or its affiliates), committed unchanged
+and distributed under their upstream licence, GPL-2.0-only. They are not
+covered by any licence of this repository.
+
 The adapter never edits the shipped lua files inside the image. For a run
 it writes the workdir's own `snort.lua`:
 

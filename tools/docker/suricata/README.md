@@ -35,6 +35,11 @@ docker run --rm --entrypoint cat \
   /etc/suricata.dist/suricata.yaml > tools/docker/suricata/suricata-upstream.yaml
 ```
 
+Licence: `suricata-upstream.yaml` is Suricata's own file (Suricata 8.0.9,
+copyright the Open Information Security Foundation), committed unchanged
+and distributed under its upstream licence, GPL-2.0-only. It is not
+covered by any licence of this repository.
+
 The adapter's two config profiles are generated transforms of this file
 (`docs/methodology.md` names them): `recommended` keeps the upstream
 defaults with only the eve `alert` and `stats` loggers on; `minimal` also
