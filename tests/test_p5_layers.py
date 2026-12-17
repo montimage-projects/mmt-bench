@@ -1,14 +1,18 @@
 """rulesets/p5-layers (#88): the layer→tools mapping, the rule files, and —
-when docker and the images are present — the mmt compilation and firing proof.
+when docker and the images are present — the load and firing proofs.
 
 The mapping and text checks always run. The docker tests are skipped cleanly
 when docker is not usable or the images are absent:
 
-- ``mmt-bench/mmt-probe:f88`` compiles each ``mmt.xml`` (built from
-  ``tools/docker/rule-compile/Dockerfile``);
-- ``mmt-bench/mmt-probe:local`` runs the compiled rules on a generated
-  c-layers corpus — each must fire exactly the truth count on ``-match`` and
-  zero on ``-nomatch``.
+- every expressible rule file is loaded in its pinned tool image —
+  ``mmt-bench/snort3:local`` (``snort -c <shipped snort.lua> -R`` on a small
+  generated pcap), ``mmt-bench/suricata:local`` (``suricata -T -S
+  --init-errors-fatal``), ``mmt-bench/zeek:local`` (``zeek -a``) and
+  ``mmt-bench/mmt-probe:f88`` (``compile_rule``) — so a rule that does not
+  parse on the pinned toolchain fails here, not in a review;
+- ``mmt-bench/mmt-probe:local`` additionally runs the compiled rules on a
+  generated c-layers corpus — each must fire exactly the truth count on
+  ``-match`` and zero on ``-nomatch``.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ P5 = ROOT / "rulesets" / "p5-layers"
 MAPPING = P5 / "mapping.yaml"
 COMPILE_IMAGE = "mmt-bench/mmt-probe:f88"
 RUN_IMAGE = "mmt-bench/mmt-probe:local"
+SURICATA_IMAGE = "mmt-bench/suricata:local"
+SNORT_IMAGE = "mmt-bench/snort3:local"
+ZEEK_IMAGE = "mmt-bench/zeek:local"
 TOOLS = ("mmt-probe", "suricata", "snort3", "zeek")
 NOT_EXPRESSIBLE = {
     ("l2-eth", "snort3"),
@@ -64,6 +71,18 @@ needs_compile_image = pytest.mark.skipif(
 needs_run_image = pytest.mark.skipif(
     not _image_present(RUN_IMAGE),
     reason=f"{RUN_IMAGE} is not built (docker build -t {RUN_IMAGE} tools/docker/mmt-probe)",
+)
+needs_suricata_image = pytest.mark.skipif(
+    not _image_present(SURICATA_IMAGE),
+    reason=f"{SURICATA_IMAGE} is not built (docker build -t {SURICATA_IMAGE} tools/docker/suricata)",
+)
+needs_snort_image = pytest.mark.skipif(
+    not _image_present(SNORT_IMAGE),
+    reason=f"{SNORT_IMAGE} is not built (docker build -t {SNORT_IMAGE} tools/docker/snort3)",
+)
+needs_zeek_image = pytest.mark.skipif(
+    not _image_present(ZEEK_IMAGE),
+    reason=f"{ZEEK_IMAGE} is not built (docker build -t {ZEEK_IMAGE} tools/docker/zeek)",
 )
 
 
@@ -264,6 +283,177 @@ def test_compile_script_produces_a_so_per_expressible_layer() -> None:
         else:
             assert so.is_file() and f"{layer}: compiling" in proc.stdout
     assert "compiled=4 skipped=1" in proc.stdout
+
+
+# --- docker: every expressible rule file loads in its pinned image ------------
+#
+# The regression guard: a rule file that does not parse on the pinned
+# toolchain must fail here, not in a review. Not-expressible cells carry no
+# loadable file, so they are never run.
+
+
+def _small_pcap(out_dir: Path) -> Path:
+    """A small generated c-layers pcap for the tools that need one on ``-r``."""
+    out = out_dir / "load.pcap"
+    corpus.generate_layers(0, 100, 8, out, match=True)
+    return out
+
+
+@pytest.fixture(scope="module")
+def snort_conf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The image's shipped ``snort.lua`` — the ``recommended`` profile the
+    l7-http rule documents (``wizard = default_wizard`` plus the
+    ``service = 'http'`` binder entry) — fetched out of the image."""
+    conf = tmp_path_factory.mktemp("snort-conf")
+    proc = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{conf}:/out",
+            SNORT_IMAGE,
+            "sh",
+            "-c",
+            "cp /opt/snort3/etc/snort/snort.lua"
+            " /opt/snort3/etc/snort/snort_defaults.lua"
+            " /opt/snort3/etc/snort/file_magic.rules /out/",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return conf
+
+
+_SNORT_LAYERS = [
+    layer for layer in corpus.LAYER_NAMES if (layer, "snort3") not in NOT_EXPRESSIBLE
+]
+
+
+@docker_test
+@needs_docker
+@needs_snort_image
+@pytest.mark.parametrize("layer", _SNORT_LAYERS)
+def test_snort_rule_loads_in_the_pinned_image(
+    layer: str, snort_conf: Path, tmp_path: Path
+) -> None:
+    """``snort -c <shipped snort.lua> -R <rule> -r <pcap>`` exits cleanly — a
+    rule-keyword error is a FATAL exit (review FAIL 1)."""
+    pcap = _small_pcap(tmp_path)
+    proc = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{snort_conf}:/conf:ro",
+            "-v",
+            f"{P5 / layer}:/rules:ro",
+            "-v",
+            f"{pcap.parent}:/data:ro",
+            SNORT_IMAGE,
+            "snort",
+            "-c",
+            "/conf/snort.lua",
+            "-R",
+            "/rules/snort.rules",
+            "-r",
+            f"/data/{pcap.name}",
+            "-A",
+            "alert_fast",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "unknown rule keyword" not in proc.stdout + proc.stderr
+
+
+@docker_test
+@needs_docker
+@needs_suricata_image
+@pytest.mark.parametrize(
+    "layer",
+    [
+        layer
+        for layer in corpus.LAYER_NAMES
+        if (layer, "suricata") not in NOT_EXPRESSIBLE
+    ],
+)
+def test_suricata_rule_loads_in_the_pinned_image(layer: str, tmp_path: Path) -> None:
+    """``suricata -T -S <rule> --init-errors-fatal`` exits cleanly — a rule
+    parse error is fatal in test mode (review FAIL 2)."""
+    log_dir = tmp_path / "suricata-log"
+    log_dir.mkdir()
+    proc = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "--entrypoint",
+            "suricata",
+            "-v",
+            f"{P5 / layer}:/rules:ro",
+            "-v",
+            f"{log_dir}:/work",
+            SURICATA_IMAGE,
+            "-T",
+            "-S",
+            "/rules/suricata.rules",
+            "-l",
+            "/work",
+            "--init-errors-fatal",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@docker_test
+@needs_docker
+@needs_zeek_image
+@pytest.mark.parametrize("layer", list(corpus.LAYER_NAMES))
+def test_zeek_script_parses_in_the_pinned_image(layer: str) -> None:
+    """``zeek -a <script>`` parses the script (and its @load base) cleanly."""
+    proc = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{P5 / layer}:/z:ro",
+            ZEEK_IMAGE,
+            "zeek",
+            "-a",
+            "/z/zeek.zeek",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@docker_test
+@needs_docker
+@needs_compile_image
+@pytest.mark.parametrize(
+    "layer",
+    [
+        layer
+        for layer in corpus.LAYER_NAMES
+        if (layer, "mmt-probe") not in NOT_EXPRESSIBLE
+    ],
+)
+def test_mmt_xml_compiles_in_the_pinned_image(layer: str, tmp_path: Path) -> None:
+    """``compile_rule`` on the layer's mmt.xml — the compile is the load
+    check: an XML the engine rejects fails here."""
+    assert _compile(layer, tmp_path / "rules" / layer).is_file()
 
 
 @docker_test
