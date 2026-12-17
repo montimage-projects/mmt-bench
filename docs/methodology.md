@@ -25,11 +25,18 @@ These rules apply to every campaign:
 
 - **The same pcaps**, identified by sha256.
 - **The same cores, pinned** (see [Pinning](#pinning)).
-- **Each tool at two configs**: its documented recommended config and a tuned
-  config. Both are recorded, config file included. The profile names are
-  the adapter's own — mmt-probe runs `recommended` + `tuned`; Suricata
-  (#85) runs `recommended` + `minimal`, its second profile switching off
-  every app-layer parser the ruleset's protocols do not need.
+- **Each tool at two configs**: its documented recommended config and a second
+  config. Both are recorded, config file included. One profile scheme for
+  every tool (`CONFIG_PROFILES` in `adapters/base.py`):
+  - `recommended`: the tool's own documented config (every adapter).
+  - `tuned`: mmt-probe's second profile, larger buffers and caches (the P1
+    meaning, unchanged).
+  - `minimal`: a P5 tool's second profile, stripped to what the ruleset needs.
+    Suricata (#85) switches off every app-layer parser the ruleset's protocols
+    do not need, Snort 3 (#86) keeps only the inspectors the rules need, and
+    Zeek (#87) runs bare mode (`zeek -b`, no `base/` scripts).
+
+  Each adapter accepts only its own pair and refuses the other profiles.
 - **Rule sets matched by attack coverage**, never by rule count alone. The
   coverage-matched sets map the attacks mmt detects to the equivalent rules of
   each tool (`rulesets/mapping.yaml`).

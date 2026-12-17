@@ -155,7 +155,7 @@ def test_run_online_is_not_implemented(tmp_path: Path) -> None:
 # --- the prelude and prepare ----------------------------------------------------
 
 
-@pytest.mark.parametrize("profile", ("recommended", "tuned"))
+@pytest.mark.parametrize("profile", ("recommended", "minimal"))
 def test_render_prelude_records_the_profile(profile: str) -> None:
     text = render_prelude(profile)
     assert f"({profile} profile)" in text
@@ -165,6 +165,12 @@ def test_render_prelude_records_the_profile(profile: str) -> None:
 def test_render_prelude_rejects_an_unknown_profile() -> None:
     with pytest.raises(ValueError, match="unknown config profile"):
         render_prelude("ultra")
+
+
+def test_render_prelude_rejects_another_tools_profile() -> None:
+    # One scheme for all tools: ``tuned`` is mmt-probe's, not zeek's.
+    with pytest.raises(ValueError, match="unknown config profile"):
+        render_prelude("tuned")
 
 
 def test_prepare_writes_the_prelude_and_stages_scripts(tmp_path: Path) -> None:
@@ -181,7 +187,7 @@ def test_prepare_security_off_stages_nothing(tmp_path: Path) -> None:
     ruleset = _ruleset(tmp_path)
     object.__setattr__(ruleset, "security", False)
     workdir = tmp_path / "work"
-    files = adapter.prepare(ruleset, "tuned", workdir)
+    files = adapter.prepare(ruleset, "minimal", workdir)
     assert files == [workdir / PRELUDE_NAME]
 
 
@@ -350,8 +356,8 @@ def test_run_offline_recommended_argv(tmp_path: Path) -> None:
     assert "/data/zeek-scripts/syn.zeek" in zeek
 
 
-def test_run_offline_tuned_is_bare(tmp_path: Path) -> None:
-    docker = _spawned_run(tmp_path, "tuned")
+def test_run_offline_minimal_is_bare(tmp_path: Path) -> None:
+    docker = _spawned_run(tmp_path, "minimal")
     zeek = docker.spawned[0][docker.spawned[0].index("zeek") + 1 :]
     assert "-b" in zeek
     assert "local" not in zeek

@@ -1,0 +1,164 @@
+--------------------------------------------------
+o")~   Snort++ 3.13.3.0
+--------------------------------------------------
+Loading /data/snort.lua:
+Loading snort_defaults.lua:
+Finished snort_defaults.lua:
+	output
+	active
+	alerts
+	daq
+	decode
+	host_tracker
+	hosts
+	network
+	packets
+	search_engine
+	stream
+	ips
+	classifications
+	stream_tcp
+	alert_json
+	binder
+	http_inspect
+	stream_udp
+	perf_monitor
+	file_inspect
+	references
+	process
+	host_cache
+Finished /data/snort.lua:
+Loading file_inspect.rules_file:
+Loading /opt/snort3/etc/snort/file_magic.rules:
+Finished /opt/snort3/etc/snort/file_magic.rules:
+Finished file_inspect.rules_file:
+Loading /data/mbench.rules:
+Loading rules/syn.rules:
+Finished rules/syn.rules:
+Finished /data/mbench.rules:
+--------------------------------------------------
+ips policies rule stats
+              id  loaded  shared enabled    file
+               1     220       0     220    /data/snort.lua
+--------------------------------------------------
+rule counts
+       total rules loaded: 220
+               text rules: 220
+            option chains: 220
+            chain headers: 2
+--------------------------------------------------
+port rule counts
+             tcp     udp    icmp      ip
+     any       1       0       0       0
+   total       1       0       0       0
+--------------------------------------------------
+service rule counts          to-srv  to-cli
+                  file_id:      219     219
+                    total:      219     219
+--------------------------------------------------
+fast pattern groups
+                to_server: 1
+                to_client: 1
+--------------------------------------------------
+search engine (ac_bnfa)
+                instances: 2
+                 patterns: 438
+            pattern chars: 2602
+               num states: 1832
+         num match states: 392
+             memory scale: KB
+             total memory: 71.2812
+           pattern memory: 19.6484
+        match list memory: 28.4375
+        transition memory: 22.9453
+--------------------------------------------------
+pcap DAQ configured to read-file.
+Commencing packet processing
+Retry queue interval is: 200 ms
+++ [0] /pcap/smoke.pcap
+-- [0] /pcap/smoke.pcap
+--------------------------------------------------
+Packet Statistics
+--------------------------------------------------
+daq
+                    pcaps: 1
+                 received: 20000
+                 analyzed: 20000
+                    allow: 20000
+                 rx_bytes: 1280000
+--------------------------------------------------
+codec
+                    total: 20000       	(100.000%)
+                      eth: 20000       	(100.000%)
+                     ipv4: 20000       	(100.000%)
+                      tcp: 4           	(  0.020%)
+                      udp: 19996       	( 99.980%)
+--------------------------------------------------
+Module Statistics
+--------------------------------------------------
+binder
+                new_flows: 68
+                 no_match: 68
+                 inspects: 68
+--------------------------------------------------
+detection
+                 analyzed: 20000
+               hard_evals: 8
+                   alerts: 4
+             total_alerts: 4
+                   logged: 4
+--------------------------------------------------
+ips_actions
+                    alert: 4
+--------------------------------------------------
+normalizer
+        test_tcp_trim_syn: 4
+--------------------------------------------------
+perf_monitor
+                  packets: 20004
+--------------------------------------------------
+search_engine
+     non_qualified_events: 4
+         qualified_events: 4
+--------------------------------------------------
+stream
+                    flows: 68
+    released_max_flow_mem: 1786
+  released_total_flow_mem: 44008
+--------------------------------------------------
+stream_tcp
+                 sessions: 4
+                      max: 4
+                  created: 4
+                 released: 4
+             instantiated: 4
+                   setups: 4
+                   events: 4
+             syn_trackers: 4
+              segs_queued: 4
+            segs_released: 4
+                segs_used: 4
+          rebuilt_packets: 4
+            rebuilt_bytes: 40
+          server_cleanups: 4
+                     syns: 4
+                 max_segs: 1
+                max_bytes: 10
+ flush_on_asymmetric_flow: 4
+         asymmetric_flows: 4
+--------------------------------------------------
+stream_udp
+                 sessions: 64
+                      max: 64
+                  created: 64
+                 released: 64
+              total_bytes: 439912
+--------------------------------------------------
+Summary Statistics
+--------------------------------------------------
+timing
+                  runtime: 00:00:00
+                  seconds: 0.044505
+                 pkts/sec: 449388
+                Mbits/sec: 230
+o")~   Snort exiting
