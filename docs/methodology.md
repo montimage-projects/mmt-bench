@@ -46,7 +46,8 @@ How fast a tool processes a pcap it reads from memory.
   tool's own evidence bounds — for mmt-probe, from the `[1]` version
   report's timestamp (written at the last worker's init, just before the
   packet loop) to the last status line's arrival (every packet then
-  counted). The harness records it as `processing_s` and labels the pass
+  counted); for zeek, `zeek -Q`'s `processing` seconds, the tool's own
+  packet-loop interval. The harness records it as `processing_s` and labels the pass
   `timing.basis: tool`. It is cross-checked with `wall_s` (the tool
   process's start-to-exit): a processing interval that does not sit inside
   its wall window (beyond a 50 ms clock-skew tolerance) makes the pass
@@ -57,7 +58,11 @@ How fast a tool processes a pcap it reads from memory.
 - Bytes are **captured bytes** — the pcap's `incl_len`, Ethernet header
   included, no wire overhead (no preamble, IFG or FCS).
 - The tool's packet count answers to the corpus manifest's declared count:
-  a mismatch makes the pass `invalid`, as does an abnormal exit. Upstream
+  a mismatch makes the pass `invalid`, as does an abnormal exit. For zeek
+  the count is the adapter's `mbench.log` row — `get_net_stats()` written
+  at `zeek_done`; `stats.log`'s last record lags the pcap's tail by one
+  packet, so it is kept as evidence (`extra.stats_pkts_proc`), never the
+  source. Upstream
   mmt-probe's signal handlers masked a crash as return code 0 (`_exit(0)`
   on SIGABRT/SIGSEGV), so the log's clean-exit markers, not the exit
   status, say a run ended well; the pinned fork build dies by the signal
@@ -609,6 +614,8 @@ re-run every time the image is rebuilt, before the next campaign.
 - A tool-comparison report (mmt vs Suricata vs Snort, P5) is not committed
   to `results/`. It stays local, under the git-ignored `local/`, until it
   passes a licence and fairness review (design, decision 1).
+- The tool licences that review clears: Zeek is BSD-3-Clause (#87);
+  Suricata's and Snort 3's are recorded by their adapter issues (#85, #86).
 - Quiet host (#78): when a campaign needs the model servers stopped, the
   harness checks them before any pause, staging or container and *refuses*
   the run while one is up — a listed model unit active or unreadable

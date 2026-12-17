@@ -10,7 +10,7 @@ How each measurement is taken is in [methodology.md](methodology.md).
 
 ## B1. Scope and principles
 
-- Systems under test (SUT tools): mmt-probe with mmt-dpi and mmt-security first. Then Suricata and Snort 3, and later Zeek, all through the same adapter interface.
+- Systems under test (SUT tools): mmt-probe with mmt-dpi and mmt-security first. Then Suricata, Snort 3 and Zeek, all through the same adapter interface.
 - One question per campaign, and a verdict in the report, the same discipline as m-bench.
 - Fair comparison rules:
   - the same pcaps;
@@ -43,9 +43,10 @@ mmt-bench/
     adapters/mmt_probe.py
     adapters/suricata.py    # phase P5
     adapters/snort3.py      # phase P5
+    adapters/zeek.py        # phase P5
     truth.py                # expected alerts -> detection scoring
     report/{render.py, charts.py}        # markdown + mermaid/svg, like m-bench
-  tools/docker/             # pinned images: mmt-probe, suricata, snort3, tcpreplay/trafgen
+  tools/docker/             # pinned images: mmt-probe, suricata, snort3, zeek, tcpreplay/trafgen
   corpus/manifest.yaml      # pcaps by sha256 + source + licence + ground truth; large files not in git
   rulesets/                 # rule-set definitions per tool (ids/categories), mapping tables
   campaigns/*.yaml          # one per question
@@ -158,7 +159,7 @@ Every pcap carries its sha256, source, licence, size, packet count, average pack
 - P2, rule cost: the layer and category sets, the N-sweep, the per-rule cost ranking, and the attack-density effect (C-mix-k).
 - P3, scale: the flow-count sweep (memory, throughput), synthetic 1k and 10k rules, and security threads 1/2/4 with the patched ring, labelled "patched, not released" until mmt-security fixes C1.
 - P4, online: veth lossless rate. Then ConnectX-7 if a cable is added (decision).
-- P5, other tools: Suricata and Snort 3 adapters, the coverage-matched rule sets, and the same campaigns. The report is "mmt vs Suricata vs Snort on the same SUT".
+- P5, other tools: Suricata, Snort 3 and Zeek adapters, the coverage-matched rule sets, and the same campaigns. The report is "mmt vs Suricata vs Snort vs Zeek on the same SUT".
 - P6, regression: a weekly small campaign on the dgx (or a self-hosted runner) per DPI, security and probe release, alerting on a slowdown of more than 5 %.
 
 ## B9. How the work is run
