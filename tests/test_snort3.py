@@ -234,9 +234,12 @@ def test_the_minimal_profile_loads_only_the_needed_inspectors(tmp_path: Path) ->
     conf = (workdir / "snort.lua").read_text(encoding="utf-8")
     # Only the bench's inspectors (#86): the stream framework plus
     # stream_tcp/stream_udp and http_inspect — never the rest of the
-    # shipped snort.lua's detection stack.
+    # shipped snort.lua's detection stack. `search_engine` is detection
+    # plumbing, not an inspector: the bench needs its raw-TCP pass so
+    # packet-level payload rules see the packet, not the PDU (#89).
     for module in ("stream", "stream_tcp", "stream_udp", "http_inspect"):
         assert re.search(rf"^{module} = ", conf, re.M), module
+    assert "search_engine = { detect_raw_tcp = true }" in conf
     for absent in (
         "appid",
         "dce_smb",
@@ -247,7 +250,6 @@ def test_the_minimal_profile_loads_only_the_needed_inspectors(tmp_path: Path) ->
         "rate_filter",
         "reputation",
         "rna",
-        "search_engine",
         "trace",
         "wizard",
     ):

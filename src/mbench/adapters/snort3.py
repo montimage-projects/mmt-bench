@@ -693,6 +693,12 @@ stream_tcp = { }
 stream_udp = { }
 http_inspect = { }
 
+-- the bench's rules detect the packet, not the reassembled PDU: without
+-- detect_raw_tcp a payload-bearing SYN's data is queued for reassembly
+-- before detection, and `flags:S; dsize:>0` can never qualify (the stock
+-- profile fires anyway — through its file-data path).
+search_engine = { detect_raw_tcp = true }
+
 binder =
 {
     { when = { proto = 'tcp', service = 'http' }, use = { type = 'http_inspect' } },
