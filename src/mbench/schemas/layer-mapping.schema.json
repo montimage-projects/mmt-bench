@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/montimage-projects/mmt-bench/schemas/layer-mapping.schema.json",
+  "title": "P5 layer-rules mapping",
+  "description": "rulesets/p5-layers/mapping.yaml (issue #88): every layer's trigger mapped to each tool's rule file, or not-expressible with reason and evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "layers"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "layer-rules-mapping"},
+    "trigger_params": {
+      "description": "The shared trigger constants, mirrored in src/mbench/corpus.py.",
+      "type": "object"
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["l2-eth", "l3-ip", "l4-tcp", "l4-udp", "l7-http"],
+      "properties": {
+        "l2-eth": {"$ref": "#/$defs/layer"},
+        "l3-ip": {"$ref": "#/$defs/layer"},
+        "l4-tcp": {"$ref": "#/$defs/layer"},
+        "l4-udp": {"$ref": "#/$defs/layer"},
+        "l7-http": {"$ref": "#/$defs/layer"}
+      }
+    }
+  },
+  "$defs": {
+    "tool_cell": {
+      "description": "Either the rule file relative to the layer directory, or a not-expressible record with reason and evidence.",
+      "anyOf": [
+        {"type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.(xml|rules|zeek)$"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["not-expressible"],
+          "properties": {
+            "not-expressible": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["reason", "evidence"],
+              "properties": {
+                "reason": {"type": "string", "minLength": 10},
+                "evidence": {"type": "string", "minLength": 10}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger", "tools"],
+      "properties": {
+        "trigger": {"type": "string", "minLength": 1},
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mmt-probe", "suricata", "snort3", "zeek"],
+          "properties": {
+            "mmt-probe": {"$ref": "#/$defs/tool_cell"},
+            "suricata": {"$ref": "#/$defs/tool_cell"},
+            "snort3": {"$ref": "#/$defs/tool_cell"},
+            "zeek": {"$ref": "#/$defs/tool_cell"}
+          }
+        }
+      }
+    }
+  }
+}

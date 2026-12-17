@@ -72,11 +72,12 @@
         },
         "description": {"type": "string", "minLength": 1},
         "generator": {
-          "description": "The parameters that regenerate the capture byte for byte: corpus gen's set, corpus import's pinned sources and units, or corpus mix's base, attacks and rate.",
+          "description": "The parameters that regenerate the capture byte for byte: corpus gen's set, corpus import's pinned sources and units, corpus mix's base, attacks and rate, or corpus gen c-layers' variant and per-layer trigger counts.",
           "oneOf": [
             {"$ref": "#/$defs/generator_gen"},
             {"$ref": "#/$defs/generator_import"},
-            {"$ref": "#/$defs/generator_mix"}
+            {"$ref": "#/$defs/generator_mix"},
+            {"$ref": "#/$defs/generator_layers"}
           ]
         }
       }
@@ -97,6 +98,33 @@
           "description": "How many leading packets are TCP SYN carrying payload (the mmt-security rule-13 trigger); present only when non-zero.",
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "generator_layers": {
+      "description": "For the c-layers pair written by mbench corpus gen c-layers: the variant and the exact per-layer trigger counts its truth file lists.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "seed", "packets", "flows", "variant", "trigger_counts"],
+      "properties": {
+        "kind": {"const": "layers"},
+        "version": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer", "minimum": 0},
+        "packets": {"type": "integer", "minimum": 1},
+        "flows": {"type": "integer", "minimum": 1},
+        "variant": {"enum": ["match", "nomatch"]},
+        "trigger_counts": {
+          "description": "Exact triggers per layer: ~1% of the capture in match, all zero in nomatch.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["l2-eth", "l3-ip", "l4-tcp", "l4-udp", "l7-http"],
+          "properties": {
+            "l2-eth": {"type": "integer", "minimum": 0},
+            "l3-ip": {"type": "integer", "minimum": 0},
+            "l4-tcp": {"type": "integer", "minimum": 0},
+            "l4-udp": {"type": "integer", "minimum": 0},
+            "l7-http": {"type": "integer", "minimum": 0}
+          }
         }
       }
     },

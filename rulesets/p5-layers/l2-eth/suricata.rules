@@ -1,0 +1,11 @@
+# P5 layer rule (mmt-bench #88), l2-eth: ARP reply whose sender IP is in a
+# watched set.
+#
+# NOT EXPRESSIBLE on the pinned Suricata 8.0.9: `alert arp`/`alert ether`
+# does not exist — the parser rejects the signature outright and no rules
+# load. The feature arrives with Suricata 9.0 (suricata commit 232276a,
+# ticket #8313, target 9.0.0-beta1); the 8.0.x backport (subtask #8314) is
+# not in this build. Expressible from Suricata 9.0 — revisit when the image
+# pin moves to a released 9.x. The rule text is kept, never loaded, at
+# l2-eth/suricata.rules.9x (a `*.rules`-globbing stage skips it).
+# See rulesets/p5-layers/mapping.yaml (l2-eth/suricata: not-expressible).

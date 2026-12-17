@@ -1,0 +1,6 @@
+# P5 layer rule (mmt-bench #88), l4-udp: UDP to port 53535 with payload
+# prefix P5UDPX: (corpus constants LAYER_UDP_PORT / LAYER_UDP_PREFIX).
+# Snort 3: depth/offset/distance/within are parameters of content
+# (comma-separated inside the same option), never standalone keywords —
+# `depth:7;` is rejected: "unknown rule keyword: depth".
+alert udp any any -> any 53535 (msg:"P5 l4-udp UDP payload prefix"; content:"P5UDPX:",depth 7; sid:9100004; rev:1;)

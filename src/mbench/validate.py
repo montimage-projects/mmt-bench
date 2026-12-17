@@ -51,6 +51,7 @@ SWEEP_SCHEMA = "sweep.schema.json"
 RUN_SCHEMA = "run.schema.json"
 CLASSIFICATION_SCHEMA = "rule-classification.schema.json"
 CLASS_OVERRIDES_SCHEMA = "rule-class-overrides.schema.json"
+LAYER_MAPPING_SCHEMA = "layer-mapping.schema.json"
 
 
 @cache
@@ -357,6 +358,14 @@ def is_class_overrides(path: Path, data: Any) -> bool:
     )
 
 
+def is_layer_mapping(path: Path, data: Any) -> bool:
+    """The P5 layer→tools mapping: ``kind: layer-rules-mapping``, or a file
+    named ``mapping.yaml`` under ``rulesets/``."""
+    return (isinstance(data, dict) and data.get("kind") == "layer-rules-mapping") or (
+        path.name == "mapping.yaml" and "rulesets" in path.parts
+    )
+
+
 def ruleset_errors(definition: Any) -> list[str]:
     """Every reason ``definition`` is not a valid ruleset def; empty if it is."""
     validator = Draft202012Validator(schema(RULESET_SCHEMA))
@@ -379,6 +388,35 @@ def classification_errors(document: Any) -> list[str]:
             for leaf in _leaf_errors(error)
         }
     )
+
+
+def layer_mapping_errors(document: Any, base_dir: Path | None = None) -> list[str]:
+    """Every reason ``document`` is not a valid layer-rules mapping: schema
+    errors plus, when ``base_dir`` is known, a rule file a cell names but
+    does not exist."""
+    validator = Draft202012Validator(schema(LAYER_MAPPING_SCHEMA))
+    errors = sorted(
+        {
+            describe(leaf)
+            for error in validator.iter_errors(document)
+            for leaf in _leaf_errors(error)
+        }
+    )
+    if errors or base_dir is None or not isinstance(document, dict):
+        return errors
+    layers = document.get("layers")
+    if not isinstance(layers, dict):
+        return errors
+    for layer_name, layer in layers.items():
+        tools = layer.get("tools") if isinstance(layer, dict) else None
+        if not isinstance(tools, dict):
+            continue
+        for tool, cell in tools.items():
+            if isinstance(cell, str) and not (base_dir / cell).is_file():
+                errors.append(
+                    f"layers.{layer_name}.tools.{tool}: rule file {base_dir / cell} does not exist"
+                )
+    return sorted(errors)
 
 
 def _classified_ids_beside(path: Path) -> set[int] | None:
@@ -822,6 +860,17 @@ def _validate_yaml(p: Path, text: str) -> Report:
         )
         if report.ok:
             report.summary = f"{len(data['overrides'])} override(s)"
+        return report
+    if is_layer_mapping(p, data):
+        report = Report(str(p), "layer-rules mapping", layer_mapping_errors(data, p.parent))
+        if report.ok:
+            tool_cells = [
+                cell for layer in data["layers"].values() for cell in layer["tools"].values()
+            ]
+            expressible = sum(1 for cell in tool_cells if isinstance(cell, str))
+            report.summary = (
+                f"{len(data['layers'])} layers, {expressible}/{len(tool_cells)} cells expressible"
+            )
         return report
     if is_ruleset(p, data):
         report = Report(str(p), "ruleset", ruleset_errors(data))

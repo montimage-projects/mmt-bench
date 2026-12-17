@@ -241,7 +241,11 @@ def _configure_corpus(p: argparse.ArgumentParser) -> None:
         "and add its entry to the manifest. Byte-for-byte deterministic: the same "
         "set, seed, packet and flow counts always give the same file.",
     )
-    gen.add_argument("set", choices=sorted(corpus.SETS), help="the synthetic set")
+    gen.add_argument(
+        "set",
+        choices=sorted([*corpus.SETS, corpus.LAYERS_SET]),
+        help="the synthetic set (c-layers writes both -match and -nomatch variants)",
+    )
     gen.add_argument("--seed", type=int, default=0, metavar="N", help="default: 0")
     gen.add_argument(
         "--packets",
@@ -435,6 +439,9 @@ def _load_manifest(path: Path, command: str) -> tuple[dict[str, Any] | None, int
 def _corpus_gen(ns: argparse.Namespace) -> int:
     from mbench import corpus
 
+    if ns.set == corpus.LAYERS_SET:
+        return _corpus_gen_layers(ns)
+
     spec = corpus.SETS[ns.set]
     label = ns.label or spec.name
     packets = spec.packets if ns.packets is None else ns.packets
@@ -467,6 +474,44 @@ def _corpus_gen(ns: argparse.Namespace) -> int:
         f"{entry['path']}: {outcome} ({entry['packets']} packets of "
         f"{entry['avg_packet_bytes']:g} B, sha256 {entry['sha256']})"
     )
+    return EXIT_OK
+
+
+def _corpus_gen_layers(ns: argparse.Namespace) -> int:
+    """``gen c-layers``: writes the ``-match`` and ``-nomatch`` variants."""
+    from mbench import corpus
+
+    if ns.data_in_syn:
+        print(
+            "mbench corpus gen: --data-in-syn does not apply to c-layers",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    packets = ns.packets if ns.packets is not None else corpus.LAYERS_DEFAULT_PACKETS
+    flows = ns.flows if ns.flows is not None else corpus.LAYERS_DEFAULT_FLOWS
+    label_prefix = ns.label or corpus.LAYERS_SET
+    manifest, status = _load_manifest(ns.manifest, "gen")
+    if manifest is None:
+        return status
+    try:
+        results = corpus.gen_layers_entry(
+            ns.manifest, ns.seed, packets, flows, label_prefix, manifest
+        )
+    except corpus.ManifestError as exc:
+        print(f"mbench corpus gen: {exc}", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    except (OSError, ValueError) as exc:
+        print(f"mbench corpus gen: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    for entry, outcome in results:
+        triggers = entry["generator"]["trigger_counts"]
+        counts = ", ".join(f"{layer} {n}" for layer, n in triggers.items())
+        print(
+            f"{entry['path']}: {outcome} ({entry['packets']} packets, "
+            f"triggers {counts}, sha256 {entry['sha256']})"
+        )
     return EXIT_OK
 
 

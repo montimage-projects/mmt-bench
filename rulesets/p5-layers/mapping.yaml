@@ -1,0 +1,92 @@
+# P5 layer rules mapping (issue #88): one trigger per network layer expressed
+# in each of the four tools. A cell is either the rule file (path relative to
+# the repo root) or `not-expressible` with the reason and its evidence — a
+# different trigger is never substituted.
+#
+# Trigger parameters are single-sourced in src/mbench/corpus.py (the LAYER_*
+# constants): the c-layers corpus and these rules read the same values.
+#
+# The mmt-probe rules keep the shipped-rule shape (e.g. shipped rules 13 and
+# 15 in the pinned image): a context event then a trigger event, and the
+# second event `ip.src != ip.dst` is the idiom's IP-sanity check — a packet
+# whose source equals its destination never alerts. It is kept because the
+# shipped rules carry it, not because the trigger needs it.
+schema_version: 1
+kind: layer-rules-mapping
+trigger_params:
+  watched_arp_senders: ["198.18.0.10", "198.18.0.11"]
+  ipv4_ttl: 99
+  tcp_syn_dport: 8080
+  udp_port: 53535
+  udp_prefix: "P5UDPX:"
+  http_uri_token: "mb5token"
+layers:
+  l2-eth:
+    trigger: "ARP reply whose sender IP is in a watched set"
+    tools:
+      mmt-probe: l2-eth/mmt.xml
+      suricata:
+        not-expressible:
+          reason: >-
+            `alert arp`/`alert ether` does not exist in the pinned Suricata
+            8.0.9 — the parser rejects the signature outright, zero rules
+            load. It arrives with Suricata 9.0 (suricata commit 232276a,
+            ticket #8313, target 9.0.0-beta1); the 8.0.x backport (subtask
+            #8314) is not in this build. Expressible from Suricata 9.0 —
+            revisit when the pin moves to a released 9.x. The rule text is
+            kept, never loaded, at l2-eth/suricata.rules.9x.
+          evidence: >-
+            mmt-bench/suricata (Suricata 8.0.9): "E: detect: error parsing
+            signature ... alert arp ...", "W: detect: 1 rule files
+            specified, but no rules were loaded!" — even the trivial form
+            `alert arp any any -> any any`.
+      snort3:
+        not-expressible:
+          reason: >-
+            Snort 3 signatures match IP/TCP/UDP/ICMP traffic and service
+            buffers; no rule option inspects ARP fields (opcode, sender or
+            target protocol address). The arp_spoof inspector only detects a
+            unicast ARP request or an IP-MAC pair differing from its static
+            configuration — it cannot alert on a sender-IP set.
+          evidence: >-
+            Snort 3 user manual, rule options and the arp_spoof inspector
+            section (no ARP header keywords).
+      zeek: l2-eth/zeek.zeek
+  l3-ip:
+    trigger: "IPv4 packet with TTL 99"
+    tools:
+      mmt-probe: l3-ip/mmt.xml
+      suricata: l3-ip/suricata.rules
+      snort3: l3-ip/snort.rules
+      zeek: l3-ip/zeek.zeek
+  l4-tcp:
+    trigger: "TCP SYN carrying payload"
+    tools:
+      mmt-probe: l4-tcp/mmt.xml
+      suricata: l4-tcp/suricata.rules
+      snort3: l4-tcp/snort.rules
+      zeek: l4-tcp/zeek.zeek
+  l4-udp:
+    trigger: "UDP datagram to port 53535 with payload prefix 'P5UDPX:'"
+    tools:
+      mmt-probe:
+        not-expressible:
+          reason: >-
+            mmt-dpi extracts only src_port, dest_port, len and checksum for
+            UDP — no UDP payload attribute exists (unlike tcp.p_payload), so
+            neither a boolean expression nor an embedded function, which only
+            receives attribute values, can read the UDP payload. meta.*
+            attributes carry no packet bytes.
+          evidence: >-
+            mmt-dpi sdk/include/tcpip/mmt_tcpip_attributes.h: UDP_ATTRIBUTES_NB
+            covers UDP_SRC_PORT, UDP_DEST_PORT, UDP_LEN, UDP_CHECKSUM only.
+      suricata: l4-udp/suricata.rules
+      snort3: l4-udp/snort.rules
+      zeek: l4-udp/zeek.zeek
+  l7-http:
+    trigger: "HTTP/1.1 request whose URI contains 'mb5token'"
+    tools:
+      mmt-probe: l7-http/mmt.xml
+      suricata: l7-http/suricata.rules
+      snort3: l7-http/snort.rules
+      zeek: l7-http/zeek.zeek

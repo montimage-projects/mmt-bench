@@ -2875,3 +2875,55 @@ entries:
       frame-not-attributable: 5
       ip-encapsulated-inner: -27
       ip-fragment-non-initial: 912
+- label: c-layers-match
+  path: data/c-layers-match.pcap
+  sha256: 58768d2c11719e81de742d6a43be74e7bd1d0cb262881264e5117bda51742c7c
+  size_bytes: 888924
+  packets: 10000
+  avg_packet_bytes: 72.89
+  source: 'synthetic: mbench corpus gen c-layers --seed 0 --packets 10000 --flows
+    64'
+  licence: CC0-1.0
+  ground_truth: data/c-layers-match.truth.json
+  local_only: false
+  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; match
+    variant, 100 trigger units per layer
+  generator:
+    kind: layers
+    version: 1
+    seed: 0
+    packets: 10000
+    flows: 64
+    variant: match
+    trigger_counts:
+      l2-eth: 100
+      l3-ip: 100
+      l4-tcp: 100
+      l4-udp: 100
+      l7-http: 100
+- label: c-layers-nomatch
+  path: data/c-layers-nomatch.pcap
+  sha256: 7c4dfa0ce14a6134b4ad6497d6dc7c42d3a4111a965db0b851661867e110f73b
+  size_bytes: 886524
+  packets: 10000
+  avg_packet_bytes: 72.65
+  source: 'synthetic: mbench corpus gen c-layers --seed 0 --packets 10000 --flows
+    64'
+  licence: CC0-1.0
+  ground_truth: data/c-layers-nomatch.truth.json
+  local_only: false
+  description: synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; nomatch
+    variant, 100 trigger units per layer
+  generator:
+    kind: layers
+    version: 1
+    seed: 0
+    packets: 10000
+    flows: 64
+    variant: nomatch
+    trigger_counts:
+      l2-eth: 0
+      l3-ip: 0
+      l4-tcp: 0
+      l4-udp: 0
+      l7-http: 0

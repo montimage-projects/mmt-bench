@@ -859,3 +859,184 @@ def test_cli_check_unreadable_names_the_manifest_relative_path(
     assert "x: UNREADABLE" in printed and "y: UNREADABLE" in printed
     assert "data/x.pcap" in printed and "data/y.pcap" in printed
     assert str(tmp_path) not in printed
+
+
+# --- the c-layers generator (#88) --------------------------------------------
+
+
+def layer_hits(frame: bytes) -> set[str]:
+    """The c-layers triggers a frame satisfies, decoded straight from bytes —
+    the same conditions the rulesets/p5-layers rules express."""
+    hits: set[str] = set()
+    etype = struct.unpack(">H", frame[12:14])[0]
+    if etype == 0x0806:  # ARP
+        arp = frame[14:]
+        spa = ".".join(str(b) for b in arp[14:18])
+        if struct.unpack(">H", arp[6:8])[0] == 2 and spa in corpus.LAYER_ARP_WATCHED:
+            hits.add("l2-eth")
+        return hits
+    if etype != 0x0800:
+        return hits
+    ip = frame[14:]
+    ihl = (ip[0] & 0x0F) * 4
+    total = struct.unpack(">H", ip[2:4])[0]
+    if ip[8] == corpus.LAYER_TRIGGER_TTL:
+        hits.add("l3-ip")
+    l4 = ip[ihl:total]
+    if ip[9] == 6:  # TCP
+        doff = (l4[12] >> 4) * 4
+        payload = l4[doff:]
+        if l4[13] == 0x02 and payload:
+            hits.add("l4-tcp")
+        request_line = payload.split(b"\r\n", 1)[0]
+        if request_line.startswith(b"GET ") and corpus.LAYER_HTTP_TOKEN.encode() in request_line:
+            hits.add("l7-http")
+    elif ip[9] == 17:  # UDP
+        dport = struct.unpack(">H", l4[2:4])[0]
+        if dport == corpus.LAYER_UDP_PORT and l4[8:].startswith(corpus.LAYER_UDP_PREFIX):
+            hits.add("l4-udp")
+    return hits
+
+
+def layer_counts(path: Path) -> dict[str, int]:
+    counts = {layer: 0 for layer in corpus.LAYER_NAMES}
+    for frame, _ in frames(path):
+        for hit in layer_hits(frame):
+            counts[hit] += 1
+    return counts
+
+
+def test_layers_match_hits_exactly_per_layer(tmp_path: Path) -> None:
+    out = tmp_path / "x.pcap"
+    attacks, per_layer = corpus.generate_layers(0, 1000, 8, out, match=True)
+    assert per_layer == 10 and len(attacks) == 5 * per_layer
+    assert layer_counts(out) == dict.fromkeys(corpus.LAYER_NAMES, per_layer)
+
+
+def test_layers_nomatch_has_zero_triggers(tmp_path: Path) -> None:
+    out = tmp_path / "x.pcap"
+    attacks, per_layer = corpus.generate_layers(0, 1000, 8, out, match=False)
+    assert per_layer == 10 and attacks == []
+    assert layer_counts(out) == dict.fromkeys(corpus.LAYER_NAMES, 0)
+
+
+def test_layers_same_seed_same_bytes(tmp_path: Path) -> None:
+    a, b, c, d = (tmp_path / n for n in "abcd")
+    corpus.generate_layers(42, 500, 4, a, match=True)
+    corpus.generate_layers(42, 500, 4, b, match=True)
+    corpus.generate_layers(43, 500, 4, c, match=True)
+    corpus.generate_layers(42, 500, 4, d, match=False)
+    assert a.read_bytes() == b.read_bytes()
+    assert a.read_bytes() != c.read_bytes()
+    assert a.read_bytes() != d.read_bytes()
+
+
+def test_layers_ip_frames_have_valid_checksums(tmp_path: Path) -> None:
+    out = tmp_path / "x.pcap"
+    corpus.generate_layers(1, 500, 4, out, match=True)
+    for frame, _ in frames(out):
+        if frame[12:14] == b"\x08\x06":
+            continue  # ARP: nothing to checksum
+        ip = frame[14:]
+        assert ip[0] == 0x45
+        assert _fold(_sum16(ip[:20])) == 0xFFFF, "bad IPv4 header checksum"
+        proto, l4 = ip[9], ip[20:]
+        pseudo = ip[12:20] + struct.pack(">BBH", 0, proto, len(l4))
+        assert _fold(_sum16(pseudo) + _sum16(l4)) == 0xFFFF, f"bad L4 checksum proto {proto}"
+
+
+def test_layers_tcp_units_are_complete_exchanges(tmp_path: Path) -> None:
+    """Every trigger 5-tuple runs a real handshake: [SYN,SYN-ACK,ACK] for the
+    l4-tcp unit, a full request/teardown for each HTTP flow."""
+    out = tmp_path / "x.pcap"
+    corpus.generate_layers(0, 500, 4, out, match=True)
+    flows: dict[tuple[bytes, bytes, int, int], dict[str, list[int]]] = {}
+    service_ports = {corpus.LAYER_TCP_DPORT, corpus.LAYER_HTTP_DPORT}
+    for frame, _ in frames(out):
+        if frame[12:14] != b"\x08\x00":
+            continue
+        ip = frame[14:]
+        if ip[9] != 6:
+            continue
+        tcp = ip[20:]
+        sport, dport = struct.unpack(">HH", tcp[:4])
+        # Normalise to the client's tuple: the service port is the server side.
+        assert sport in service_ports or dport in service_ports
+        if dport in service_ports:
+            key = (ip[12:16], ip[16:20], sport, dport)
+            side = "c2s"
+        else:
+            key = (ip[16:20], ip[12:16], dport, sport)
+            side = "s2c"
+        flows.setdefault(key, {"c2s": [], "s2c": []})[side].append(tcp[13])
+    by_dport = {corpus.LAYER_TCP_DPORT: 0, corpus.LAYER_HTTP_DPORT: 0}
+    for (_, _, _, dport), sides in flows.items():
+        if dport == corpus.LAYER_TCP_DPORT:
+            assert sides == {"c2s": [0x02, 0x10], "s2c": [0x12]}
+        else:
+            assert sides == {"c2s": [0x02, 0x10, 0x18, 0x11, 0x10], "s2c": [0x12, 0x18, 0x11]}
+        by_dport[dport] += 1
+    assert by_dport == {corpus.LAYER_TCP_DPORT: 5, corpus.LAYER_HTTP_DPORT: 5}
+
+
+def test_layers_rejects_too_few_packets(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="packet count"):
+        corpus.generate_layers(0, 10, 4, tmp_path / "x.pcap", match=True)
+
+
+def test_gen_layers_entry_writes_both_variants(tmp_path: Path) -> None:
+    mpath = tmp_path / "manifest.yaml"
+    m = corpus.load(mpath)
+    pairs = corpus.gen_layers_entry(mpath, 0, 1000, 8, "x", m)
+    assert [(e["label"], o) for e, o in pairs] == [
+        ("x-match", "generated"),
+        ("x-nomatch", "generated"),
+    ]
+    match, nomatch = (e for e, _ in pairs)
+    assert match["generator"]["trigger_counts"] == dict.fromkeys(corpus.LAYER_NAMES, 10)
+    assert nomatch["generator"]["trigger_counts"] == dict.fromkeys(corpus.LAYER_NAMES, 0)
+    gt = truth.load(tmp_path / "data" / "x-match.truth.json")
+    assert len(gt.attacks) == 50 and gt.pcap_sha256 == match["sha256"]
+    assert truth.load(tmp_path / "data" / "x-nomatch.truth.json").attacks == ()
+    assert validate.manifest_errors(corpus.load(mpath)) == []
+    # A re-run with the same parameters is unchanged, like gen_entry.
+    m = corpus.load(mpath)
+    assert all(o == "unchanged" for _, o in corpus.gen_layers_entry(mpath, 0, 1000, 8, "x", m))
+
+
+def test_gen_layers_entry_refuses_a_label_it_does_not_own(tmp_path: Path) -> None:
+    mpath = tmp_path / "manifest.yaml"
+    corpus.save(mpath, manifest(entry(label="x-match")))
+    with pytest.raises(ValueError, match="x-match"):
+        corpus.gen_layers_entry(mpath, 0, 500, 4, "x", corpus.load(mpath))
+
+
+def test_cli_gen_layers(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mpath = tmp_path / "manifest.yaml"
+    rc = main(
+        [
+            "corpus",
+            "gen",
+            "c-layers",
+            "--seed",
+            "0",
+            "--packets",
+            "500",
+            "--flows",
+            "4",
+            "--manifest",
+            str(mpath),
+        ]
+    )
+    assert rc == EXIT_OK
+    printed = capsys.readouterr().out
+    assert "data/c-layers-match.pcap" in printed and "data/c-layers-nomatch.pcap" in printed
+    assert "l2-eth 5" in printed and "l7-http 5" in printed
+    assert "l2-eth 0" in printed
+    assert validate.manifest_errors(corpus.load(mpath)) == []
+
+
+def test_cli_gen_layers_rejects_data_in_syn(capsys: pytest.CaptureFixture[str]) -> None:
+    rc = main(["corpus", "gen", "c-layers", "--data-in-syn", "1"])
+    assert rc == EXIT_USAGE
+    assert "--data-in-syn" in capsys.readouterr().err

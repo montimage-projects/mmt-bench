@@ -1,0 +1,3 @@
+# P5 layer rule (mmt-bench #88), l4-tcp: TCP SYN carrying payload.
+# flags:S = SYN flag set; dsize:>0 = payload present.
+alert tcp any any -> any any (msg:"P5 l4-tcp TCP SYN with payload"; flags:S; dsize:>0; sid:9100003; rev:1;)
