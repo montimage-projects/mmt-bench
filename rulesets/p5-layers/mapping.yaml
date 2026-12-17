@@ -19,7 +19,21 @@ layers:
     trigger: "ARP reply whose sender IP is in a watched set"
     tools:
       mmt-probe: l2-eth/mmt.xml
-      suricata: l2-eth/suricata.rules
+      suricata:
+        not-expressible:
+          reason: >-
+            `alert arp`/`alert ether` does not exist in the pinned Suricata
+            8.0.9 — the parser rejects the signature outright, zero rules
+            load. It arrives with Suricata 9.0 (suricata commit 232276a,
+            ticket #8313, target 9.0.0-beta1); the 8.0.x backport (subtask
+            #8314) is not in this build. Expressible from Suricata 9.0 —
+            revisit when the pin moves to a released 9.x. The rule text is
+            kept, never loaded, at l2-eth/suricata.rules.9x.
+          evidence: >-
+            mmt-bench/suricata (Suricata 8.0.9): "E: detect: error parsing
+            signature ... alert arp ...", "W: detect: 1 rule files
+            specified, but no rules were loaded!" — even the trivial form
+            `alert arp any any -> any any`.
       snort3:
         not-expressible:
           reason: >-

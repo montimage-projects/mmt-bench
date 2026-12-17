@@ -31,7 +31,11 @@ MAPPING = P5 / "mapping.yaml"
 COMPILE_IMAGE = "mmt-bench/mmt-probe:f88"
 RUN_IMAGE = "mmt-bench/mmt-probe:local"
 TOOLS = ("mmt-probe", "suricata", "snort3", "zeek")
-NOT_EXPRESSIBLE = {("l2-eth", "snort3"), ("l4-udp", "mmt-probe")}
+NOT_EXPRESSIBLE = {
+    ("l2-eth", "snort3"),
+    ("l2-eth", "suricata"),
+    ("l4-udp", "mmt-probe"),
+}
 
 needs_docker = pytest.mark.skipif(not _docker_usable(), reason="docker is not usable")
 docker_test = pytest.mark.docker
@@ -132,7 +136,9 @@ def test_mmt_xml_is_wellformed_with_the_mapped_property_id() -> None:
 def test_trigger_constants_are_single_sourced() -> None:
     """Each rule file names the trigger constants from mbench.corpus, so a
     constant change there shows up as a failing test here."""
-    arp_texts = [_expressible("l2-eth", tool) for tool in ("mmt-probe", "suricata", "zeek")]
+    arp_texts = [_expressible("l2-eth", tool) for tool in ("mmt-probe", "zeek")]
+    # the unloaded .9x file carries the same constants for the future 9.x pin
+    arp_texts.append((P5 / "l2-eth" / "suricata.rules.9x").read_text())
     for text in arp_texts:
         for ip in corpus.LAYER_ARP_WATCHED:
             octets = ip.split(".")
@@ -152,12 +158,24 @@ def test_trigger_constants_are_single_sourced() -> None:
 def test_suricata_snort_sids_match_the_rule_ids() -> None:
     for layer in corpus.LAYER_NAMES:
         for tool, fname in (("suricata", "suricata.rules"), ("snort3", "snort.rules")):
-            cell = (P5 / layer / fname).read_text()
             ids = corpus.LAYER_RULE_IDS[layer].get(tool)
             if ids is None:
                 continue
+            cell = (P5 / layer / fname).read_text()
             sid = re.sub(r"^sid:", "", ids[0])
             assert f"sid:{sid};" in cell, f"{layer}/{tool} missing sid:{sid}"
+
+
+def test_the_9x_suricata_rule_is_never_the_loaded_file() -> None:
+    """The l2-eth suricata rule text lives in `suricata.rules.9x` — a name no
+    `*.rules` stage picks up — and the loaded name stays comment-only."""
+    rule_lines = (P5 / "l2-eth" / "suricata.rules.9x").read_text()
+    assert "alert arp" in rule_lines
+    assert not [
+        line
+        for line in (P5 / "l2-eth" / "suricata.rules").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
 
 
 def test_zeek_notice_names_match_the_rule_ids() -> None:

@@ -423,11 +423,10 @@ LAYER_PROTOS = {
 
 #: Rule ids each tool reports for a trigger of that layer: mmt property_id,
 #: Suricata/Snort sid, Zeek notice type. Tools that cannot express a layer are
-#: absent (l2-eth Snort 3, l4-udp mmt).
+#: absent (l2-eth Suricata and Snort 3, l4-udp mmt).
 LAYER_RULE_IDS = {
     "l2-eth": {
         "mmt-probe": ["9101"],
-        "suricata": ["sid:9100001", "9100001"],
         "zeek": ["P5_L2_ARP_WATCHED_SENDER"],
     },
     "l3-ip": {
