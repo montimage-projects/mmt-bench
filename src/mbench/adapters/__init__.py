@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from mbench.adapters.base import Adapter
 from mbench.adapters.mmt_probe import MmtProbeAdapter
+from mbench.adapters.zeek import ZeekAdapter
 
 #: Tool name -> adapter class, resolved by ``mbench run``.
 ADAPTERS: dict[str, type[Adapter]] = {
     "mmt-probe": MmtProbeAdapter,
+    "zeek": ZeekAdapter,
 }

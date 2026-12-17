@@ -295,8 +295,8 @@ def parse_image_ref(ref: str, docker: Docker | None = None) -> ImageRef:
     if found.returncode != 0 or not DIGEST_PATTERN.match(digest):
         raise InvalidValue(
             f"image: {ref!r} is a tag-only reference and the daemon did not return "
-            f"a sha256 digest for it (rc={found.returncode}); build it with "
-            "tools/docker/mmt-probe first"
+            f"a sha256 digest for it (rc={found.returncode}); build the "
+            "adapter's image under tools/docker/ first"
         )
     return ImageRef(ref, digest)
 
