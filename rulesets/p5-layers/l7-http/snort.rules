@@ -1,3 +1,10 @@
 # P5 layer rule (mmt-bench #88), l7-http: HTTP/1.1 request whose URI contains
 # the fixed token mb5token (corpus constant LAYER_HTTP_TOKEN).
-alert tcp any any -> any 80 (msg:"P5 l7-http URI token"; flow:established,to_server; service:http; http_uri; content:"mb5token"; sid:9100005; rev:1;)
+# Port-agnostic like the other tools: `service:http` matches flows the wizard
+# identifies as HTTP on any port, and `http_uri` is the http_inspect buffer.
+# It needs a profile that binds http_inspect to the http service — the
+# shipped snort.lua (the adapter's `recommended` profile) does via
+# `wizard = default_wizard` + the `service = 'http'` binder entry; a minimal
+# profile must keep those two, since port bindings alone cover only the
+# ports they name.
+alert tcp any any -> any any (msg:"P5 l7-http URI token"; flow:established,to_server; service:http; http_uri; content:"mb5token"; sid:9100005; rev:1;)

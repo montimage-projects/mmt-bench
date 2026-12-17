@@ -14,7 +14,7 @@ const uri_token: string = "mb5token";
 event http_request(c: connection, method: string, original_URI: string,
 		unescaped_URI: string, version: string)
 	{
-	if ( method == "GET" && uri_token in original_URI )
+	if ( uri_token in original_URI )
 		NOTICE([$note=P5_L7_HTTP_URI_TOKEN,
 			$msg=fmt("HTTP/1.1 URI contains %s", uri_token),
 			$conn=c]);

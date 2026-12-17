@@ -5,6 +5,12 @@
 #
 # Trigger parameters are single-sourced in src/mbench/corpus.py (the LAYER_*
 # constants): the c-layers corpus and these rules read the same values.
+#
+# The mmt-probe rules keep the shipped-rule shape (e.g. shipped rules 13 and
+# 15 in the pinned image): a context event then a trigger event, and the
+# second event `ip.src != ip.dst` is the idiom's IP-sanity check — a packet
+# whose source equals its destination never alerts. It is kept because the
+# shipped rules carry it, not because the trigger needs it.
 schema_version: 1
 kind: layer-rules-mapping
 trigger_params:
