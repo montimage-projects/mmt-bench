@@ -559,6 +559,10 @@ def _pass_record(
         record["timing"] = outcome.timing
     if outcome.expected_packets is not None:
         record["expected_packets"] = outcome.expected_packets
+    if outcome.unreported_packets is not None:
+        # The corpus's declared B2 gap — how many of its packets the
+        # reports were allowed to miss — kept visible next to the total.
+        record["unreported_packets"] = outcome.unreported_packets
     if outcome.perf is not None:
         record["perf"] = outcome.perf
     if outcome.background is not None:
@@ -628,8 +632,10 @@ def run_cell(
             campaign.timeout_s,
             clock=monotonic,
             # The corpus's declared packet count is what the tool's
-            # counters must equal — a mismatch invalidates the pass (B2).
+            # counters must equal — a mismatch invalidates the pass (B2);
+            # its declared unreported count is what the reports may miss.
             expected_packets=cell.corpus.packets,
+            unreported_packets=cell.corpus.unreported_packets,
             # The warm-up warms caches; cycles/pkt belongs to the measured
             # passes only, and so does their background accounting.
             perf_probe=perf_probe if kind == "measured" else None,

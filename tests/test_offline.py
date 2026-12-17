@@ -45,6 +45,7 @@ def _pass(
     tmp_path: Path,
     timeout: float = 5.0,
     expected_packets: int | None = None,
+    unreported_packets: int | None = None,
     step: float = 1.0,
 ) -> offline.Outcome:
     calls = itertools.count()
@@ -58,6 +59,7 @@ def _pass(
         (),
         timeout,
         expected_packets=expected_packets,
+        unreported_packets=unreported_packets,
         clock=lambda: next(calls) * step,
     )
 
@@ -314,6 +316,94 @@ def test_consistent_report_sums_stay_ok(tmp_path: Path) -> None:
             64_000_000,
             0,
             {"report_packets": 1_000_000, "report_bytes": 64_000_000, "status_lines": 2},
+        )
+    )
+    outcome = _pass(adapter, tmp_path, expected_packets=1_000_000)
+    assert outcome.status == "ok"
+
+
+def test_the_declared_unreported_gap_is_accepted(tmp_path: Path) -> None:
+    # B2's declared gap (W5): an imported corpus records the packet count
+    # the tool cannot attribute; the reports must carry exactly the rest.
+    (tmp_path / "rs.so").write_bytes(b"rules")
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(
+        run_counters=Counters(
+            1_000_000,
+            64_000_000,
+            0,
+            {"report_packets": 999_839, "report_bytes": 64_000_000, "status_lines": 2},
+        )
+    )
+    outcome = _pass(adapter, tmp_path, expected_packets=1_000_000, unreported_packets=161)
+    assert outcome.status == "ok"
+    assert outcome.unreported_packets == 161
+
+
+def test_a_wrong_declared_gap_is_refused(tmp_path: Path) -> None:
+    # A corpus declaring a wrong unreported count is refused: the same
+    # reports no longer satisfy reported == total - declared.
+    (tmp_path / "rs.so").write_bytes(b"rules")
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(
+        run_counters=Counters(
+            1_000_000,
+            64_000_000,
+            0,
+            {"report_packets": 999_839, "report_bytes": 64_000_000, "status_lines": 2},
+        )
+    )
+    outcome = _pass(adapter, tmp_path, expected_packets=1_000_000, unreported_packets=160)
+    assert outcome.status == "invalid"
+    assert "999839" in outcome.detail and "declares 160" in outcome.detail
+
+
+def test_a_declared_zero_gap_stays_exact(tmp_path: Path) -> None:
+    # A corpus declaring 0 wants reported == total exactly: the strict
+    # case (and an over-count cannot slip through either).
+    (tmp_path / "rs.so").write_bytes(b"rules")
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(
+        run_counters=Counters(
+            1_000_000,
+            64_000_000,
+            0,
+            {"report_packets": 1_000_000, "report_bytes": 64_000_000, "status_lines": 2},
+        )
+    )
+    outcome = _pass(adapter, tmp_path, expected_packets=1_000_000, unreported_packets=0)
+    assert outcome.status == "ok"
+
+
+def test_an_over_count_on_a_declared_corpus_is_invalid(tmp_path: Path) -> None:
+    # Reported more than total - declared: a tunnel over-attribution the
+    # corpus did not declare is as broken as an under-count.
+    (tmp_path / "rs.so").write_bytes(b"rules")
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(
+        run_counters=Counters(
+            1_000_000,
+            64_000_000,
+            0,
+            {"report_packets": 1_000_000, "report_bytes": 64_000_000, "status_lines": 2},
+        )
+    )
+    outcome = _pass(adapter, tmp_path, expected_packets=1_000_000, unreported_packets=161)
+    assert outcome.status == "invalid"
+    assert "unreported" in outcome.detail
+
+
+def test_an_undeclared_corpus_keeps_the_under_count_check(tmp_path: Path) -> None:
+    # Without a declaration the gate is exactly as before: a report
+    # shortfall fails; an over-count is not flagged (unchanged rule).
+    (tmp_path / "rs.so").write_bytes(b"rules")
+    make_pcap(tmp_path, "x.pcap")
+    adapter = FakeAdapter(
+        run_counters=Counters(
+            1_000_000,
+            64_000_000,
+            0,
+            {"report_packets": 1_000_005, "report_bytes": 64_000_000, "status_lines": 2},
         )
     )
     outcome = _pass(adapter, tmp_path, expected_packets=1_000_000)

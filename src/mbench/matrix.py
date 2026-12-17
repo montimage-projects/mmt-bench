@@ -47,7 +47,10 @@ class CorpusRef:
     :func:`mbench.corpus.result_ref` semantics: label and sha256, plus the
     public fields for a non-local entry. ``packets`` is the declared packet
     count a pass's counters are checked against: the tool must account for
-    every packet of the pinned capture (review B2).
+    every packet of the pinned capture (review B2). ``unreported_packets``
+    is the manifest's derived declaration of how many of them the tool's
+    reports will not carry — ``None`` for a corpus that declares none
+    (a path-pinned capture or an entry with no generator block).
     """
 
     label: str
@@ -56,6 +59,7 @@ class CorpusRef:
     truth: truth.GroundTruth | None
     ref: dict[str, Any]
     packets: int | None = None
+    unreported_packets: int | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +108,11 @@ class Campaign:
     #: the filter text as given, recorded so a window's batch says which
     #: core cluster it covered. ``None`` = the whole matrix ran.
     cpuset_filter: str | None = None
+    #: The ``--image TOOL=REF`` overrides ``mbench run`` applied (not a
+    #: campaign-file field, #84): the adapter image each named tool's cells
+    #: run on instead of its adapter's default. ``None`` = every tool on
+    #: its default image.
+    image_overrides: dict[str, str] | None = None
     #: The ``model_units`` of the file (#78): the model-server units the
     #: quiet-host gate watches and ``noise.services``/``model_stopped``
     #: record — default :data:`mbench.sut.MODEL_UNITS`; ``[]`` watches no
@@ -130,6 +139,9 @@ class Campaign:
             "verdict_cell": self.verdict_cell,
             "cgroup_parent": self.cgroup_parent,
             "cpuset_filter": self.cpuset_filter,
+            "image_overrides": (
+                dict(self.image_overrides) if self.image_overrides is not None else None
+            ),
             "model_units": list(self.model_units),
             "quiet_host_allow": list(self.quiet_host_allow),
         }
@@ -264,6 +276,8 @@ def _resolve_label(
     gt = None
     if entry.get("ground_truth"):
         gt = _load_truth(manifest_path.parent / str(entry["ground_truth"]), entry["sha256"])
+    gen = entry.get("generator")
+    declared = gen.get("unreported_packets") if isinstance(gen, dict) else None
     return CorpusRef(
         label,
         manifest_path.parent / str(entry["path"]),
@@ -271,6 +285,7 @@ def _resolve_label(
         gt,
         corpus.result_ref(entry),
         packets=entry.get("packets"),
+        unreported_packets=declared if isinstance(declared, int) else None,
     )
 
 

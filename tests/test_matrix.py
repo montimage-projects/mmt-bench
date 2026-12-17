@@ -217,7 +217,7 @@ def test_an_invalid_campaign_fails_before_any_resolution(tmp_path: Path, fake_to
 
 
 def test_an_unknown_tool_is_an_error(tmp_path: Path) -> None:
-    doc = campaign_doc([{"label": "x"}], tools=["suricata"])
+    doc = campaign_doc([{"label": "x"}], tools=["not-a-tool"])
     parts = layout(tmp_path, doc)
     with pytest.raises(matrix.CampaignError) as exc:
         _load(parts)

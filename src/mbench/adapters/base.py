@@ -42,7 +42,10 @@ Json = Any
 #: (``tcp``, ``udp``, ``icmp``, ``sctp``, ``http``, ``ngap``...).
 PROTO_PATTERN = re.compile(r"^[a-z][a-z0-9_.+-]*$")
 
-#: The config profiles of the fair-comparison rule (docs/methodology.md).
+#: The config profiles of the fair-comparison rule (docs/methodology.md):
+#: ``recommended`` every adapter offers; the second profile is the tool's
+#: own (the probe's ``tuned``, Suricata's ``minimal``). An adapter refuses
+#: a profile it does not implement.
 CONFIG_PROFILES = ("recommended", "tuned")
 
 #: An image digest, as the sut.json schema spells it.
@@ -460,7 +463,9 @@ class Adapter(abc.ABC):
         """Write the tool's config for ``ruleset`` and ``config_profile`` under ``workdir``.
 
         Returns the config files written, in the order the tool reads them.
-        ``config_profile`` is one of :data:`CONFIG_PROFILES`.
+        ``config_profile`` is one of the adapter's own profiles
+        (:data:`CONFIG_PROFILES` is the fair-comparison pair; a tool's
+        second profile is tool-specific, e.g. Suricata's ``minimal``, #85).
         """
 
     @abc.abstractmethod

@@ -3,6 +3,9 @@ integration test.
 
 It is skipped wherever docker is not usable (CI). The image is the one built
 by ``tools/docker/mmt-probe/``; when the tag is absent the test builds it.
+The tag is ``testimage.image_tag()``'s — ``MBENCH_TEST_IMAGE`` or the
+test-only ``mmt-bench/mmt-probe:test`` — never the ``:local`` tag the
+measurements pin (#84).
 The check pcaps, their ``check/expect`` files and the rule set all come from
 the image itself (``/opt/mmt/check``), pinned by the mmt-security commit the
 image is built from, so the test needs nothing from the host but docker.
@@ -27,6 +30,7 @@ from pathlib import Path
 
 import pytest
 from campaignfiles import write_provenance
+from testimage import image_tag, probe_adapter
 
 from mbench import corpus, pcap, truth
 from mbench.adapters.base import ImageRef, Ruleset, tools_record_errors
@@ -62,7 +66,7 @@ CHECK_CASES = [
     ),
 ]
 
-IMAGE = "mmt-bench/mmt-probe:local"
+IMAGE = image_tag()
 
 #: The run containers' name prefix — the one "no container left" checks
 #: filter on, so a long-lived ``mbench-capture-*`` container elsewhere on
@@ -86,16 +90,11 @@ needs_docker = pytest.mark.skipif(not _docker_usable(), reason="docker is not us
 
 @pytest.fixture(scope="module")
 def adapter() -> MmtProbeAdapter:
-    """The adapter on the built image, pinned by the daemon's image id.
+    """The adapter on the test image, pinned by the daemon's image id.
 
-    Builds the image first when the tag is absent.
+    Builds the resolved tag first when it is absent — never ``:local``.
     """
-    docker = CliDocker()
-    try:
-        return MmtProbeAdapter(IMAGE, docker=docker)
-    except Exception:
-        MmtProbeAdapter.build(IMAGE, docker=docker)
-        return MmtProbeAdapter(IMAGE, docker=docker)
+    return probe_adapter(IMAGE, CliDocker())
 
 
 def _run_ref(adapter: MmtProbeAdapter) -> str:
