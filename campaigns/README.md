@@ -14,7 +14,7 @@ question: does mmt-probe keep line rate on the small-packet set?
 tools: [mmt-probe]                # adapter names (mmt-probe, suricata); >1 tool -> local/results
 rulesets: [default]               # rulesets/<id>/, rulesets/<id>.so, or {id, path, threads?}
 config_profiles: [recommended]    # default; the fair-comparison rule wants both:
-                                  #   mmt-probe recommended+tuned, suricata recommended+minimal (#85)
+                                  #   mmt-probe recommended+tuned; suricata, snort3, zeek recommended+minimal
 corpus: [{label: c-small}]        # a manifest label, or {path, sha256, truth?, name?}
 threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
@@ -134,7 +134,7 @@ map when they drive the runner in-process.
 The zeek twin of `smoke.yaml`: the zeek adapter offline on the generated
 `smoke` and `smoke-large` entries, on both config profiles —
 `recommended` is Zeek's default site policy (`zeek -r <pcap> local`),
-`tuned` is bare mode (`zeek -b`, only the prelude's logging/notice/stats
+`minimal` is bare mode (`zeek -b`, only the prelude's logging/notice/stats
 frameworks plus the script). The ruleset is the committed
 `rulesets/zeek-syn-payload/` script — one `Mbench::Tcp_Syn_With_Payload`
 notice per TCP SYN carrying payload — so a pass must report one alert per

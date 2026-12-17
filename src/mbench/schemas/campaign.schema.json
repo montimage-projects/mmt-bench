@@ -131,7 +131,7 @@
           "minimal"
         ]
       },
-      "description": "Default: [recommended]. The fair-comparison rule wants recommended+tuned; the P5 tools' minimal is the stripped-down config (#85/#86). Each adapter accepts the subset it supports."
+      "description": "Default: [recommended]. One scheme for every tool: recommended is the tool's documented config; the second profile is tuned for mmt-probe and minimal for suricata, snort3 and zeek (stripped to what the ruleset needs; zeek's is bare mode). Each adapter refuses a profile outside its own pair."
     },
     "corpus": {
       "type": "array",

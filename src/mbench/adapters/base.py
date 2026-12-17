@@ -42,10 +42,12 @@ Json = Any
 #: (``tcp``, ``udp``, ``icmp``, ``sctp``, ``http``, ``ngap``...).
 PROTO_PATTERN = re.compile(r"^[a-z][a-z0-9_.+-]*$")
 
-#: The config profiles of the fair-comparison rule (docs/methodology.md).
-#: ``recommended`` and ``tuned`` are the rule's pair; ``minimal`` is the
-#: P5 tools' stripped-down config (only the inspectors the bench needs,
-#: #85/#86) — an adapter accepts the subset it supports.
+#: The config profiles, one scheme for every tool (docs/methodology.md,
+#: "Fair comparison"): ``recommended`` is the tool's documented config and
+#: every adapter offers it; ``tuned`` is mmt-probe's second profile;
+#: ``minimal`` is the P5 tools' second profile, stripped to what the ruleset
+#: needs (Suricata #85, Snort 3 #86, Zeek bare mode #87). Each adapter keeps
+#: its own ``PROFILES`` pair and refuses the others.
 CONFIG_PROFILES = ("recommended", "tuned", "minimal")
 
 #: An image digest, as the sut.json schema spells it.
@@ -463,9 +465,9 @@ class Adapter(abc.ABC):
         """Write the tool's config for ``ruleset`` and ``config_profile`` under ``workdir``.
 
         Returns the config files written, in the order the tool reads them.
-        ``config_profile`` is one of the adapter's own profiles
-        (:data:`CONFIG_PROFILES` is the fair-comparison pair; a tool's
-        second profile is tool-specific, e.g. Suricata's ``minimal``, #85).
+        ``config_profile`` is one of the adapter's own profiles, a pair out
+        of :data:`CONFIG_PROFILES`: ``recommended`` plus ``tuned``
+        (mmt-probe) or ``minimal`` (Suricata, Snort 3, Zeek).
         """
 
     @abc.abstractmethod

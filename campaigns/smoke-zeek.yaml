@@ -1,6 +1,6 @@
 # The zeek smoke campaign (#87): zeek offline on the generated smoke pcaps —
 # the same pipeline check as campaigns/smoke.yaml for mmt-probe, on both of
-# the adapter's profiles (recommended = the default site policy, tuned =
+# the adapter's profiles (recommended = the default site policy, minimal =
 # bare mode). The ruleset is the committed test script
 # rulesets/zeek-syn-payload/: one Mbench::Tcp_Syn_With_Payload notice per
 # TCP SYN carrying payload — the captures' first 4 packets — so a pass must
@@ -19,12 +19,12 @@ description: >-
   packets (currently 4) are TCP SYNs carrying payload — the test script's
   trigger — so a pass must report one notice per attack and detection rate
   1.0 against the generated truth. Both config profiles run: `recommended`
-  is the default site policy (zeek -r <pcap> local), `tuned` is bare mode
+  is the default site policy (zeek -r <pcap> local), `minimal` is bare mode
   (zeek -b, only the prelude's logging/notice/stats plus the script).
 mode: offline
 tools: [zeek]
 rulesets: [zeek-syn-payload]
-config_profiles: [recommended, tuned]
+config_profiles: [recommended, minimal]
 corpus: [{label: smoke}, {label: smoke-large}]
 threads: [0]
 cpusets: [""]

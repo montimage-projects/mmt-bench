@@ -23,10 +23,10 @@ pinned by manifest digest on the LTS line.
   detection, and is not an alert);
 - :meth:`ZeekAdapter.run_online` waits for P4.
 
-Two profiles (:data:`CONFIG_PROFILES`): ``recommended`` runs Zeek's
+Two profiles (:data:`PROFILES`): ``recommended`` runs Zeek's
 default site policy — ``zeek -r <pcap> local`` (the container's
 ``local.zeek``: base scripts plus the standard ``misc/stats`` and
-``misc/capture-loss`` logging); ``tuned`` runs *bare* — ``zeek -b``, which
+``misc/capture-loss`` logging); ``minimal`` runs *bare* — ``zeek -b``, which
 skips the whole ``base/`` tree so only the prelude's logging/notice/stats
 frameworks and the layer's scripts work. A ruleset with ``security:
 false`` loads no scripts at all (R0); an ``allow_empty`` one loads an
@@ -97,14 +97,19 @@ STATS_LOG = "stats.log"
 
 #: The profile's command line, minus the pcap and the scripts:
 #: ``recommended`` is the default site policy (``local`` — base scripts and
-#: the standard logging), ``tuned`` is bare mode (``-b``, only the prelude's
+#: the standard logging), ``minimal`` is bare mode (``-b``, only the prelude's
 #: frameworks). Both pass ``-D`` (deterministic seeds, so a repeated pass on
 #: one pcap is bit-identical) and ``-Q`` (the execution-time summary on
 #: stderr — its ``processing`` field is the tool's own interval bound).
 _PROFILE_ARGS: dict[str, tuple[str, ...]] = {
     "recommended": ("local",),
-    "tuned": (),
+    "minimal": (),
 }
+
+#: The zeek adapter's config profiles: the subset of
+#: :data:`~mbench.adapters.base.CONFIG_PROFILES` it implements.
+PROFILES = tuple(_PROFILE_ARGS)
+assert set(PROFILES) <= set(CONFIG_PROFILES)
 
 #: ``zeek -Q``'s summary, on stderr: ``# total time T, processing P``.
 _PROCESSING = re.compile(r"#\s*total\s+time\s+[\d.]+\s*,\s*processing\s+([\d.]+)")
@@ -139,8 +144,8 @@ def render_prelude(profile: str) -> str:
     already loaded (``@load`` is idempotent) and the site ``local`` adds the
     rest. ``zeek -b`` must not appear here — it is a command-line flag.
     """
-    if profile not in CONFIG_PROFILES:
-        raise ValueError(f"unknown config profile: {profile!r} (expected one of {CONFIG_PROFILES})")
+    if profile not in PROFILES:
+        raise ValueError(f"unknown config profile: {profile!r} (expected one of {PROFILES})")
     return _PRELUDE.format(profile=profile)
 
 
@@ -353,9 +358,9 @@ class ZeekAdapter(Adapter):
         then embeds them whole, so the SUT shows the detection content, not
         only its digest.
         """
-        if config_profile not in CONFIG_PROFILES:
+        if config_profile not in PROFILES:
             raise ValueError(
-                f"unknown config profile: {config_profile!r} (expected one of {CONFIG_PROFILES})"
+                f"unknown config profile: {config_profile!r} (expected one of {PROFILES})"
             )
         workdir.mkdir(parents=True, exist_ok=True)
         sources = _script_files(ruleset)
@@ -444,7 +449,7 @@ class ZeekAdapter(Adapter):
             "zeek",
         ]
         profile = prepared["profile"]
-        if profile == "tuned":
+        if profile == "minimal":
             argv.append("-b")  # bare mode: skip the whole base/ tree
         argv += ["-D", "-Q", "-r", f"{PCAP_MOUNT}/{pcap.name}"]
         argv += _PROFILE_ARGS[profile]

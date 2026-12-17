@@ -1,8 +1,9 @@
 """Adapters: one per tool under test, behind one interface.
 
 ``ADAPTERS`` maps the tool name a campaign lists (``tools: [mmt-probe]``) to
-its adapter class; the runner (#8) instantiates one per run cell. Suricata
-and Snort 3 come with P5 (#14); a test registers its fake here.
+its adapter class; the runner (#8) instantiates one per run cell. The P5
+tools (Suricata, Snort 3, Zeek) join mmt-probe here; a test registers its
+fake here.
 
 ``mbench run --image TOOL=REF`` overrides one tool's adapter image for a
 run (#84): :func:`parse_image_overrides` validates the flag's
