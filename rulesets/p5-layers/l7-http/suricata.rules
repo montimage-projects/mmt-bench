@@ -1,0 +1,3 @@
+# P5 layer rule (mmt-bench #88), l7-http: HTTP/1.1 request whose URI contains
+# the fixed token mb5token (corpus constant LAYER_HTTP_TOKEN).
+alert http any any -> any any (msg:"P5 l7-http URI token"; http.uri; content:"mb5token"; sid:9100005; rev:1;)

@@ -1,0 +1,7 @@
+# P5 layer rule (mmt-bench #88), l2-eth: ARP reply whose sender IP is in a
+# watched set (198.18.0.10, 198.18.0.11 — corpus LAYER_ARP_WATCHED).
+# `alert arp` limits matching to ARP packets and matches the source address
+# against the sender protocol address (SPA). Both ARP requests and replies
+# could match a watched SPA; the c-layers corpus only emits replies from the
+# watched set, so the count stays faithful to the trigger.
+alert arp [198.18.0.10,198.18.0.11] any -> any any (msg:"P5 l2-eth ARP reply from watched sender"; sid:9100001; rev:1;)

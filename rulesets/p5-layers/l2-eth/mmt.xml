@@ -1,0 +1,34 @@
+<beginning>
+<!-- P5 layer rule (mmt-bench #88), l2-eth: ARP reply whose sender IP is in a
+     watched set. Watched sender IPs: 198.18.0.10 and 198.18.0.11 — the same
+     constants mbench.corpus uses for the c-layers corpus (LAYER_ARP_WATCHED).
+     arp.ar_sip is MMT_DATA_IP_ADDR: the embedded function gets a pointer to
+     its 4 bytes in network order; a literal comparison cannot express the
+     set membership, so the set lives in the embedded function. Same
+     context/trigger shape as shipped rule 15. -->
+<embedded_functions><![CDATA[
+static int em_arp_sip_in_watched_set(const void *data) {
+    static const unsigned char watched[][4] = {
+        {198, 18, 0, 10},
+        {198, 18, 0, 11}
+    };
+    const unsigned char *ip = (const unsigned char *) data;
+    unsigned int i;
+    if (ip == NULL)
+        return 0;
+    for (i = 0; i < sizeof(watched) / sizeof(watched[0]); i++)
+        if (memcmp(ip, watched[i], 4) == 0)
+            return 1;
+    return 0;
+}
+]]></embedded_functions>
+<property value="THEN" delay_units="s" delay_min="0" delay_max="0" property_id="9101" type_property="ATTACK"
+    description="P5 l2-eth: ARP reply whose sender IP is in the watched set">
+      <event value="COMPUTE" event_id="1"
+             description="Context: an ARP reply"
+             boolean_expression="(arp.ar_op == 2)"/>
+      <event value="COMPUTE" event_id="2"
+             description="Trigger: sender IP in the watched set"
+             boolean_expression="(#em_arp_sip_in_watched_set(arp.ar_sip) != 0)"/>
+</property>
+</beginning>

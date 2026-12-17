@@ -1,0 +1,10 @@
+<beginning>
+<!-- P5 layer rule (mmt-bench #88), l4-udp: NOT EXPRESSIBLE in mmt-security.
+     The trigger needs a fixed payload prefix on UDP, but mmt-dpi extracts only
+     udp.src_port, udp.dest_port, udp.len and udp.checksum for UDP
+     (mmt_tcpip_attributes.h: UDP_ATTRIBUTES_NB) — unlike tcp.p_payload there
+     is no UDP payload attribute, so neither a boolean expression nor an
+     embedded function (which only receives attribute values) can read the
+     UDP payload. meta.* attributes carry no packet bytes either.
+     See rulesets/p5-layers/mapping.yaml (l4-udp/mmt-probe: not-expressible). -->
+</beginning>

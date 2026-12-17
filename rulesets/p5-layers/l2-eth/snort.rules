@@ -1,0 +1,9 @@
+# P5 layer rule (mmt-bench #88), l2-eth: ARP reply whose sender IP is in a
+# watched set.
+#
+# NOT EXPRESSIBLE in Snort 3: signatures match IP/TCP/UDP/ICMP traffic and
+# service data; there is no rule option that inspects ARP fields (opcode,
+# sender/target protocol address). The arp_spoof inspector only detects a
+# unicast ARP request or a (IP, MAC) pair that differs from its configured
+# cache — it cannot alert on "ARP reply whose sender IP is in a set".
+# See rulesets/p5-layers/mapping.yaml (l2-eth/snort3: not-expressible).

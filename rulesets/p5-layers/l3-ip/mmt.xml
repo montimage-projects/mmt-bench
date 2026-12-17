@@ -1,0 +1,13 @@
+<beginning>
+<!-- P5 layer rule (mmt-bench #88), l3-ip: IPv4 packet with TTL 99
+     (corpus constant LAYER_TRIGGER_TTL). Same shape as shipped rule 13. -->
+<property value="THEN" delay_units="s" delay_min="0" delay_max="0" property_id="9102" type_property="ATTACK"
+    description="P5 l3-ip: IPv4 packet with TTL 99">
+      <event value="COMPUTE" event_id="1"
+             description="IPv4 packet with TTL 99"
+             boolean_expression="(ip.proto_ttl == 99)"/>
+      <event value="COMPUTE" event_id="2"
+             description="IP addresses"
+             boolean_expression="(ip.src != ip.dst)"/>
+</property>
+</beginning>

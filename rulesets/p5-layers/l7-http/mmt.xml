@@ -1,0 +1,14 @@
+<beginning>
+<!-- P5 layer rule (mmt-bench #88), l7-http: HTTP/1.1 request whose URI
+     contains the fixed token mb5token (corpus constant LAYER_HTTP_TOKEN).
+     Same context/trigger shape as shipped rule 15 (strstr on http.*). -->
+<property value="THEN" delay_units="s" delay_min="0" delay_max="0" property_id="9105" type_property="ATTACK"
+    description="P5 l7-http: HTTP/1.1 request URI contains mb5token">
+      <event value="COMPUTE" event_id="1"
+             description="Context: an HTTP request"
+             boolean_expression="(http.method != '')"/>
+      <event value="COMPUTE" event_id="2"
+             description="Trigger: URI contains the token"
+             boolean_expression="(#strstr(http.uri, 'mb5token') != 0)"/>
+</property>
+</beginning>

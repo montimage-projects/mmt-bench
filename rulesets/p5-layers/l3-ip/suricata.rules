@@ -1,0 +1,3 @@
+# P5 layer rule (mmt-bench #88), l3-ip: IPv4 packet with TTL 99
+# (corpus constant LAYER_TRIGGER_TTL).
+alert ip any any -> any any (msg:"P5 l3-ip IPv4 TTL 99"; ttl:99; sid:9100002; rev:1;)
