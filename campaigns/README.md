@@ -11,9 +11,10 @@ renders `REPORT.md`. See [docs/design.md](../docs/design.md) §B1 and
 ```yaml
 schema_version: 1
 question: does mmt-probe keep line rate on the small-packet set?
-tools: [mmt-probe]                # adapter names; >1 tool -> local/results
+tools: [mmt-probe]                # adapter names (mmt-probe, suricata); >1 tool -> local/results
 rulesets: [default]               # rulesets/<id>/, rulesets/<id>.so, or {id, path, threads?}
-config_profiles: [recommended]    # default; the fair-comparison rule wants both
+config_profiles: [recommended]    # default; the fair-comparison rule wants both:
+                                  #   mmt-probe recommended+tuned, suricata recommended+minimal (#85)
 corpus: [{label: c-small}]        # a manifest label, or {path, sha256, truth?, name?}
 threads: [0, 1, 2]                # 0: the capture thread does the work
 cpusets: ["", "0-3"]              # cpulists, core:<type>[@n] selectors, or {cpuset, threads?}
