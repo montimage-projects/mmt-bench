@@ -12,11 +12,15 @@ when docker is not usable or the images are absent:
   parse on the pinned toolchain fails here, not in a review;
 - ``mmt-bench/mmt-probe:local`` additionally runs the compiled rules on a
   generated c-layers corpus — each must fire exactly the truth count on
-  ``-match`` and zero on ``-nomatch``.
+  ``-match`` and zero on ``-nomatch``;
+- the l7-http firing proof additionally runs on every tool (#89): c-layers
+  sends the token GET on ports 80 and 8080, so firing the truth count
+  requires the rule's declared port-agnosticism to hold on both ports.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -28,6 +32,7 @@ import yaml
 from test_mmt_probe_docker import _docker_usable
 
 from mbench import corpus, validate
+from mbench.adapters import snort3
 
 ROOT = Path(__file__).resolve().parent.parent
 P5 = ROOT / "rulesets" / "p5-layers"
@@ -203,6 +208,54 @@ def test_zeek_notice_names_match_the_rule_ids() -> None:
         zeek = _expressible(layer, "zeek")
         notice = corpus.LAYER_RULE_IDS[layer]["zeek"][0]
         assert notice in zeek, f"{layer}: zeek script missing {notice}"
+
+
+# --- the corpus's two HTTP ports ----------------------------------------------
+
+
+def _http_gets(path: Path) -> dict[int, list[bytes]]:
+    """``{dport: [payloads]}`` of every HTTP GET in a generated c-layers pcap."""
+    import struct
+    from collections.abc import Iterator
+
+    def frames() -> Iterator[bytes]:
+        data = path.read_bytes()
+        off = 24
+        while off < len(data):
+            incl = struct.unpack_from("<I", data, off + 8)[0]
+            off += 16
+            yield data[off : off + incl]
+            off += incl
+
+    gets: dict[int, list[bytes]] = {}
+    for frame in frames():
+        if len(frame) < 54 or frame[12:14] != b"\x08\x00":
+            continue
+        ip = frame[14:]
+        if ip[9] != 6:
+            continue
+        tcp = ip[(ip[0] & 0xF) * 4 :]
+        dport = struct.unpack(">H", tcp[2:4])[0]
+        payload = tcp[(tcp[12] >> 4) * 4 :]
+        if payload.startswith(b"GET /search"):
+            gets.setdefault(dport, []).append(payload)
+    return gets
+
+
+def test_http_units_use_both_ports_with_the_same_trigger(tmp_path: Path) -> None:
+    """The l7-http rules are declared port-agnostic, so the corpus sends the
+    GET on two ports — a rule that only fires on port 80 fails the count."""
+    for variant, match in (("match", True), ("nomatch", False)):
+        out = tmp_path / f"{variant}.pcap"
+        corpus.generate_layers(0, 500, 8, out, match=match)
+        gets = _http_gets(out)
+        assert sorted(gets) == sorted([corpus.LAYER_HTTP_DPORT, corpus.LAYER_HTTP_DPORT_ALT])
+        assert len(gets[corpus.LAYER_HTTP_DPORT]) == 3
+        assert len(gets[corpus.LAYER_HTTP_DPORT_ALT]) == 2
+        token = corpus.LAYER_HTTP_TOKEN.encode()
+        for payloads in gets.values():
+            for payload in payloads:
+                assert (token in payload) is match, f"{variant}: {payload[:60]!r}"
 
 
 # --- docker: compile and fire ------------------------------------------------
@@ -465,3 +518,205 @@ def test_compiled_rule_fires_the_truth_count(layer: str, tmp_path: Path) -> None
     nomatch_alerts = _alert_count(rules_dir, data, "nomatch.pcap")
     assert match_alerts == per_layer, f"{layer}: {match_alerts} != {per_layer} on match"
     assert nomatch_alerts == 0, f"{layer}: {nomatch_alerts} != 0 on nomatch"
+
+
+# --- docker: l7-http fires on every tool, on both ports ------------------------
+#
+# Issue #89: the l7-http rules are declared port-agnostic, and c-layers sends
+# the token GET on ports 80 and 8080 (three units and two of the five here).
+# Firing the truth count therefore requires firing on BOTH ports — a tool
+# that misses the non-80 units reports 3 of 5, never the expected 5.
+
+
+@pytest.fixture(scope="module")
+def layers_pcaps(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The match/nomatch corpus the per-tool l7-http firing proofs share —
+    per_layer = 5, so the token GET runs on port 80 three times and 8080
+    twice (see test_http_units_use_both_ports_with_the_same_trigger)."""
+    data = tmp_path_factory.mktemp("layers-data")
+    for variant, match in (("match", True), ("nomatch", False)):
+        corpus.generate_layers(0, 500, 8, data / f"{variant}.pcap", match=match)
+    return data
+
+
+_L7_PER_LAYER = 5
+
+
+@pytest.fixture(scope="module")
+def snort_run_conf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The ``recommended`` conf the adapter would write for the l7-http
+    ruleset: the image's shipped ``snort.lua`` + ``snort_defaults.lua``,
+    with the adapter's bench block (``alert_json`` + the staged ``include``)
+    appended — the profile the rule documents."""
+    conf = tmp_path_factory.mktemp("snort-run-conf")
+    proc = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{conf}:/out",
+            SNORT_IMAGE,
+            "sh",
+            "-c",
+            "cp /opt/snort3/etc/snort/snort.lua"
+            " /opt/snort3/etc/snort/snort_defaults.lua /out/ && chmod -R a+rw /out/",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    snort_lua = conf / "snort.lua"
+    snort_lua.write_text(
+        snort_lua.read_text() + snort3._bench_block("/rules/snort.rules"),
+        encoding="utf-8",
+    )
+    return conf
+
+
+def _count(path: Path, needle: str | None = None) -> int:
+    if not path.is_file():
+        return 0
+    lines = [x for x in path.read_text().splitlines() if x.strip()]
+    if needle is None:
+        return len(lines)
+    return sum(1 for x in lines if needle in x)
+
+
+@docker_test
+@needs_docker
+@needs_suricata_image
+def test_suricata_l7_http_fires_the_truth_count_on_both_ports(
+    layers_pcaps: Path, tmp_path: Path
+) -> None:
+    """``suricata -r`` with only the l7-http rule: its ``alert http`` rule is
+    port-agnostic, so the count covers the 8080 units too."""
+    counts = {}
+    for variant in ("match", "nomatch"):
+        log_dir = tmp_path / f"suri-{variant}"
+        log_dir.mkdir()
+        proc = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--entrypoint",
+                "suricata",
+                "-v",
+                f"{P5 / 'l7-http'}:/rules:ro",
+                "-v",
+                f"{layers_pcaps}:/data:ro",
+                "-v",
+                f"{log_dir}:/work",
+                SURICATA_IMAGE,
+                "-r",
+                f"/data/{variant}.pcap",
+                "-S",
+                "/rules/suricata.rules",
+                "-l",
+                "/work",
+                "--init-errors-fatal",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        counts[variant] = _count(log_dir / "fast.log") or _count(
+            log_dir / "eve.json", '"event_type": ?"alert"'
+        )
+    assert counts["match"] == _L7_PER_LAYER, f"suricata: {counts['match']} != {_L7_PER_LAYER}"
+    assert counts["nomatch"] == 0, f"suricata: {counts['nomatch']} != 0 on nomatch"
+
+
+@docker_test
+@needs_docker
+@needs_snort_image
+def test_snort3_l7_http_fires_the_truth_count_on_both_ports(
+    layers_pcaps: Path, snort_run_conf: Path, tmp_path: Path
+) -> None:
+    """``snort -c <recommended conf>`` — the profile the rule documents: the
+    wizard classifies both ports' flows as ``http`` and ``alert_json`` counts
+    them."""
+    counts = {}
+    for variant in ("match", "nomatch"):
+        log_dir = tmp_path / f"snort-{variant}"
+        log_dir.mkdir()
+        proc = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                # as the invoking uid the outputs stay host-readable (the
+                # adapter's convention; a root snort writes 0600).
+                "--user",
+                f"{os.getuid()}:{os.getgid()}",
+                "-w",
+                "/",
+                "-v",
+                f"{snort_run_conf}:/conf:ro",
+                "-v",
+                f"{P5 / 'l7-http'}:/rules:ro",
+                "-v",
+                f"{layers_pcaps}:/data:ro",
+                "-v",
+                f"{log_dir}:/log",
+                SNORT_IMAGE,
+                "snort",
+                "-c",
+                "/conf/snort.lua",
+                "-r",
+                f"/data/{variant}.pcap",
+                "-l",
+                "/log",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        counts[variant] = _count(log_dir / "alert_json.txt")
+    assert counts["match"] == _L7_PER_LAYER, f"snort3: {counts['match']} != {_L7_PER_LAYER}"
+    assert counts["nomatch"] == 0, f"snort3: {counts['nomatch']} != 0 on nomatch"
+
+
+@docker_test
+@needs_docker
+@needs_zeek_image
+def test_zeek_l7_http_fires_the_truth_count_on_both_ports(
+    layers_pcaps: Path, tmp_path: Path
+) -> None:
+    """``zeek -r`` on the l7-http script: ``http_request`` is port-agnostic
+    (DPD), so the notice count covers the 8080 units too."""
+    counts = {}
+    for variant in ("match", "nomatch"):
+        log_dir = tmp_path / f"zeek-{variant}"
+        log_dir.mkdir()
+        proc = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-v",
+                f"{P5 / 'l7-http'}:/z:ro",
+                "-v",
+                f"{layers_pcaps}:/data:ro",
+                "-v",
+                f"{log_dir}:/log",
+                "-w",
+                "/log",
+                ZEEK_IMAGE,
+                "zeek",
+                "-r",
+                f"/data/{variant}.pcap",
+                "/z/zeek.zeek",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        counts[variant] = _count(log_dir / "notice.log", "P5_L7_HTTP_URI_TOKEN")
+    assert counts["match"] == _L7_PER_LAYER, f"zeek: {counts['match']} != {_L7_PER_LAYER}"
+    assert counts["nomatch"] == 0, f"zeek: {counts['nomatch']} != 0 on nomatch"

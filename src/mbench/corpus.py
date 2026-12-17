@@ -396,7 +396,7 @@ def generate(
 #: and ``<prefix>-nomatch`` (prefix = set name or --label).
 LAYERS_SET = "c-layers"
 #: Bumped whenever the c-layers bytes change for the same parameters.
-LAYERS_GENERATOR_VERSION = 1
+LAYERS_GENERATOR_VERSION = 2
 LAYERS_DEFAULT_PACKETS = 10_000
 LAYERS_DEFAULT_FLOWS = 64
 
@@ -407,6 +407,10 @@ LAYER_UDP_PREFIX = b"P5UDPX:"
 LAYER_HTTP_TOKEN = "mb5token"
 LAYER_TCP_DPORT = 8080
 LAYER_HTTP_DPORT = 80
+#: The non-80 HTTP port half the l7-http units run on (#89): the four tools'
+#: l7-http rules are declared port-agnostic — alternating the port makes the
+#: corpus test that claim instead of the port number.
+LAYER_HTTP_DPORT_ALT = 8080
 #: ARP sender protocol addresses the l2-eth rules watch.
 LAYER_ARP_WATCHED = ("198.18.0.10", "198.18.0.11")
 
@@ -643,25 +647,27 @@ def _layers_udp_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[st
     return [frame], attack
 
 
-def _layers_http_unit(stream: _Stream, match: bool) -> tuple[list[bytes], dict[str, Any] | None]:
+def _layers_http_unit(
+    stream: _Stream, match: bool, index: int
+) -> tuple[list[bytes], dict[str, Any] | None]:
     """A full HTTP/1.1 exchange: handshake, GET, 200 response, teardown. The
     GET (frame 3) is the trigger when its URI carries the token; the nomatch
-    URI is the same length without it."""
+    URI is the same length without it. The server port alternates between
+    :data:`LAYER_HTTP_DPORT` (even units) and :data:`LAYER_HTTP_DPORT_ALT`
+    (odd units) — the layer rules are port-agnostic, so the capture makes
+    each tool prove it on both ports."""
     src_ip, dst_ip, sport, src_mac, dst_mac = _layers_draw(stream)
     seq_c, seq_s = stream.uint(4), stream.uint(4)
+    dport = LAYER_HTTP_DPORT if index % 2 == 0 else LAYER_HTTP_DPORT_ALT
     query = LAYER_HTTP_TOKEN if match else "r3sult00"  # same length, no token
     request = f"GET /search?q={query}&p=1 HTTP/1.1\r\nHost: bench.local\r\n\r\n".encode()
     response = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
 
     def c2s(seq: int, ack: int, flags: int, payload: bytes = b"") -> bytes:
-        return _tcp_frame(
-            src_mac, dst_mac, src_ip, dst_ip, sport, LAYER_HTTP_DPORT, seq, ack, flags, payload
-        )
+        return _tcp_frame(src_mac, dst_mac, src_ip, dst_ip, sport, dport, seq, ack, flags, payload)
 
     def s2c(seq: int, ack: int, flags: int, payload: bytes = b"") -> bytes:
-        return _tcp_frame(
-            dst_mac, src_mac, dst_ip, src_ip, LAYER_HTTP_DPORT, sport, seq, ack, flags, payload
-        )
+        return _tcp_frame(dst_mac, src_mac, dst_ip, src_ip, dport, sport, seq, ack, flags, payload)
 
     frames = [
         c2s(seq_c, 0, 0x02),  # SYN
@@ -697,7 +703,7 @@ def _layers_units(
         units.append(_layers_ttl_unit(stream, match))
         units.append(_layers_tcp_unit(stream, match))
         units.append(_layers_udp_unit(stream, match))
-        units.append(_layers_http_unit(stream, match))
+        units.append(_layers_http_unit(stream, match, i))
     frames: list[list[bytes]] = []
     attacks: list[dict[str, Any]] = []
     index = 0
@@ -851,7 +857,8 @@ def gen_layers_entry(
         )
 
     description = (
-        "synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes; "
+        "synthetic ARP/IPv4/TCP/UDP/HTTP-1.1 mix with complete handshakes "
+        f"(HTTP on ports {LAYER_HTTP_DPORT} and {LAYER_HTTP_DPORT_ALT}); "
         f"{{variant}} variant, {per_layer} trigger units per layer"
     )
     planned_entries = []

@@ -951,7 +951,11 @@ def test_layers_tcp_units_are_complete_exchanges(tmp_path: Path) -> None:
     out = tmp_path / "x.pcap"
     corpus.generate_layers(0, 500, 4, out, match=True)
     flows: dict[tuple[bytes, bytes, int, int], dict[str, list[int]]] = {}
-    service_ports = {corpus.LAYER_TCP_DPORT, corpus.LAYER_HTTP_DPORT}
+    service_ports = {
+        corpus.LAYER_TCP_DPORT,
+        corpus.LAYER_HTTP_DPORT,
+        corpus.LAYER_HTTP_DPORT_ALT,
+    }
     for frame, _ in frames(out):
         if frame[12:14] != b"\x08\x00":
             continue
@@ -969,14 +973,22 @@ def test_layers_tcp_units_are_complete_exchanges(tmp_path: Path) -> None:
             key = (ip[16:20], ip[12:16], dport, sport)
             side = "s2c"
         flows.setdefault(key, {"c2s": [], "s2c": []})[side].append(tcp[13])
-    by_dport = {corpus.LAYER_TCP_DPORT: 0, corpus.LAYER_HTTP_DPORT: 0}
+    # Port 8080 carries both the l4-tcp triggers and the alt-HTTP units, so a
+    # flow is an HTTP exchange or an l4-tcp handshake by its flag pattern,
+    # never by the port alone.
+    http_pattern = {"c2s": [0x02, 0x10, 0x18, 0x11, 0x10], "s2c": [0x12, 0x18, 0x11]}
+    tcp_pattern = {"c2s": [0x02, 0x10], "s2c": [0x12]}
+    http_by_port: dict[int, int] = {}
+    tcp_count = 0
     for (_, _, _, dport), sides in flows.items():
-        if dport == corpus.LAYER_TCP_DPORT:
-            assert sides == {"c2s": [0x02, 0x10], "s2c": [0x12]}
+        if sides == http_pattern:
+            assert dport in (corpus.LAYER_HTTP_DPORT, corpus.LAYER_HTTP_DPORT_ALT)
+            http_by_port[dport] = http_by_port.get(dport, 0) + 1
         else:
-            assert sides == {"c2s": [0x02, 0x10, 0x18, 0x11, 0x10], "s2c": [0x12, 0x18, 0x11]}
-        by_dport[dport] += 1
-    assert by_dport == {corpus.LAYER_TCP_DPORT: 5, corpus.LAYER_HTTP_DPORT: 5}
+            assert sides == tcp_pattern and dport == corpus.LAYER_TCP_DPORT
+            tcp_count += 1
+    assert tcp_count == 5
+    assert http_by_port == {corpus.LAYER_HTTP_DPORT: 3, corpus.LAYER_HTTP_DPORT_ALT: 2}
 
 
 def test_layers_rejects_too_few_packets(tmp_path: Path) -> None:
