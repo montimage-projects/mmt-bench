@@ -414,13 +414,14 @@ _STAT_LINE = re.compile(r"^\s*(?P<name>\S[^:]+):\s*(?P<value>\S+)")
 
 #: The group labels of the text stats whose counters the adapter reads:
 #: ``daq`` (received/analyzed/dropped/rx_bytes), ``codec`` (the decode
-#: pegs — ``total`` is the second wire-packet count the B2 gate checks
-#: against ``analyzed``), ``detection`` and ``ips_actions`` (snort's own
-#: alert counts), ``perf_monitor`` (the counter #86's plan lists beside
-#: daq's — it also counts injected rebuilt packets, so it can exceed the
-#: wire total), ``stream`` (flow counts), ``process`` (process counters
-#: of the Summary section) and ``timing`` (runtime/seconds/pkts-sec/
-#: Mbits-sec of the exit block).
+#: pegs — ``total`` counts every decode event: each wire frame plus each
+#: datagram the defragmenter injects back for re-decode), ``detection``
+#: and ``ips_actions`` (snort's own alert counts), ``perf_monitor`` (the
+#: counter #86's plan lists beside daq's — it also counts injected
+#: rebuilt packets, so it can exceed the wire total), ``stream`` (flow
+#: counts), ``stream_ip`` (the defragmenter's fragment/reassembly pegs),
+#: ``process`` (process counters of the Summary section) and ``timing``
+#: (runtime/seconds/pkts-sec/Mbits-sec of the exit block).
 _STAT_GROUPS = (
     "daq",
     "codec",
@@ -428,6 +429,7 @@ _STAT_GROUPS = (
     "ips_actions",
     "perf_monitor",
     "stream",
+    "stream_ip",
     "process",
     "timing",
 )
@@ -1083,9 +1085,10 @@ class Snort3Adapter(Adapter):
         ``total`` is the harness's ``report_packets`` cross-check — the
         ``detection``/``ips_actions`` alert counts, the ``perf_monitor``
         packet counter the config enables (#86), the ``stream`` flow
-        count, the ``timing`` rates, the exit state from the log markers,
-        and ``processing_s`` — the ``timing`` group's ``seconds``, the
-        interval Snort itself bounds between init-done and shutdown.
+        count, the ``stream_ip`` fragment pegs, the ``timing`` rates, the
+        exit state from the log markers, and ``processing_s`` — the
+        ``timing`` group's ``seconds``, the interval Snort itself bounds
+        between init-done and shutdown.
         """
         run = self._require_run()
         try:
@@ -1109,6 +1112,8 @@ class Snort3Adapter(Adapter):
         ips_actions = groups.get("ips_actions", {})
         perf = groups.get("perf_monitor", {})
         stream = groups.get("stream", {})
+        stream_ip = groups.get("stream_ip", {})
+        ip_frags = _count(stream_ip, "total_frags")
         timing = groups.get("timing", {})
         exit_state, exit_detail = self._exit_state(text)
         extra: dict[str, Json] = {
@@ -1119,9 +1124,17 @@ class Snort3Adapter(Adapter):
             "outstanding": _count(daq, "outstanding"),
             "idle": _count(daq, "idle"),
             "codec_total": codec_total,
-            # The decode layer's own packet count — the independent
+            # The decode layer's wire-record count — the independent
             # cross-check the harness compares to ``packets`` (B2).
-            "report_packets": codec_total,
+            # ``codec.total`` counts decode events, not wire records: a
+            # fragment frame is decoded like any other, and a datagram
+            # the defragmenter completes is injected back and decoded
+            # once more. Subtracting the wire fragments leaves one count
+            # per non-fragment frame plus one per reassembled datagram —
+            # the same accounting the corpus declares.
+            "report_packets": None if codec_total is None else codec_total - (ip_frags or 0),
+            "stream_ip_frags": ip_frags,
+            "stream_ip_reassembled": _count(stream_ip, "reassembled"),
             "detection_analyzed": _count(detection, "analyzed"),
             "detection_alerts": _count(detection, "total_alerts"),
             "ips_alert": _count(ips_actions, "alert"),
