@@ -8,7 +8,8 @@
              description="Context: an HTTP request"
              boolean_expression="(http.method != '')"/>
       <event value="COMPUTE" event_id="2"
-             description="Trigger: URI contains the token"
-             boolean_expression="(#strstr(http.uri, 'mb5token') != 0)"/>
+             description="Trigger: URI contains the token. The ip.src term emits
+                          the flow's endpoints too, so the sighting carries them"
+             boolean_expression="((#strstr(http.uri, 'mb5token') != 0) &amp;&amp; (ip.src != ip.dst))"/>
 </property>
 </beginning>
