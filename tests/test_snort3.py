@@ -199,7 +199,7 @@ def test_a_spawn_failure_closes_the_log(tmp_path: Path) -> None:
 
 
 def test_prepare_writes_the_configs_and_stages_the_rules(tmp_path: Path) -> None:
-    adapter, _, workdir = _prepared(tmp_path)
+    _, _, workdir = _prepared(tmp_path)
     written = {p.name for p in workdir.iterdir()}
     assert {"snort.lua", "snort_defaults.lua", "mbench.rules", "rules"} <= written
     conf = (workdir / "snort.lua").read_text(encoding="utf-8")
@@ -363,7 +363,7 @@ def test_run_offline_runs_an_mbench_container_with_own_mounts_only(tmp_path: Pat
 def test_run_offline_maps_zero_threads_to_one_packet_thread(tmp_path: Path) -> None:
     # threads=0 is the mmt-probe "the capture thread does the work" cell;
     # snort's minimum is one packet thread, so the cell maps to -z 1.
-    adapter, docker, workdir = _prepared(tmp_path)
+    adapter, docker, _ = _prepared(tmp_path)
     pcap = tmp_path / "input.pcap"
     pcap.write_bytes(b"pcap")
     adapter.run_offline(pcap, 0, [0])
