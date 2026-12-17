@@ -47,7 +47,10 @@ class CorpusRef:
     :func:`mbench.corpus.result_ref` semantics: label and sha256, plus the
     public fields for a non-local entry. ``packets`` is the declared packet
     count a pass's counters are checked against: the tool must account for
-    every packet of the pinned capture (review B2).
+    every packet of the pinned capture (review B2). ``unreported_packets``
+    is the manifest's derived declaration of how many of them the tool's
+    reports will not carry — ``None`` for a corpus that declares none
+    (a path-pinned capture or an entry with no generator block).
     """
 
     label: str
@@ -56,6 +59,7 @@ class CorpusRef:
     truth: truth.GroundTruth | None
     ref: dict[str, Any]
     packets: int | None = None
+    unreported_packets: int | None = None
 
 
 @dataclass(frozen=True)
@@ -264,6 +268,8 @@ def _resolve_label(
     gt = None
     if entry.get("ground_truth"):
         gt = _load_truth(manifest_path.parent / str(entry["ground_truth"]), entry["sha256"])
+    gen = entry.get("generator")
+    declared = gen.get("unreported_packets") if isinstance(gen, dict) else None
     return CorpusRef(
         label,
         manifest_path.parent / str(entry["path"]),
@@ -271,6 +277,7 @@ def _resolve_label(
         gt,
         corpus.result_ref(entry),
         packets=entry.get("packets"),
+        unreported_packets=declared if isinstance(declared, int) else None,
     )
 
 

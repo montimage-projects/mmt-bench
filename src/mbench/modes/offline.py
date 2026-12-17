@@ -76,6 +76,7 @@ class Outcome:
     background: dict[str, object] | None = None  # per-core background load (#59)
     timing: dict[str, object] | None = None
     expected_packets: int | None = None
+    unreported_packets: int | None = None  # the corpus's declared B2 gap
 
 
 #: ``processing_s`` may legitimately exceed ``wall_s`` by only a
@@ -111,7 +112,11 @@ def _timing(counters: Counters, wall_s: float) -> tuple[dict[str, object], str |
     return timing, None
 
 
-def _integrity(counters: Counters, expected_packets: int | None) -> list[str]:
+def _integrity(
+    counters: Counters,
+    expected_packets: int | None,
+    unreported_packets: int | None = None,
+) -> list[str]:
     """Why a completed pass cannot count, from the tool's own outputs (B2).
 
     An abnormal exit — the tool caught a signal it masked as return code 0
@@ -120,7 +125,11 @@ def _integrity(counters: Counters, expected_packets: int | None) -> list[str]:
     and when the tool's reports are a counter source, their sums answer
     to the pass's total: a report truncated after the status lines are
     written keeps ``packets`` whole while the reports' own counts are
-    short or empty.
+    short or empty. When the corpus declares ``unreported_packets`` — the
+    gap the importer or mixer derived from the capture's own bytes —
+    the reports must carry exactly ``packets - unreported_packets`` (an
+    over-count no longer slips through). A corpus that declares nothing
+    keeps the under-count check unchanged.
     """
     problems = []
     if counters.extra.get("abnormal_exit"):
@@ -133,7 +142,15 @@ def _integrity(counters: Counters, expected_packets: int | None) -> list[str]:
         )
     report_packets = counters.extra.get("report_packets")
     if isinstance(report_packets, int) and not isinstance(report_packets, bool):
-        if report_packets < counters.packets:
+        if unreported_packets is not None:
+            expected_reported = counters.packets - unreported_packets
+            if report_packets != expected_reported:
+                problems.append(
+                    f"the tool's reports counted {report_packets} packets; the corpus "
+                    f"declares {unreported_packets} unreported, so {counters.packets} - "
+                    f"{unreported_packets} = {expected_reported} was expected"
+                )
+        elif report_packets < counters.packets:
             problems.append(
                 f"the tool's reports counted {report_packets} packets, "
                 f"the pass's total is {counters.packets}"
@@ -154,6 +171,7 @@ def run_pass(
     timeout_s: float,
     *,
     expected_packets: int | None = None,
+    unreported_packets: int | None = None,
     clock: Callable[[], float] = time.monotonic,
     perf_probe: perf.Probe | None = None,
     bg_probe: proc.Probe | None = None,
@@ -174,7 +192,9 @@ def run_pass(
     A pass that exits 0 is still not a measurement when the tool's own
     output says otherwise — an abnormal exit it masked, or a packet count
     that misses ``expected_packets`` (the corpus manifest's declared
-    count): it comes back ``invalid`` with the reasons.
+    count): it comes back ``invalid`` with the reasons. ``unreported_packets``
+    is the corpus's declared gap between that total and what the reports
+    carry, derived from the capture bytes (B2, mbench.attribution).
     """
     adapter.prepare(ruleset, config_profile, workdir)
     start = clock()
@@ -295,7 +315,7 @@ def run_pass(
             background=bg_record,
         )
     timing, problem = _timing(counters, wall_s)
-    problems = _integrity(counters, expected_packets)
+    problems = _integrity(counters, expected_packets, unreported_packets)
     if problem is not None:
         problems.append(problem)
     if perf_probe is not None:
@@ -312,4 +332,5 @@ def run_pass(
         background=bg_record,
         timing=timing,
         expected_packets=expected_packets,
+        unreported_packets=unreported_packets,
     )
