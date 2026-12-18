@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import statistics
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from math import comb
 from pathlib import Path
@@ -24,6 +25,7 @@ from typing import TypeGuard
 from mbench import sut
 from mbench.adapters.base import Json
 from mbench.metrics.proc import BACKGROUND_LIMIT
+from mbench.report import p2
 
 #: The rerun flag of docs/methodology.md: a cell whose coefficient of
 #: variation over its measured passes exceeds this is flagged.
@@ -926,8 +928,15 @@ def render(
     campaign: dict[str, Json] | None,
     host: dict[str, Json] | None,
     runs: list[RunFile],
+    classification: Mapping[int, p2.RuleInfo] | None = None,
 ) -> str:
-    """REPORT.md over ``runs``, with ``campaign`` and ``host`` from the directory."""
+    """REPORT.md over ``runs``, with ``campaign`` and ``host`` from the directory.
+
+    ``classification`` feeds the P2 section's layer/class and count
+    columns; ``None`` reads the committed
+    ``rulesets/mmt-security.classification.yaml`` when a cell carries a
+    P2 ruleset id (the report's other input like the manifest).
+    """
     meta = campaign or {}
     name = meta.get("name") or "campaign"
     question = meta.get("question") or "(no question recorded)"
@@ -1025,6 +1034,7 @@ def render(
         "",
     ]
     out += _layers_section(cells, replay_cols)
+    out += p2.section(cells, classification)
     short = [s for s in cells if s.short_pass]
     if replay_cols and short:
         out += [
