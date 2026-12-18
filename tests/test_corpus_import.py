@@ -265,6 +265,56 @@ def test_rewire_ipv4_first_fragment_deltas_the_transport_checksum() -> None:
     assert out[34 + 20 :] == seg[20:] + b"partial-payload"
 
 
+def _gre_frame(
+    outer_src: bytes = b"\x0a\x01\x00\x01",
+    outer_dst: bytes = b"\x0a\x01\x00\x02",
+    inner_src: bytes = b"\xc0\xa8\x0a\x01",
+    inner_dst: bytes = b"\xc0\xa8\x0a\x02",
+) -> bytes:
+    """An Ethernet/IPv4/GRE frame carrying an inner IPv4 packet (18.gre_v2's shape)."""
+    inner_ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 28, 1, 0, 64, 6, 0, inner_src, inner_dst)
+    gre = struct.pack(">HH", 0x0000, 0x0800)  # flags+version, protocol
+    total = 20 + len(gre) + len(inner_ip) + 8
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, total, 1, 0, 64, 47, 0, outer_src, outer_dst)
+    ip = ip[:10] + struct.pack(">H", _checksum(ip)) + ip[12:]
+    eth = b"\xaa\xbb\xcc\xdd\xee\xff" + b"\x11\x22\x33\x44\x55\x66" + b"\x08\x00"
+    return eth + ip + gre + inner_ip + b"\x00" * 8
+
+
+def test_shift_frame_addresses_moves_outer_and_keeps_checksums() -> None:
+    frame = _ipv4_frame()
+    assert rewire.shift_frame_addresses(frame, 0) == frame
+    out = rewire.shift_frame_addresses(frame, 0x100000)
+    assert out[26:30] == b"\x0a\x10\x00\x01" and out[30:34] == b"\x0a\x10\x00\x02"
+    ihl = (out[14] & 0x0F) * 4
+    assert _checksum(out[14 : 14 + ihl]) == 0
+    udp = 14 + ihl
+    seg = out[udp:]
+    pseudo = out[26:34] + bytes([0, 17]) + struct.pack(">H", len(seg))
+    assert _fold(_sum16(pseudo) + _sum16(seg)) == 0xFFFF
+    # ports, MACs and payload untouched; a non-IP frame passes through.
+    assert out[14 + ihl : 14 + ihl + 4] == frame[14 + ihl : 14 + ihl + 4]
+    assert out[:14] == frame[:14]
+    assert out[14 + ihl + 8 :] == frame[14 + ihl + 8 :]
+    other = b"\x00" * 12 + b"\x88\xb5" + b"\x00" * 20
+    assert rewire.shift_frame_addresses(other, 0x100000) == other
+
+
+def test_shift_frame_addresses_arp_and_gre_inner() -> None:
+    # ARP protocol addresses move like L3 endpoints; a GRE packet's inner
+    # header does not (the shift touches only the outer header).
+    arp = _arp_frame()
+    out = rewire.shift_frame_addresses(arp, 0x100000)
+    assert out[28:32] == b"\x0a\x10\x00\x01" and out[38:42] == b"\x0a\x10\x00\x02"
+    gre = _gre_frame()
+    shifted = rewire.shift_frame_addresses(gre, 0x100000)
+    assert shifted[26:30] == b"\x0a\x11\x00\x01"
+    inner = rewire.inner_l3_endpoints(shifted)
+    assert inner == rewire.inner_l3_endpoints(gre) == ("192.168.10.1", "192.168.10.2")
+    assert rewire.l3_endpoints(shifted) == ("10.17.0.1", "10.17.0.2")
+    assert rewire.inner_l3_endpoints(_ipv4_frame()) is None
+
+
 # --- expect -------------------------------------------------------------------
 
 
@@ -296,6 +346,54 @@ def test_expect_parse_and_to_attacks(tmp_path: Path) -> None:
             packets=packets,
             protocol_of={"9": ["ip"]},
         )
+
+
+def test_to_attacks_and_place_on_a_tunnelled_packet(tmp_path: Path) -> None:
+    # The expect trace names the packet's OUTER addresses, but the engine's
+    # alert on a tunnelled packet carries the inner session — the truth
+    # keeps the inner pair verbatim, marked fixed for the replay shift
+    # (#103).
+    gre = _gre_frame()
+    packets = [pcap.Packet(1700000001500000, len(gre), gre)]
+    row = (
+        '10,0,"",1700000001,18,"detected","attack","Invalid GRE version detected",'
+        '{"event_1":{"timestamp":1700000001.5,"counter":1,'
+        '"attributes":[["ip.src","10.1.0.1"],["ip.dst","10.1.0.2"]]}}'
+    )
+    attacks = expect.to_attacks(
+        expect.parse(row), unit="u", packets=packets, protocol_of={"18": ["ip", "gre"]}
+    )
+    (a,) = attacks
+    assert (a["src"], a["dst"]) == ("192.168.10.1", "192.168.10.2")
+    assert a["map_src"] is False and a["map_dst"] is False
+    unit = corpus._Unit("u", "u.pcap", "ab" * 32, tuple(packets), tuple(attacks))
+    placed, rows = corpus._place(unit, 0, packets[0].ts_us, "u", 0)
+    (r,) = rows
+    assert (r["src"], r["dst"]) == ("192.168.10.1", "192.168.10.2")
+    assert r["src_fixed"] is True and r["dst_fixed"] is True
+    # The corpus packet's outer header moved into the unit space; its
+    # inner GRE header did not.
+    outer = rewire.l3_endpoints(placed[0].data)
+    assert outer is not None and outer[0].startswith("240.")
+    assert rewire.inner_l3_endpoints(placed[0].data) == ("192.168.10.1", "192.168.10.2")
+
+
+def test_to_attacks_marks_outer_trace_endpoints_for_remapping(tmp_path: Path) -> None:
+    # The same trace on a plain packet: its addresses are the outer
+    # header's, so the import remaps them (map_src/map_dst stay true).
+    frame = _ipv4_frame(src=b"\x0a\x00\x00\x01", dst=b"\x0a\x00\x00\x02")
+    packets = [pcap.Packet(1700000001500000, len(frame), frame)]
+    attacks = expect.to_attacks(
+        expect.parse(EXPECT_ROW.replace('"counter":2', '"counter":1')),
+        unit="u",
+        packets=packets,
+        protocol_of={"13": ["ip", "tcp"]},
+    )
+    (a,) = attacks
+    assert a["map_src"] is True and a["map_dst"] is True
+    unit = corpus._Unit("u", "u.pcap", "ab" * 32, tuple(packets), tuple(attacks))
+    _, rows = corpus._place(unit, 0, packets[0].ts_us, "u", 0)
+    assert rows[0]["src"].startswith("240.") and "src_fixed" not in rows[0]
 
 
 def test_expect_quoted_fields(tmp_path: Path) -> None:

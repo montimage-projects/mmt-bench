@@ -686,7 +686,7 @@ def run_cell(
     else:
         staged = offline.stage_pcap(cell.corpus.path, cell.corpus.sha256, stage_dir)
     gt = (
-        truth.repeat(cell.corpus.truth, looped.shifts_s, looped.sha256)
+        truth.repeat(cell.corpus.truth, looped.shifts_s, looped.sha256, looped.tuple_shift)
         if looped is not None and cell.corpus.truth is not None
         else cell.corpus.truth
     )

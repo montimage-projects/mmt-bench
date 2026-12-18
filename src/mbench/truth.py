@@ -82,6 +82,10 @@ class Attack:
     category: str | None = None
     description: str = ""
     rule_ids: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    #: The replay loop's address shift does not move a fixed endpoint — a
+    #: tunnelled packet's inner address the corpus rewrite also leaves.
+    src_fixed: bool = False
+    dst_fixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -152,6 +156,8 @@ def parse(data: Json) -> GroundTruth:
                 category=raw.get("category"),
                 description=raw.get("description", ""),
                 rule_ids={tool: frozenset(ids) for tool, ids in raw.get("rule_ids", {}).items()},
+                src_fixed=bool(raw.get("src_fixed", False)),
+                dst_fixed=bool(raw.get("dst_fixed", False)),
             )
         )
     tolerance_s = float(data.get("tolerance_s", DEFAULT_TOLERANCE_S))
@@ -167,23 +173,45 @@ def parse(data: Json) -> GroundTruth:
     )
 
 
-def repeat(gt: GroundTruth, shifts_s: Sequence[float], pcap_sha256: str) -> GroundTruth:
+def repeat(
+    gt: GroundTruth,
+    shifts_s: Sequence[float],
+    pcap_sha256: str,
+    tuple_shift: int = 0,
+) -> GroundTruth:
     """The truth of the replayed capture: every attack once per loop (#53).
 
     Loop ``k``'s attack copies keep their ids distinguishable — the base id
     suffixed ``#r<k>`` like the importer's re-id — and their span shifted
     by the loop's timestamp shift. The suffix keeps the ``<layer>-<n>``
     prefix the report's layer section scopes truth by, so a replayed
-    c-layers cell still answers to its layer's attacks only.
+    c-layers cell still answers to its layer's attacks only. Endpoints move
+    by ``k * tuple_shift`` — the same shift :func:`mbench.pcap.loop` wrote
+    loop ``k``'s packets under (#103).
     """
     if len(shifts_s) == 1:
         return gt
     attacks = tuple(
-        replace(attack, id=f"{attack.id}#r{k}", start=attack.start + s, end=attack.end + s)
+        replace(
+            attack,
+            id=f"{attack.id}#r{k}",
+            start=attack.start + s,
+            end=attack.end + s,
+            src=_moved(attack.src, 0 if attack.src_fixed else k * tuple_shift),
+            dst=_moved(attack.dst, 0 if attack.dst_fixed else k * tuple_shift),
+        )
         for k, s in enumerate(shifts_s)
         for attack in gt.attacks
     )
     return GroundTruth(pcap_sha256, attacks, gt.tolerance_s, gt.source)
+
+
+def _moved(network: Network, delta: int) -> Network:
+    """``network``'s network address moved by ``delta``, prefix kept."""
+    if not delta:
+        return network
+    moved = (int(network.network_address) + delta) % (1 << network.max_prefixlen)
+    return ipaddress.ip_network((moved, network.prefixlen))
 
 
 def load(path: str | Path) -> GroundTruth:
@@ -213,10 +241,20 @@ def matches(alert: Alert, attack: Attack, tolerance_s: float, tool: str) -> bool
     """Whether ``alert`` (from ``tool``) is a detection of ``attack``."""
     if not attack.start - tolerance_s <= alert.ts <= attack.end + tolerance_s:
         return False
-    forward = _in(alert.src, attack.src) and _in(alert.dst, attack.dst)
-    reverse = _in(alert.src, attack.dst) and _in(alert.dst, attack.src)
-    if not (forward or reverse):
-        return False
+    if alert.src is None or alert.dst is None:
+        # The alert names no endpoint — the tool never reported them, so
+        # the window, proto and rule id decide.
+        pass
+    elif alert.src == alert.dst:
+        # The alert names a single endpoint — the alert's only address,
+        # whichever side of the attack it sits on.
+        if not (_in(alert.src, attack.src) or _in(alert.src, attack.dst)):
+            return False
+    else:
+        forward = _in(alert.src, attack.src) and _in(alert.dst, attack.dst)
+        reverse = _in(alert.src, attack.dst) and _in(alert.dst, attack.src)
+        if not (forward or reverse):
+            return False
     if attack.proto is not None and alert.proto != attack.proto:
         return False
     rule_ids = attack.rule_ids.get(tool)

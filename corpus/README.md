@@ -61,6 +61,7 @@ at the commit, never the working tree — into one corpus pcap:
 uv run mbench corpus import \
   --from /path/to/mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap \
   --expect check/expect \
+  --skip '32\.botcc' \
   --label c-attack --licence Apache-2.0
 
 uv run mbench corpus import \
@@ -115,6 +116,10 @@ What the corpus entries carry:
   sidecar-dependent captures excluded (`-R`, `-x`, env vars the adapter
   cannot pass) — the benign units ride along, `95.ngap_initialuemessage_benign`
   included (its expect file is empty: ten SCTP packets, no truth rows).
+  `32.botcc.pcap` is skipped: rule 32's verdict is a literal blacklist
+  lookup on the packet's addresses, which the unit remap rewrites — the
+  rule can never fire on the imported copy, so the unit cannot score
+  (#103).
 - `c-l7` is the benign set: the mmt-security `check/pcap` units the issue
   names (FTP `48.ftp_active_benign`, HTTP/2 `98.http2_fuzzing_benign_json`,
   NGAP `95.ngap_initialuemessage_benign`, the DICOM
@@ -140,7 +145,9 @@ Known limitations:
 
 - Only addresses are remapped — L3 endpoints and ARP protocol addresses;
   ports stay, and payloads are never touched: an ICMP error's quoted inner
-  header keeps its original addresses.
+  header keeps its original addresses, and a tunnelled packet's inner
+  endpoints keep theirs — the engine reports the inner session, so the
+  truth names the inner pair too (`18.gre*`, #103).
 - A mix anchors each injected unit at a seeded offset inside the base
   window — but a unit longer than the base's whole span pins to the base
   start: on the generated bases (~1 s for c-small, ~0.1 s for c-large —

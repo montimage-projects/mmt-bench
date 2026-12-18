@@ -530,7 +530,9 @@ def _stix_alert(
     ``rule_type`` (attack/evasion/security), the timestamp the observation's
     ``first_observed``. ``src``/``dst`` are the first two IP SCOs — in bundle
     order (``ip.src``/``ip.dst``, or the trace's ARP addresses); a single-IP
-    alert (an ARP conflict names one address) repeats it on both ends.
+    alert (an ARP conflict names one address) repeats it on both ends, and
+    a bundle without IP SCOs (a verdict with no network endpoints, like the
+    DICOM or in-band-telemetry rules') keeps its endpoints ``None`` (#103).
     ``proto`` comes from the rule's protocol list: the bundle does not carry
     the trace's attribute names.
     """
@@ -562,10 +564,8 @@ def _stix_alert(
         and o.get("type") in ("ipv4-addr", "ipv6-addr")
         and isinstance(o.get("value"), str)
     ]
-    if not ips:
-        return None
-    src = ips[0]
-    dst = ips[1] if len(ips) > 1 else ips[0]
+    src = ips[0] if ips else None
+    dst = (ips[1] if len(ips) > 1 else ips[0]) if ips else None
     try:
         ts = _iso_seconds(str(observed["first_observed"]))
     except (KeyError, ValueError):

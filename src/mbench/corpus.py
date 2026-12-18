@@ -1463,20 +1463,27 @@ def _place(
         )
         for pkt in unit.packets
     ]
-    attacks = [
-        {
+    attacks = []
+    for a in unit.attacks:
+        # An endpoint off the rewritten header — a tunnel's inner
+        # address — is the same in the corpus as in the source capture,
+        # and the replay loop's address shift must not move it either.
+        row = {
             "id": f"{placement_name}:{a['rule_id']}:{a['n']}",
             "start": (a["start_us"] + shift) / 1e6,
             "end": (a["end_us"] + shift) / 1e6,
-            "src": space.map_addr(a["src"]),
-            "dst": space.map_addr(a["dst"]),
+            "src": space.map_addr(a["src"]) if a.get("map_src", True) else a["src"],
+            "dst": space.map_addr(a["dst"]) if a.get("map_dst", True) else a["dst"],
             "proto": a["proto"],
             "category": a["category"],
             "description": a["description"],
             "rule_ids": {"mmt-probe": [a["rule_id"]]},
         }
-        for a in unit.attacks
-    ]
+        if not a.get("map_src", True):
+            row["src_fixed"] = True
+        if not a.get("map_dst", True):
+            row["dst_fixed"] = True
+        attacks.append(row)
     return out, attacks
 
 
@@ -1731,6 +1738,16 @@ def _endpoint_text(net: Any) -> str:
     return str(net.network_address) if net.num_addresses == 1 else str(net)
 
 
+def _endpoint_in(
+    net: Any,
+    outer: frozenset[ipaddress.IPv4Address | ipaddress.IPv6Address],
+    inner: frozenset[ipaddress.IPv4Address | ipaddress.IPv6Address],
+) -> bool:
+    """Whether the corpus rewrite moves the truth endpoint ``net``: an
+    outer address of the unit, other than a tunnel's inner address."""
+    return net.num_addresses == 1 and net.network_address in outer - inner
+
+
 def mix_entry(
     manifest_path: Path,
     label: str,
@@ -1777,6 +1794,26 @@ def mix_entry(
     if not base_packets or not atk_packets:
         raise ValueError("mix needs non-empty captures on both sides")
     units = _corpus_units(atk_entry, atk_packets)
+    # A unit's outer L3 (or ARP protocol) addresses are the only addresses
+    # the rewriter moves; its inner tunnel addresses move never — a truth
+    # endpoint naming an inner address is the same in the mixed capture as
+    # in the source (#103).
+    outer_addrs = {
+        u.name: frozenset(
+            ipaddress.ip_address(ep)
+            for pkt in u.packets
+            for ep in (rewire.l3_endpoints(pkt.data) or ())
+        )
+        for u in units
+    }
+    inner_addrs = {
+        u.name: frozenset(
+            ipaddress.ip_address(ep)
+            for pkt in u.packets
+            for ep in (rewire.inner_l3_endpoints(pkt.data) or ())
+        )
+        for u in units
+    }
     base_ips = {ip for pkt in base_packets for ip in (_frame_ips(pkt.data) or ())}
     if any(0xF0000000 <= ip <= 0xFFFFFFFF for ip in base_ips):
         raise ValueError(
@@ -1812,6 +1849,8 @@ def mix_entry(
                 "end": attack.end,
                 "src": _endpoint_text(attack.src),
                 "dst": _endpoint_text(attack.dst),
+                "map_src": _endpoint_in(attack.src, outer_addrs[unit.name], inner_addrs[unit.name]),
+                "map_dst": _endpoint_in(attack.dst, outer_addrs[unit.name], inner_addrs[unit.name]),
                 "proto": attack.proto,
                 "category": attack.category,
                 "description": attack.description,
@@ -1857,11 +1896,15 @@ def mix_entry(
                     "id": attack_id,
                     "start": a["start"] + shift / 1e6,
                     "end": a["end"] + shift / 1e6,
-                    "src": space.map_addr(a["src"]),
-                    "dst": space.map_addr(a["dst"]),
+                    "src": space.map_addr(a["src"]) if a["map_src"] else a["src"],
+                    "dst": space.map_addr(a["dst"]) if a["map_dst"] else a["dst"],
                     "category": a["category"],
                     "description": a["description"],
                 }
+                if not a["map_src"]:
+                    row["src_fixed"] = True
+                if not a["map_dst"]:
+                    row["dst_fixed"] = True
                 if a["proto"] is not None:
                     row["proto"] = a["proto"]
                 if a["rule_ids"]:

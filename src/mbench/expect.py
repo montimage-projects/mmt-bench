@@ -34,6 +34,7 @@ adapter uses, so truth and alerts pick the same protocol
 
 from __future__ import annotations
 
+import ipaddress
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -171,19 +172,48 @@ def to_attacks(
                 f"{unit}: expect names rule {row.rule_id}, which the "
                 "classification does not contain"
             )
+        counter = max(row.events)[1]
+        if not 1 <= counter <= len(packets):
+            raise ExpectError(
+                f"{unit}: line {i} names packet {counter}, the capture holds {len(packets)}"
+            )
+        outer = rewire.l3_endpoints(packets[counter - 1].data)
         src, dst = row.src, row.dst
         if src is None or dst is None:
-            counter = max(row.events)[1]
-            if not 1 <= counter <= len(packets):
-                raise ExpectError(
-                    f"{unit}: line {i} names packet {counter}, the capture holds {len(packets)}"
-                )
-            endpoints = rewire.l3_endpoints(packets[counter - 1].data)
-            if endpoints is None:
+            if outer is None:
                 raise ExpectError(
                     f"{unit}: line {i} has no endpoints and packet {counter} carries none"
                 )
-            src, dst = endpoints
+            src, dst = outer
+            map_src = map_dst = True
+        else:
+            inner = rewire.inner_l3_endpoints(packets[counter - 1].data)
+            packet_ips = {
+                ipaddress.ip_address(ep) for ep in tuple(outer or ()) + tuple(inner or ())
+            }
+            if (
+                inner is not None
+                and _is_ip(src)
+                and _is_ip(dst)
+                and {
+                    ipaddress.ip_address(src),
+                    ipaddress.ip_address(dst),
+                }
+                <= packet_ips
+            ):
+                # The alert on a tunnelled packet names its inner session —
+                # the truth is the inner pair, which the corpus rewrite
+                # never moves (#103).
+                src, dst = inner
+                map_src = map_dst = False
+            else:
+                # The rewrite moves only the packet's outer endpoints (and
+                # ARP protocol addresses) — a trace endpoint off the header
+                # (a payload address) stays as captured, and so does the
+                # truth's.
+                outer_ips = {ipaddress.ip_address(ep) for ep in outer} if outer else set()
+                map_src = _mapped(src, outer_ips)
+                map_dst = _mapped(dst, outer_ips)
         start_us = round(min(ts for ts, _ in row.events) * 1_000_000)
         end_us = round(max(ts for ts, _ in row.events) * 1_000_000)
         attacks.append(
@@ -194,6 +224,8 @@ def to_attacks(
                 "end_us": end_us,
                 "src": src,
                 "dst": dst,
+                "map_src": map_src,
+                "map_dst": map_dst,
                 "proto": _pick_protocol(protocols),
                 "category": row.category,
                 "description": (
@@ -204,3 +236,20 @@ def to_attacks(
             }
         )
     return attacks
+
+
+def _is_ip(text: str | None) -> bool:
+    try:
+        ipaddress.ip_address(text or "")
+    except ValueError:
+        return False
+    return True
+
+
+def _mapped(
+    endpoint: str | None,
+    outer: set[ipaddress.IPv4Address | ipaddress.IPv6Address],
+) -> bool:
+    """Whether the corpus rewrite moves ``endpoint``: one of the packet's
+    outer addresses."""
+    return endpoint is not None and _is_ip(endpoint) and ipaddress.ip_address(endpoint) in outer

@@ -102,6 +102,12 @@ def normalise_proto(name: str, value: object) -> str:
     return value.lower()
 
 
+def _maybe_address(name: str, value: object) -> str | None:
+    """``normalise_address`` that also accepts ``None`` — an alert naming
+    no address (a verdict without network endpoints)."""
+    return None if value is None else normalise_address(name, value)
+
+
 # --- The normalised alert ----------------------------------------------------
 
 
@@ -114,7 +120,8 @@ class Alert:
     - ``rule_id``: the tool's own id of the rule that fired;
     - ``category``: the tool's category for the rule (free text, kept as given);
     - ``src`` and ``dst``: the IP addresses of the packet or flow the alert is
-      about, canonicalised (``2001:DB8::1`` becomes ``2001:db8::1``);
+      about, canonicalised (``2001:DB8::1`` becomes ``2001:db8::1``) —
+      ``None`` when the tool's alert names no address at all (#103);
     - ``proto``: the protocol the rule matched on, lowercased.
 
     Construction rejects an invalid value with :class:`InvalidValue`.
@@ -123,8 +130,8 @@ class Alert:
     ts: float
     rule_id: str
     category: str
-    src: str
-    dst: str
+    src: str | None
+    dst: str | None
     proto: str
 
     def __post_init__(self) -> None:
@@ -132,8 +139,8 @@ class Alert:
         set_(self, "ts", _number("ts", self.ts))
         set_(self, "rule_id", _text("rule_id", self.rule_id))
         set_(self, "category", _text("category", self.category))
-        set_(self, "src", normalise_address("src", self.src))
-        set_(self, "dst", normalise_address("dst", self.dst))
+        set_(self, "src", _maybe_address("src", self.src))
+        set_(self, "dst", _maybe_address("dst", self.dst))
         set_(self, "proto", normalise_proto("proto", self.proto))
 
     FIELDS: ClassVar[tuple[str, ...]] = ("ts", "rule_id", "category", "src", "dst", "proto")

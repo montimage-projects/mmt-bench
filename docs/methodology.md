@@ -104,14 +104,19 @@ capture **looped N times**:
   defaults to 180 s, Zeek's inactivity timeouts are minutes — so a flow
   reappearing in a later loop is a **new** flow: no loop leaks flow state
   into the next.
-- **Addresses, ports and payloads are never changed** — the replayed
-  packets are byte-identical to the base capture's, so the bytes are a
-  real pass's input, not a rewired stream.
+- **Loop *k*'s L3 endpoints move by *k*** (a fixed address shift, checksums
+  recomputed) — no two loops share a 5-tuple. The gap clears the tool's
+  flow table, not its armed rule state: on identical tuples a
+  session-tracking engine does not re-fire a stateful rule (#103). Ports
+  and payloads are never changed.
 - The declared packet count, the unreported gap (B2) and the ground truth
   **scale by N**: a pass must count `N × packets`, and every attack fires
   once per loop — the truth rows the alerts answer to are the base attacks
-  re-id'd `<id>#r<k>` at the loop's offset, so detection stays exact and a
-  leaked or dropped loop reads as a wrong count, not a masked one.
+  re-id'd `<id>#r<k>` at the loop's offset, with the same address shift —
+  except endpoints flagged `src_fixed`/`dst_fixed` in the truth file (a
+  tunnel's inner pair, below), which stay verbatim on every loop — so
+  detection stays exact and a leaked or dropped loop reads as a wrong
+  count, not a masked one.
 - Throughput keeps its basis: Gbit/s and Mpps count the replayed packets
   over the pass's own interval — a replayed pass measures the same pipeline
   as a single pass, on N times the input.
@@ -338,7 +343,10 @@ An alert normalised by the adapter (`ts, rule_id, category, src, dst, proto`)
 1. `ts` is within `[start - tolerance_s, end + tolerance_s]`;
 2. its `src` and `dst` are the attack's two endpoints, in either direction (a
    tool may report the reply packet), each address within its endpoint's
-   network;
+   network. An alert naming a single endpoint (`src` = `dst`) matches when
+   that address is either endpoint; an alert naming none (`src`/`dst`
+   unset — a verdict with no network endpoints) leaves the endpoint check
+   to the other conditions (#103);
 3. its `proto` equals the attack's `proto`, when the attack has one;
 4. its `rule_id` is in the attack's `rule_ids` for the scored tool, when
    there is such an entry.
@@ -384,7 +392,10 @@ capture) and its `attributes` (`proto.att` pairs).
   attributes in trace order; when a row carries none, `counter` resolves
   the endpoints from that packet's bytes. Both are then rewritten with the
   unit's packets, so the truth describes the corpus pcap, not the source
-  one.
+  one — except a tunnelled alert packet (IP protocol 4/41/47), whose alert
+  names the *inner* session the rewrite never moves: the truth keeps the
+  inner pair verbatim and flags them `src_fixed`/`dst_fixed` so a replay
+  loop's address shift does not move them either (`18.gre*`, #103).
 - `proto` comes from the committed rule classification
   (`rulesets/mmt-security.classification.yaml`, `id → protocols`, picked in
   plan-§B7 order), the same list the adapter trusts; a row naming a rule

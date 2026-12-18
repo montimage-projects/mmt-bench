@@ -60,9 +60,10 @@ class StagedReplay:
     """The looped capture a replayed corpus stages once per batch (#53).
 
     ``shifts_s`` carries each loop's timestamp offset in seconds — what a
-    scaled ground truth shifts its attacks by. ``packets`` is the base
-    capture's count; a pass over the looped capture must count
-    ``packets * loops``.
+    scaled ground truth shifts its attacks by. ``tuple_shift`` is each
+    loop's address shift step — what a scaled ground truth moves its
+    endpoints by (#103). ``packets`` is the base capture's count; a pass
+    over the looped capture must count ``packets * loops``.
     """
 
     path: Path
@@ -71,6 +72,7 @@ class StagedReplay:
     loops: int
     packets: int
     shifts_s: tuple[float, ...]
+    tuple_shift: int = 0
 
 
 def _staged_replay(path: Path, data: dict[str, object]) -> StagedReplay | None:
@@ -80,6 +82,7 @@ def _staged_replay(path: Path, data: dict[str, object]) -> StagedReplay | None:
     loops = data.get("loops")
     packets = data.get("packets")
     shifts = data.get("shifts_s")
+    shift = data.get("tuple_shift", 0)
     if (
         not isinstance(sha, str)
         or not isinstance(base, str)
@@ -89,9 +92,11 @@ def _staged_replay(path: Path, data: dict[str, object]) -> StagedReplay | None:
         or isinstance(packets, bool)
         or not isinstance(shifts, list)
         or not all(isinstance(s, int | float) and not isinstance(s, bool) for s in shifts)
+        or not isinstance(shift, int)
+        or isinstance(shift, bool)
     ):
         return None
-    return StagedReplay(path, sha, base, loops, packets, tuple(float(s) for s in shifts))
+    return StagedReplay(path, sha, base, loops, packets, tuple(float(s) for s in shifts), shift)
 
 
 def stage_replay(pcap: Path, sha256: str, loops: int, directory: Path) -> StagedReplay:
@@ -115,7 +120,7 @@ def stage_replay(pcap: Path, sha256: str, loops: int, directory: Path) -> Staged
             data = None
         if isinstance(data, dict) and (cached := _staged_replay(staged, data)) is not None:
             return cached
-    looped = pcap_mod.loop(pcap, staged, loops)
+    looped = pcap_mod.loop(pcap, staged, loops, tuple_shift=pcap_mod.LOOP_TUPLE_SHIFT)
     record: dict[str, object] = {
         "sha256": looped.sha256,
         "base_sha256": sha256,
@@ -125,6 +130,7 @@ def stage_replay(pcap: Path, sha256: str, loops: int, directory: Path) -> Staged
         "span_us": looped.span_us,
         "gap_us": looped.gap_us,
         "shifts_s": [s / 1e6 for s in looped.shifts_us],
+        "tuple_shift": looped.tuple_shift,
     }
     tmp = sidecar.with_name(f".{sidecar.name}.tmp")
     tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
@@ -136,6 +142,7 @@ def stage_replay(pcap: Path, sha256: str, loops: int, directory: Path) -> Staged
         loops,
         looped.packets,
         tuple(s / 1e6 for s in looped.shifts_us),
+        looped.tuple_shift,
     )
 
 
