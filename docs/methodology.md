@@ -763,6 +763,64 @@ every tool (Luong's decision 3).
   report stays under `local/` until the licence and fairness review
   (decision 1, [Duration and safety](#duration-and-safety)).
 
+## The P2 rule-cost campaigns (issue #103)
+
+P2 asks: what do the mmt-security rules cost mmt-probe — per set, per
+rule count, per rule — and does detection hold as the attack share
+grows? Four campaigns (`campaigns/p2-*.yaml`, the sweep command in
+`campaigns/README.md`), all mmt-probe-only at `recommended`, thread-nb
+1 on `core:x925@1`, `repeats: 5`, `quiet_host: true` on the fenced
+slice. mmt-probe only, because the rule sets are its XML→`.so`
+compile — a cross-tool reading is P5's axis, not P2's.
+
+- **The controls decompose the cost.** r0 (`security.enable: false`,
+  probe only) and r0b (engine on, zero rules — the baseline every delta
+  subtracts, as in P5) run on every corpus; the report reads a set's
+  cost as its median Mpps/Gbit/s subtracted from r0b's on the same
+  corpus, tool, profile, thread count and cpuset — never across hosts
+  or axes.
+- **The layer and class sets** (`r-l23`, `r-l4`, `r-l7-web`,
+  `r-l7-dicom`, `r-l7-5g`, `r-single`, `r-temporal`,
+  `r-embedded-state`, generated per the [rule
+  classification](#the-rule-classification-issue-80)) and r-all run
+  over `c-small` and `c-l7`: the L7 protocol sets only exercise their
+  match path where that protocol actually flows.
+- **The N-sweep** runs `r0b, r-1, r-5, r-10, r-25, r-50, r-all` —
+  nested prefixes of r-all — through `mbench sweep --param ruleset`,
+  so the curve is rule-count cost on one corpus, not a ranking of
+  particular rules.
+- **Per-rule cost** ranks every `r-rule-<id>` cell's median against
+  r0b, with the interval the two medians' order-statistic intervals
+  propagate ([Statistics](#statistics)) and the rule's layer and class
+  from the committed classification. The **noise floor** is the r0b
+  cell's own repeat spread — the width of its interval over the
+  measured passes. A rule whose |cost| stays inside it is marked
+  `≤ noise`, never ranked: at t1 most single rules cost less than run
+  noise can separate, and a rank table that pretends otherwise invents
+  order. An r0b cell with one pass has no spread — the report says the
+  floor is unmeasured and shows the costs unranked.
+- **Attack density** runs r-all over `c-small` (k=0), `c-mix-0_1`,
+  `c-mix-1`, `c-mix-10` and `c-attack`: the truth-scored TP/FN/FP and
+  detection rate per tier next to its throughput. The k=0 corpus has
+  no truth — every alert it raises is a false positive by
+  construction, and the report marks it so.
+- **Pass length**: each corpus item's `replay` count is sized so the
+  fastest cell's measured pass lasts ~2 s ([Replay passes
+  (#53)](#replay-passes-53)); the report flags a shorter median pass.
+  One value serves the whole campaign file — a cell thirty times
+  slower than r0b simply loops longer, and the timeout absorbs it.
+- **The wall-time budget**: at this host's measured rates the full
+  fenced run is ~1.5–2.5 h — sets ~25–60 min, the 94 per-rule cells
+  ~45–80 min, density ~5 min, the sweep ~10 min — inside the issue's
+  ~2.5 h quiet window, so the per-rule set needs no split. Each
+  campaign header carries the sizing arithmetic.
+- **The pilots are not results.** The `p2-*-pilot.yaml` twins run the
+  same matrices non-quiet at `repeats: 1` under `local/p2-pilot/` as
+  the pipeline check the issue asks for: every cell must end `ok`, and
+  the truth must hold exactly on `c-attack` and `c-mix-*`, before the
+  quiet-window run is scheduled. Numbers come only from the fenced
+  run, and none go into git.
+
 ## Duration and safety
 
 - The staged rules come from the image under test or the run is refused
