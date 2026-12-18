@@ -1,0 +1,69 @@
+# P2 — the rule-set cost ladder (issue #103).
+#
+#     What do the mmt-security rule sets cost mmt-probe on one X925 core?
+#
+# Every set runs at thread-nb 1 on `core:x925@1` — the controls r0
+# (security off) and r0b (engine on, zero rules), the layer sets
+# (r-l23, r-l4, r-l7-web, r-l7-dicom, r-l7-5g), the class sets
+# (r-single, r-temporal, r-embedded-state) and r-all (the image's 94
+# rules). The report's P2 section deltas every set against r0b on the
+# same corpus and cpuset — r0 stays in the run as the engine-off floor.
+#
+# Corpora: c-small (64-B frames, the packet-rate extreme the per-rule
+# campaign uses too) and c-l7 (real L7 traffic — the dicom/web/5G sets
+# only exercise their protocol path where it actually fires). replay
+# (#53) is sized so the fastest cell's measured pass is ~2 s, from this
+# host's measured rates (P1, 2026-12-17): r0b ~5 Mpps on c-small (0.2 s
+# per loop → 12) and ~4 Mpps on c-l7 (~1 s per loop → 60); the slow end,
+# r-all at ~0.18 Mpps, still fits the timeout (~70 s/pass on c-small).
+#
+# Expected fenced wall time (6 passes/cell incl. warm-up): ~25–60 min —
+# dominated by the slowest c-small sets, which stay under it unless a
+# set approaches r-all's ~0.18 Mpps.
+#
+# Needs Luong's root-only steps first — the runner prints them
+# (quiet_host model units, perf access, the mbench.slice cgroup).
+schema_version: 1
+name: p2-sets
+question: >-
+  What do the mmt-security rule sets cost mmt-probe on one X925 core?
+description: >-
+  The P2 rule-set ladder (#103): r0/r0b controls, the layer sets
+  (L2/3, L4, L7 web/dicom/5G), the class sets (single, temporal,
+  embedded-state) and r-all, every set at thread-nb 1 on one X925 core
+  over c-small and c-l7. The report deltas each set's Mpps and Gbit/s
+  against r0b on the same corpus.
+mode: offline
+quiet_host: true
+# The fenced-window slice (methodology "Fenced cores"): unfenced it is a no-op.
+cgroup_parent: mbench.slice
+perf: true
+tools: [mmt-probe]
+rulesets:
+  - {id: r0}
+  - {id: r0b}
+  - {id: r-l23}
+  - {id: r-l4}
+  - {id: r-l7-web}
+  - {id: r-l7-dicom}
+  - {id: r-l7-5g}
+  - {id: r-single}
+  - {id: r-temporal}
+  - {id: r-embedded-state}
+  - {id: r-all}
+corpus:
+  # replay (#53) sized from the fastest cell's pass (~2 s): r0b does
+  # 1M 64-B packets in ~0.2 s and c-l7's ~98k in ~1 s on this host.
+  # The slow cells scale down from there — r-all measures ~70 s on the
+  # looped c-small, ~15 s on the looped c-l7 (~6 GB on the tmpfs).
+  - {label: c-small, replay: 12}
+  - {label: c-l7, replay: 60}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 5
+timeout_s: 2400  # the 94-rule verify is slow on a loaded host; the cap catches hangs, not real passes
+verdict_cell:
+  ruleset: r-all
+  corpus: c-small
+  threads: 1
+  cpuset: "core:x925@1"

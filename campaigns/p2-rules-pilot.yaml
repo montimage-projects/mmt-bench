@@ -1,0 +1,129 @@
+# The P2 per-rule pilot (issue #103): the p2-rules.yaml matrix run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: does every r-rule-<id> set run clean?
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window. It runs with --results local/p2-pilot, so its files land
+# under the git-ignored local/ — and the campaign's own name and
+# description mark every run and the report as a pilot. replay 2 is
+# the shortest loop that still exercises the replay path (#53).
+#
+# The ruleset/corpus structure is identical to the real campaign's —
+# see p2-rules.yaml for the reasoning. All 94 rules are kept: the
+# pilot's job is proving every generated def stages, loads and runs.
+schema_version: 1
+name: p2-rules-pilot
+question: >-
+  PILOT — not a result. Does every P2 r-rule-<id> set run clean on one
+  X925 core?
+description: >-
+  The P2 per-rule pilot (#103): the cells of campaigns/p2-rules.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  - {id: r0b}
+  - {id: r-rule-1}
+  - {id: r-rule-4}
+  - {id: r-rule-5}
+  - {id: r-rule-6}
+  - {id: r-rule-8}
+  - {id: r-rule-9}
+  - {id: r-rule-11}
+  - {id: r-rule-13}
+  - {id: r-rule-15}
+  - {id: r-rule-18}
+  - {id: r-rule-20}
+  - {id: r-rule-21}
+  - {id: r-rule-22}
+  - {id: r-rule-23}
+  - {id: r-rule-24}
+  - {id: r-rule-25}
+  - {id: r-rule-26}
+  - {id: r-rule-27}
+  - {id: r-rule-28}
+  - {id: r-rule-32}
+  - {id: r-rule-33}
+  - {id: r-rule-34}
+  - {id: r-rule-38}
+  - {id: r-rule-39}
+  - {id: r-rule-40}
+  - {id: r-rule-41}
+  - {id: r-rule-42}
+  - {id: r-rule-43}
+  - {id: r-rule-44}
+  - {id: r-rule-45}
+  - {id: r-rule-46}
+  - {id: r-rule-47}
+  - {id: r-rule-48}
+  - {id: r-rule-51}
+  - {id: r-rule-52}
+  - {id: r-rule-53}
+  - {id: r-rule-54}
+  - {id: r-rule-56}
+  - {id: r-rule-57}
+  - {id: r-rule-59}
+  - {id: r-rule-60}
+  - {id: r-rule-62}
+  - {id: r-rule-64}
+  - {id: r-rule-65}
+  - {id: r-rule-66}
+  - {id: r-rule-67}
+  - {id: r-rule-68}
+  - {id: r-rule-69}
+  - {id: r-rule-70}
+  - {id: r-rule-71}
+  - {id: r-rule-72}
+  - {id: r-rule-73}
+  - {id: r-rule-75}
+  - {id: r-rule-76}
+  - {id: r-rule-77}
+  - {id: r-rule-78}
+  - {id: r-rule-79}
+  - {id: r-rule-90}
+  - {id: r-rule-91}
+  - {id: r-rule-92}
+  - {id: r-rule-93}
+  - {id: r-rule-94}
+  - {id: r-rule-95}
+  - {id: r-rule-96}
+  - {id: r-rule-97}
+  - {id: r-rule-98}
+  - {id: r-rule-200}
+  - {id: r-rule-201}
+  - {id: r-rule-202}
+  - {id: r-rule-203}
+  - {id: r-rule-204}
+  - {id: r-rule-205}
+  - {id: r-rule-207}
+  - {id: r-rule-208}
+  - {id: r-rule-209}
+  - {id: r-rule-210}
+  - {id: r-rule-211}
+  - {id: r-rule-213}
+  - {id: r-rule-214}
+  - {id: r-rule-215}
+  - {id: r-rule-216}
+  - {id: r-rule-217}
+  - {id: r-rule-218}
+  - {id: r-rule-219}
+  - {id: r-rule-220}
+  - {id: r-rule-221}
+  - {id: r-rule-222}
+  - {id: r-rule-223}
+  - {id: r-rule-224}
+  - {id: r-rule-225}
+  - {id: r-rule-226}
+  - {id: r-rule-227}
+  - {id: r-rule-228}
+  - {id: r-rule-229}
+corpus:
+  - {label: c-small, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

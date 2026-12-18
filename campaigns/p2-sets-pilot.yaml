@@ -1,0 +1,45 @@
+# The P2 sets pilot (issue #103): the p2-sets.yaml matrix run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: does every rule set run clean?
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window (the real campaign's numbers come from the quiet run later).
+# It runs with --results local/p2-pilot, so its files land under the
+# git-ignored local/ — and the campaign's own name and description mark
+# every run and the report as a pilot. replay 2 is the shortest loop
+# that still exercises the replay path (#53).
+#
+# The ruleset/corpus structure is identical to the real campaign's —
+# see p2-sets.yaml for the reasoning.
+schema_version: 1
+name: p2-sets-pilot
+question: >-
+  PILOT — not a result. Does every P2 rule set run clean on one X925 core?
+description: >-
+  The P2 sets pilot (#103): the cells of campaigns/p2-sets.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  - {id: r0}
+  - {id: r0b}
+  - {id: r-l23}
+  - {id: r-l4}
+  - {id: r-l7-web}
+  - {id: r-l7-dicom}
+  - {id: r-l7-5g}
+  - {id: r-single}
+  - {id: r-temporal}
+  - {id: r-embedded-state}
+  - {id: r-all}
+corpus:
+  - {label: c-small, replay: 2}
+  - {label: c-l7, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

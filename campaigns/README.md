@@ -98,9 +98,49 @@ P2 campaigns score detection on the imported/mixed corpus entries
 (`corpus/manifest.yaml`, rebuilt per its README): `c-attack` (mmt-security
 `check/pcap` with `check/expect` truth), the benign `c-l7`, and the three
 `c-mix-*` tiers (`c-attack` units injected into `c-small` at ~0.1 %/1 %/10 %
-real packet share). No committed P2 campaign file yet — those run when the
-corpora are exercised for real; the pipeline check stays local
-(`local/c82-corpora.yaml`).
+real packet share).
+
+## The P2 campaigns (#103)
+
+Four campaigns answer the issue's cost question, all mmt-probe-only at
+`recommended`, thread-nb 1 on `core:x925@1`, `repeats: 5`,
+`quiet_host: true`:
+
+- `p2-sets.yaml` — the rule-set ladder over `c-small` and `c-l7`: the
+  r0/r0b controls, the layer sets (`r-l23`, `r-l4`, `r-l7-web`,
+  `r-l7-dicom`, `r-l7-5g`), the class sets (`r-single`, `r-temporal`,
+  `r-embedded-state`) and `r-all` — 22 cells. The report deltas each
+  set against r0b on the same corpus.
+- `p2-rules.yaml` — `r0b` and all 94 generated `r-rule-<id>` sets alone
+  on `c-small` — 95 cells, ranked against the R0b noise floor.
+- `p2-density.yaml` — `r-all` on `c-small` (k=0), `c-mix-0_1`,
+  `c-mix-1`, `c-mix-10` and `c-attack` — 5 cells; TP/FN/FP and the
+  detection rate per tier next to Mpps/Gbit/s.
+- `p2-nsweep.yaml` — the rule-count curve, run through `mbench sweep`
+  over the generated nested prefixes of r-all (7 cells, one run batch):
+
+  ```sh
+  uv run mbench sweep campaigns/p2-nsweep.yaml \
+    --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all
+  ```
+
+Expected fenced wall time with `repeats: 5` (six passes a cell,
+warm-up included), at this host's measured rates: sets ~25–60 min,
+per-rule ~45–80 min, density ~5 min, sweep ~10 min — roughly
+1.5–2.5 h in all, inside the issue's budget, so no split is needed.
+`replay:` on each corpus item is sized so the fastest cell's measured
+pass lasts ~2 s (#53); each file's header gives the sizing.
+
+The `p2-*-pilot.yaml` twins run the same matrices non-quiet at
+`repeats: 1` and `replay: 2` — a pipeline check under
+`local/p2-pilot/`, never a result. The N-sweep pilot goes through
+`mbench sweep` the same way (`--values` substitutes the ruleset list):
+
+```sh
+uv run mbench sweep campaigns/p2-nsweep-pilot.yaml \
+  --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all \
+  --results local/p2-pilot
+```
 
 ## p5-layers.yaml (#89)
 
