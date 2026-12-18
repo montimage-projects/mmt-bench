@@ -34,6 +34,12 @@ come from `runs/*.json` and from the run's local logs.
 
 ## Single-thread cells with all rules (clean: every pass under the 5 % per-core background limit)
 
+The `sut_hash` differs from 2026-12-05 (`00cea29c…` against `90d79373…`).
+Only the state of one unused 1 GbE port differs: its link was up then and
+down now, and one of its IRQ affinities moved. The hardware, kernel and OS
+are identical, so the comparisons below are made across that NIC-state
+change only.
+
 Gbit/s, median of 5 passes:
 
 | cell | 2026-12-05 | 2026-12-17 | change | background |
