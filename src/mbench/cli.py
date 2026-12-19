@@ -409,6 +409,15 @@ def _configure_corpus(p: argparse.ArgumentParser) -> None:
     )
     mix.add_argument("--label", required=True, metavar="NAME", help="manifest label")
     mix.add_argument("--seed", type=int, default=0, metavar="N", help="default: 0")
+    mix.add_argument(
+        "--skip",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="skip an attack unit whose name matches (repeatable); its "
+        "truth rows drop with it — for a unit whose detection domain is "
+        "the whole stream, not its own flow (#103)",
+    )
     mix.add_argument("--description", default=None, metavar="TEXT")
     mix.add_argument(
         "--manifest",
@@ -658,6 +667,7 @@ def _corpus_mix(ns: argparse.Namespace) -> int:
             rate,
             manifest,
             seed=ns.seed,
+            skip=ns.skip,
             description=ns.description,
         )
     except corpus.ManifestError as exc:

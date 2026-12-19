@@ -1757,6 +1757,7 @@ def mix_entry(
     manifest: dict[str, Any],
     *,
     seed: int = 0,
+    skip: Sequence[str] = (),
     description: str | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Interleave attack units into ``base``'s timeline as ``label``'s pcap.
@@ -1766,7 +1767,11 @@ def mix_entry(
     unit may overshoot it: a unit is never cut mid-attack). Every injected
     copy lands in its own UnitSpace — checked disjoint from the base's
     addresses — at a seeded offset inside the base window, and the truth is
-    the union of both files'. Returns the entry and the upsert outcome.
+    the union of both files'. A unit whose name matches a ``--skip``
+    pattern is never injected and drops its truth rows — an attack whose
+    detection domain is the whole stream rather than its own flow (a
+    global per-window counter) cannot carry a per-copy expectation under
+    interleaving (#103). Returns the entry and the upsert outcome.
     On a rebuild without ``description`` the existing entry's own
     description is kept.
     """
@@ -1775,6 +1780,11 @@ def mix_entry(
         raise ValueError("--rate must be a packet share in (0, 0.5)")
     if seed < 0:
         raise ValueError("the seed must be >= 0")
+    for pattern in skip:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"--skip {pattern!r}: {exc}") from None
     base_entry = find_entry(manifest, base_label)
     if base_entry is None:
         raise ValueError(f"--base: no manifest entry for {base_label!r}")
@@ -1794,6 +1804,20 @@ def mix_entry(
     if not base_packets or not atk_packets:
         raise ValueError("mix needs non-empty captures on both sides")
     units = _corpus_units(atk_entry, atk_packets)
+    excluded: list[_Exclusion] = []
+    skipped: list[_Unit] = []
+    kept: list[_Unit] = []
+    for u in units:
+        skip_hit = next((p for p in skip if re.search(p, u.name)), None)
+        (skipped if skip_hit is not None else kept).append(u)
+        if skip_hit is not None:
+            excluded.append(_Exclusion(u.name, f"skipped: matches --skip {skip_hit!r}"))
+    units = kept
+    skipped_names = {u.name for u in skipped}
+    if not units:
+        raise ValueError(
+            f"nothing to mix: --skip excluded all {len(skipped)} unit(s) of {attacks_label}"
+        )
     # A unit's outer L3 (or ARP protocol) addresses are the only addresses
     # the rewriter moves; its inner tunnel addresses move never — a truth
     # endpoint naming an inner address is the same in the mixed capture as
@@ -1826,6 +1850,8 @@ def mix_entry(
     unit_attacks: dict[str, list[dict[str, Any]]] = {u.name: [] for u in units}
     for attack in gt.attacks:
         named = attack.id.split(":", 1)[0]
+        if named in skipped_names:
+            continue  # the row drops with its unit's --skip
         unit = next((u for u in units if u.name == named), None)
         if unit is None:
             window = (attack.start * 1e6, attack.end * 1e6)
@@ -1949,8 +1975,10 @@ def mix_entry(
             "base": {"label": base_label, "sha256": base_entry["sha256"]},
             "attacks": {"label": attacks_label, "sha256": atk_entry["sha256"]},
             "rate": rate,
+            "skip": list(skip),
             "attack_packets": injected_packets,
             "units": copies,
+            "excluded": [{"unit": x.capture, "reason": x.reason} for x in excluded],
         }
         | _unreported(merged),
     }

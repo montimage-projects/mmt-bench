@@ -101,7 +101,7 @@ duplicate attack ids suffixed `#k`:
 
 ```sh
 uv run mbench corpus mix --base c-small --attacks c-attack \
-  --rate 1% --label c-mix-1
+  --rate 1% --skip '96\.http2_dos' --label c-mix-1
 ```
 
 A base that already uses the reserved 240.0.0.0/4 range — an imported or
@@ -139,7 +139,12 @@ What the corpus entries carry:
   base: seeded order and offsets, whole units until the attack packet share
   reaches `--rate` — so the real share overshoots the rate a little (the
   manifest records `attack_packets` exactly; at the 0.1 % tier whole units
-  land at 0.143 %).
+  land at 0.136 %). `96.http2_dos` is skipped: rule 96 counts HTTP/2
+  control packets globally over all sessions per 1 ms window — one window
+  yields one alert, attributed to whichever packet crossed the threshold,
+  so interleaved copies cannot each carry their own expectation and its
+  alerts land on other units' HTTP/2 sessions. The unit stays in c-attack,
+  where it is the sole HTTP/2 source and scores honestly (#103).
 
 Known limitations:
 

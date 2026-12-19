@@ -226,6 +226,11 @@
           "exclusiveMinimum": 0,
           "exclusiveMaximum": 0.5
         },
+        "skip": {
+          "description": "The --skip regexes applied to unit names — a matched unit is never injected and drops its truth rows.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
         "attack_packets": {"type": "integer", "minimum": 1},
         "units": {
           "type": "array",
@@ -237,6 +242,19 @@
               "unit": {"type": "string", "minLength": 1},
               "pass": {"type": "integer", "minimum": 0},
               "packets": {"type": "integer", "minimum": 1}
+            }
+          }
+        },
+        "excluded": {
+          "description": "The attack units the mix skipped, each with its reason.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "reason"],
+            "properties": {
+              "unit": {"type": "string", "minLength": 1},
+              "reason": {"type": "string", "minLength": 1}
             }
           }
         },

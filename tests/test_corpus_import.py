@@ -677,6 +677,26 @@ def test_mix_injects_every_unit_once_in_seeded_order(tmp_path: Path) -> None:
     assert all(u["pass"] == 0 for u in e["generator"]["units"])
 
 
+def test_mix_skip_drops_the_unit_and_its_truth_rows(tmp_path: Path) -> None:
+    # A unit whose detection domain is the whole stream — not its own
+    # flow — cannot carry a per-copy expectation under interleaving: the
+    # mix skips it and drops its rows (#103).
+    mpath, m = _mix_fixture(tmp_path)
+    with pytest.raises(ValueError, match="--skip"):
+        corpus.mix_entry(mpath, "mix", "base", "atk", 0.05, m, skip=["(bad"])
+    with pytest.raises(ValueError, match="nothing to mix"):
+        corpus.mix_entry(mpath, "mix", "base", "atk", 0.05, m, skip=["."])
+    e, _ = corpus.mix_entry(mpath, "mix", "base", "atk", 0.05, m, skip=["beta"])
+    gen = e["generator"]
+    assert gen["skip"] == ["beta"]
+    assert all(u["unit"] == "gamma" for u in gen["units"])
+    assert gen["excluded"] == [{"unit": "beta", "reason": "skipped: matches --skip 'beta'"}]
+    # beta carried the only truth row: the mixed truth is empty.
+    gt = truth.load(mpath.parent / "data" / "mix.truth.json")
+    assert list(gt.attacks) == []
+    assert not validate.manifest_errors(corpus.load(mpath))
+
+
 def test_mix_refusals(tmp_path: Path) -> None:
     mpath, m = _mix_fixture(tmp_path)
     with pytest.raises(ValueError, match="rate"):

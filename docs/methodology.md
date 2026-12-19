@@ -409,6 +409,11 @@ capture) and its `attributes` (`proto.att` pairs).
 base rows pass through unchanged, each injected unit copy shifts and remaps
 its rows with its packets, and a repeated attack id gets a `#k` suffix.
 `--repeat N` likewise re-times and re-ids each pass (`<unit>#r<k>:<rule>:<n>`).
+A unit `--skip`ped at mix time drops its rows with it — a rule whose
+counting domain is the whole stream rather than one flow (a global
+per-window counter, `96.http2_dos`) cannot carry a per-copy expectation
+under interleaving: a window yields one crossing alert, attributed to one
+session (#103).
 
 One consequence for scoring runs on such an entry: some captures carry
 records the probe never attributes to a session or protocol row — IPv4/IPv6
