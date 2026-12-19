@@ -11,12 +11,12 @@
 # The report's density table puts TP/FN/FP and the detection rate of
 # every tier next to its Mpps and Gbit/s.
 #
-# replay (#53): r-all does the ~1M-packet tiers in ~5.7 s, so they run
-# unlooped; c-attack's 19k packets pass in ~0.1 s, so it loops 40 times
-# (~96 MB staged) to cross ~4 s. Looped truth scales with the capture —
+# replay (#53): r-all does the ~1M-packet tiers in ~6–10 s, so they run
+# unlooped; c-attack's 19k packets pass in ~0.15 s, so it loops 40 times
+# (~96 MB staged) to land ~6 s. Looped truth scales with the capture —
 # the FP/FN counts stay exact.
 #
-# Expected fenced wall time: ~5 min — five cells of ~5 s passes.
+# Expected fenced wall time: ~5 min — five cells of ~6–10 s passes.
 #
 # Needs the corpora built (corpus/README.md §Imported and mixed sets)
 # and Luong's root-only steps — the runner prints them (quiet_host
@@ -44,8 +44,8 @@ corpus:
   - {label: c-mix-0_1}
   - {label: c-mix-1}
   - {label: c-mix-10}
-  # 19k packets is a ~0.1 s pass at r-all's ~0.18 Mpps — loop 40 times
-  # (#53) for ≥ ~4 s; the scaled truth stays exact.
+  # 19k packets is a ~0.15 s pass at r-all's ~0.13 Mpps — loop 40 times
+  # (#53) for ~6 s; the scaled truth stays exact.
   - {label: c-attack, replay: 40}
 threads: [1]
 cpusets: ["core:x925@1"]

@@ -13,13 +13,14 @@
 # campaign uses too) and c-l7 (real L7 traffic — the dicom/web/5G sets
 # only exercise their protocol path where it actually fires). replay
 # (#53) is sized so the fastest cell's measured pass is ~2 s, from this
-# host's measured rates (P1, 2026-12-17): r0b ~5 Mpps on c-small (0.2 s
-# per loop → 12) and ~4 Mpps on c-l7 (~1 s per loop → 60); the slow end,
-# r-all at ~0.18 Mpps, still fits the timeout (~70 s/pass on c-small).
+# host's measured rates: r0b ~5 Mpps on c-small (P1, 2026-12-17 — ~0.2 s
+# per loop → 12) and ~1.6 Mpps on c-l7 (the P2 pilot — ~0.06 s per loop
+# → 60, a ~3.6 s pass); the slow end, r-all at ~0.16/~0.06 Mpps, still
+# fits the timeout (~75 s/pass on the looped c-small, ~93 s on c-l7).
 #
-# Expected fenced wall time (6 passes/cell incl. warm-up): ~25–60 min —
-# dominated by the slowest c-small sets, which stay under it unless a
-# set approaches r-all's ~0.18 Mpps.
+# Expected fenced wall time (6 passes/cell incl. warm-up): ~55–70 min —
+# dominated by the slowest sets on both corpora (r-temporal ~49/71 s,
+# r-all ~75/93 s per pass on c-small/c-l7).
 #
 # Needs Luong's root-only steps first — the runner prints them
 # (quiet_host model units, perf access, the mbench.slice cgroup).
@@ -53,9 +54,9 @@ rulesets:
   - {id: r-all}
 corpus:
   # replay (#53) sized from the fastest cell's pass (~2 s): r0b does
-  # 1M 64-B packets in ~0.2 s and c-l7's ~98k in ~1 s on this host.
-  # The slow cells scale down from there — r-all measures ~70 s on the
-  # looped c-small, ~15 s on the looped c-l7 (~6 GB on the tmpfs).
+  # 1M 64-B packets in ~0.2 s and c-l7's ~98k in ~0.06 s on this host.
+  # The slow cells scale down from there — r-all measures ~75 s on the
+  # looped c-small, ~93 s on the looped c-l7 (~6 GB on the tmpfs).
   - {label: c-small, replay: 12}
   - {label: c-l7, replay: 60}
 threads: [1]

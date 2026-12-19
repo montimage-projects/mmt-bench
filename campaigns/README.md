@@ -125,9 +125,10 @@ Four campaigns answer the issue's cost question, all mmt-probe-only at
   ```
 
 Expected fenced wall time with `repeats: 5` (six passes a cell,
-warm-up included), at this host's measured rates: sets ~25–60 min,
-per-rule ~45–80 min, density ~5 min, sweep ~10 min — roughly
-1.5–2.5 h in all, inside the issue's budget, so no split is needed.
+warm-up included), at this host's measured rates (P1 2026-12-17 and
+the P2 pilot): sets ~55–70 min, per-rule ~55–60 min, density ~5 min,
+sweep ~19–20 min — roughly 2.2–2.5 h in all, inside the issue's
+budget, so no split is needed.
 `replay:` on each corpus item is sized so the fastest cell's measured
 pass lasts ~2 s (#53); each file's header gives the sizing.
 

@@ -18,8 +18,9 @@
 # Run alone (no sweep) this file measures only r-all — the placeholder
 # keeps `mbench validate` and `--dry-run` meaningful.
 #
-# replay 12 (#53): r0b's ~0.2 s per loop of c-small lands ~2.4 s; the
-# r-all step's ~70 s/pass still fits the timeout. ~10 min fenced.
+# replay 12 (#53): r0b's ~0.3 s per loop of c-small lands ~3.4 s (the
+# pilot's ~3.5 Mpps); the r-all step's ~75 s/pass still fits the
+# timeout. ~19–20 min fenced.
 #
 # Needs Luong's root-only steps first — the runner prints them
 # (quiet_host model units, perf access, the mbench.slice cgroup).
