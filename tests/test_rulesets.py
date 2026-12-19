@@ -70,6 +70,53 @@ def test_r_all_expects_94_rules_and_documents_why() -> None:
     assert "sha256" in definition["provenance"]["source"]
 
 
+def test_the_p3_syn_sets_validate_and_are_nested() -> None:
+    """r-syn-1k ⊂ r-syn-10k — the 10k set stages the 1k set's file plus
+    the 9k addition, like the P2 N-sweep's prefixes (#106)."""
+    for name in ("r-syn-1k", "r-syn-10k"):
+        report = validate.validate_file(RULESETS / f"{name}.yaml")
+        assert report.errors == [], f"{name}: {report.errors}"
+        assert report.kind == "ruleset"
+    k1 = yaml.safe_load((RULESETS / "r-syn-1k.yaml").read_text(encoding="utf-8"))
+    k10 = yaml.safe_load((RULESETS / "r-syn-10k.yaml").read_text(encoding="utf-8"))
+    assert k1["rule_files"] == ["2.simple.http.1_1000.so"]
+    assert k10["rule_files"] == [
+        "2.simple.http.1_1000.so",
+        "2.simple.http.1001_10000.so",
+    ]
+    # expect_rules counts the staged .so files, not the rules in them.
+    assert k1["provenance"]["expect_rules"] == 1
+    assert k10["provenance"]["expect_rules"] == 2
+    # Neither is an image extraction: both opt out and name the generator.
+    for definition in (k1, k10):
+        assert definition["provenance"]["from_image"] is False
+        assert definition["provenance"]["extract"] == (
+            "tools/docker/rule-compile/compile-syn-rules.sh"
+        )
+        assert definition["security"]["enable"] is True
+
+
+def test_the_syn_digest_file_records_the_four_artifacts() -> None:
+    """The committed digests cover both ranges' .xml and .so (#106)."""
+    lines = [
+        line.split()
+        for line in (RULESETS / "mmt-security-syn.sha256").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(lines) == 4
+    names = []
+    for digest, name in lines:
+        assert len(digest) == 64
+        int(digest, 16)
+        names.append(name)
+    assert sorted(names) == [
+        "local/rulesets/mmt-security-syn/2.simple.http.1001_10000.so",
+        "local/rulesets/mmt-security-syn/2.simple.http.1001_10000.xml",
+        "local/rulesets/mmt-security-syn/2.simple.http.1_1000.so",
+        "local/rulesets/mmt-security-syn/2.simple.http.1_1000.xml",
+    ]
+
+
 # --- the schema --------------------------------------------------------------------
 
 

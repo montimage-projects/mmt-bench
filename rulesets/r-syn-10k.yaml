@@ -1,0 +1,33 @@
+# R-syn-10k: 10000 synthetic HTTP rules in two .so files — the large end of
+# the P3 rule-set-size sweep (#106).
+#
+# Same generated property family as r-syn-1k (which is its exact subset:
+# rules 1-1000 ship in the same 2.simple.http.1_1000.so file, so r-syn-10k
+# is r-syn-1k plus rules 1001-10000 — nested, like the P2 N-sweep). See
+# r-syn-1k.yaml for the generator, the pinned commit and the toolchain.
+#
+# The .so files are not committed: generate them with
+#   tools/docker/rule-compile/compile-syn-rules.sh --repo <mmt-security checkout>
+# which writes local/rulesets/mmt-security-syn/ (git-ignored). The committed
+# digests are rulesets/mmt-security-syn.sha256.
+schema_version: 1
+kind: ruleset
+tool: mmt-probe
+description: 10000 synthetic HTTP rules (ids 1-10000) in two .so files — P3 ruleset-size sweep
+rules: local/rulesets/mmt-security-syn
+rule_files:
+- 2.simple.http.1_1000.so
+- 2.simple.http.1001_10000.so
+security:
+  enable: true
+provenance:
+  source: >-
+    mmt-security test/gen_xml_HTTP_rules.sh @
+    129ce57c356dc5a0f6f495051c1198e2257be0df (rules 1-10000, the
+    C4_Analyse_03f property body), compiled by the pinned toolchain image
+    tools/docker/rule-compile (digests in
+    rulesets/mmt-security-syn.sha256)
+  # expect_rules counts the staged .so files — two files carry all 10000 rules.
+  expect_rules: 2
+  extract: tools/docker/rule-compile/compile-syn-rules.sh
+  from_image: false
