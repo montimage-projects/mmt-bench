@@ -35,8 +35,11 @@ come from `runs/*.json` and from the run's local logs.
 ## Single-thread cells with all rules (clean: every pass under the 5 % per-core background limit)
 
 The `sut_hash` differs from 2026-12-05 (`00cea29c…` against `90d79373…`).
-Only the state of one unused 1 GbE port differs: its link was up then and
-down now, and one of its IRQ affinities moved. The hardware, kernel and OS
+Only the state of the wired 10GBASE-T port (`enP7s7`, not under test)
+differs: its link was up then and has been down since 2026-12-11, so the
+host runs on Wi-Fi, and one of its IRQ affinities moved. The production
+mmt-probe captures on this port, so it saw no traffic during this run; the
+runner also paused it during measured passes. The hardware, kernel and OS
 are identical, so the comparisons below are made across that NIC-state
 change only.
 
