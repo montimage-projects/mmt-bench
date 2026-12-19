@@ -14,9 +14,8 @@
 # only exercise their protocol path where it actually fires). replay
 # (#53) is sized so the fastest cell's measured pass is ~2 s, from this
 # host's measured rates: r0b ~5 Mpps on c-small (P1, 2026-12-17 — ~0.2 s
-# per loop → 12) and ~1.6 Mpps on c-l7 (the P2 pilot — ~0.06 s per loop
-# → 60, a ~3.6 s pass); the slow end, r-all at ~0.16/~0.06 Mpps, still
-# fits the timeout (~75 s/pass on the looped c-small, ~93 s on c-l7).
+# per loop → 12) and ~0.06 s per loop of c-l7 (the local P2 pilot → 60, a
+# ~3.6 s pass); the slow end, r-all, still fits the timeout (~75 s/pass on the looped c-small, ~93 s on c-l7).
 #
 # Expected fenced wall time (6 passes/cell incl. warm-up): ~55–70 min —
 # dominated by the slowest sets on both corpora (r-temporal ~49/71 s,

@@ -44,7 +44,7 @@ corpus:
   - {label: c-mix-0_1}
   - {label: c-mix-1}
   - {label: c-mix-10}
-  # 19k packets is a ~0.15 s pass at r-all's ~0.13 Mpps — loop 40 times
+  # 19k packets is a ~0.15 s pass at r-all (local pilot) — loop 40 times
   # (#53) for ~6 s; the scaled truth stays exact.
   - {label: c-attack, replay: 40}
 threads: [1]

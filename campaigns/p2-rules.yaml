@@ -11,8 +11,8 @@
 # packet-rate extreme. The report ranks the costs against the r0b
 # repeat spread — the noise floor a rule must beat to be called a cost.
 #
-# replay 12: a single rule is fast (a pass of 1M packets takes ~0.3 s
-# at the pilot's ~3 Mpps; the slowest rule stays under ~25 s), so 12
+# replay 12: a single rule is fast (a pass of c-small takes ~0.3 s in
+# the local pilot; the slowest rule stays under ~25 s), so 12
 # loops keep every measured pass ≥ ~2 s. The looped file is ~1 GB on
 # the tmpfs, staged once per batch.
 #

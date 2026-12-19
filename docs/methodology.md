@@ -826,9 +826,10 @@ compile — a cross-tool reading is P5's axis, not P2's.
   One value serves the whole campaign file — a cell thirty times
   slower than r0b simply loops longer, and the timeout absorbs it.
 - **The wall-time budget**: at this host's measured rates the full
-  fenced run is ~1.5–2.5 h — sets ~25–60 min, the 94 per-rule cells
-  ~45–80 min, density ~5 min, the sweep ~10 min — inside the issue's
-  ~2.5 h quiet window, so the per-rule set needs no split. Each
+  fenced run is ~2.2–2.5 h — sets ~55–70 min, the 94 per-rule cells
+  ~55–60 min, density ~5 min, the sweep ~19–20 min — at the top of the
+  issue's ~2.5 h quiet window; if a window is shorter, run the per-rule
+  file on its own. Each
   campaign header carries the sizing arithmetic.
 - **The pilots are not results.** The `p2-*-pilot.yaml` twins run the
   same matrices non-quiet at `repeats: 1` under `local/p2-pilot/` as
