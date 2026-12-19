@@ -838,6 +838,65 @@ compile — a cross-tool reading is P5's axis, not P2's.
   quiet-window run is scheduled. Numbers come only from the fenced
   run, and none go into git.
 
+## The P3 scale campaigns (issue #106)
+
+P3 asks: does mmt-probe scale — in the number of concurrently open
+flows, in the number of loaded rules, and in the security engine's
+thread count? The flow and rule axes are covered here; the
+security-threads 1/2/4 axis needs a patched ring that already exists
+as a commit, none has been identified yet — that question is with
+Luong, and until it lands any run of it is labelled "patched, not
+released" (the source tree would differ from every released image).
+
+Two campaigns (`campaigns/p3-*.yaml`, the sweep command in
+`campaigns/README.md`), mmt-probe at `recommended`, thread-nb 1 on
+`core:x925@1`, `repeats: 5`, `quiet_host: true` on the fenced slice —
+same axes as P2, so a P3 cell compares against the same-tool records.
+
+- **Flow count**: `p3-flows` sweeps `c-flows-{1k,10k,100k,1m}` —
+  generated corpora holding N flows concurrently open, interleaved
+  round-robin rather than one flow after another (a serial emission
+  would measure nothing about session-table scale — `mbench corpus
+  gen`'s per-flow packet loop emits every live flow's next packet
+  before any flow's second; corpus/README.md documents the
+  packets-per-flow and total sizes). Each corpus item carries a
+  `replay` sized so the fastest cell's measured pass lasts ~2 s; the
+  sweep keeps each declared item's replay (a `--param corpus` value
+  that names a declared label inherits its fields — a label not
+  declared falls back to `{"label": v}`, replay 1). r0b and r-all run
+  each corpus.
+- **Rule-set size**: `p3-rules` runs `r0b`, `r-all`, `r-syn-1k` and
+  `r-syn-10k` on `c-attack`. The synthetic sets come from
+  mmt-security's own `test/gen_xml_HTTP_rules.sh` at the pinned commit
+  `129ce57c` — the XML, and the `.so` compiled by the pinned
+  rule-compile image, are recorded by sha256 in
+  `rulesets/mmt-security-syn.sha256`; the generator
+  (`tools/docker/rule-compile/compile-syn-rules.sh`) normalises the
+  build stamps so regeneration reproduces the committed digests
+  byte-identically. The corpus is the one where the rules actually
+  evaluate: `c-attack`'s `10.http.port` unit (HTTP on port 5000) fires
+  every synthetic rule — on `c-l7` they evaluate but never fire (its
+  HTTP is all port 80, outside the rules' event).
+- **Report**: the P3 section opens only on P3 evidence — a `c-flows-*`
+  corpus, an `r-syn-*` ruleset or a `p3-*` campaign name — and tables
+  per flow count and per rule-set size the cgroup `memory.peak`
+  high-water mark (median over the ok passes) next to Mpps and
+  Gbit/s, the rule-size ladder's deltas against r0b, and a verdict
+  line. Memory is the axis P3 adds over P2: at 1M concurrent flows the
+  session table, and at 10k rules the loaded `.so` set, are what the
+  cgroup peak actually measures.
+- **Pass length**: the replay sizing rule is the same as P2's — each
+  corpus item's `replay` keeps the fastest cell's measured pass at
+  ~2 s. On `p3-rules` the alert volume, not the packet rate, bounds
+  the corpus replay: `r-syn-10k` on `c-attack` raises ~25k alerts per
+  loop, so the replay stays small and r0b's pass is intentionally
+  under ~2 s — flagged, kept as the ladder's floor, and the deltas
+  against it carry the caveat.
+- **The pilots are not results.** The `p3-*-pilot.yaml` twins run the
+  same matrices non-quiet at `repeats: 1` under `local/p3-pilot/`:
+  every cell must end `ok` before the quiet-window run is scheduled.
+  Numbers come only from the fenced run, and none go into git.
+
 ## Duration and safety
 
 - The staged rules come from the image under test or the run is refused
