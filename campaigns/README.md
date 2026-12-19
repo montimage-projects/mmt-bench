@@ -49,7 +49,9 @@ A corpus item's `replay: N` (default 1, #53) runs each pass over the capture
 looped N times: the runner builds the looped pcap once per batch on the
 tmpfs, shifts every loop's timestamps so they stay monotonic with a gap
 longer than every tool's flow/session timeout — each loop is scored from
-fresh flow state — and never touches addresses, ports or payloads. Expected
+fresh flow state — and moves loop *k*'s L3 endpoints by
+k·`LOOP_TUPLE_SHIFT` (checksums recomputed) so no two loops share a
+5-tuple; ports and payloads are never touched. Expected
 packets, the declared unreported gap and the ground truth scale by N; the
 run record keeps N, the base corpus's sha256 and the looped capture's
 sha256. A measured pass should last about 2 s: the report flags every cell

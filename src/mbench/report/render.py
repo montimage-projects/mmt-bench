@@ -1003,8 +1003,10 @@ def render(
         out += _results_table(series[name], fencing, replay_cols)
     replay_note = (
         "`replay` is the corpus's declared loop count — the pass's "
-        "capture was the corpus replayed that many times, addresses, ports "
-        "and payloads untouched (methodology: replay passes) — and `pass s` "
+        "capture was the corpus replayed that many times, each loop k "
+        "with its L3 endpoints shifted by k·LOOP_TUPLE_SHIFT (checksums "
+        "recomputed — no two loops share a 5-tuple), ports and payloads "
+        "untouched (methodology: replay passes) — and `pass s` "
         "the median measured-pass duration on the pass's timing basis; a "
         f"cell under ~{MIN_PASS_S:g} s is flagged `⚠ <2s`: a few "
         "milliseconds of other activity on the core can then already break "
