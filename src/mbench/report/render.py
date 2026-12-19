@@ -25,7 +25,7 @@ from typing import TypeGuard
 from mbench import sut
 from mbench.adapters.base import Json
 from mbench.metrics.proc import BACKGROUND_LIMIT
-from mbench.report import p2
+from mbench.report import p2, p3
 
 #: The rerun flag of docs/methodology.md: a cell whose coefficient of
 #: variation over its measured passes exceeds this is flagged.
@@ -933,7 +933,7 @@ def render(
     """REPORT.md over ``runs``, with ``campaign`` and ``host`` from the directory.
 
     ``classification`` feeds the P2 section's layer/class and count
-    columns; ``None`` reads the committed
+    columns (and P3's r-all count); ``None`` reads the committed
     ``rulesets/mmt-security.classification.yaml`` when a cell carries a
     P2 ruleset id (the report's other input like the manifest).
     """
@@ -1037,6 +1037,7 @@ def render(
     ]
     out += _layers_section(cells, replay_cols)
     out += p2.section(cells, classification, meta.get("name"))
+    out += p3.section(cells, classification, meta.get("name"))
     short = [s for s in cells if s.short_pass]
     if replay_cols and short:
         out += [

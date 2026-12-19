@@ -84,7 +84,10 @@ to stdout).
 campaign as a one-axis matrix with the `p` dimension set to the listed
 values — `threads` (counts), `ruleset` (ids under `rulesets/`), `corpus`
 (manifest labels) or `rate` (the offered replay rate of the online mode,
-recorded as `cell.rate`). `--search lo:hi --until <metric><op><value>`
+recorded as `cell.rate`). For `--param corpus` a value is a label: one
+the file's own `corpus` list declares keeps the declared item — its
+`replay` included (#106) — and one it does not becomes `{label: v}`
+(replay 1). `--search lo:hi --until <metric><op><value>`
 instead probes `rate` in a binary search — hi first, then the bracket's
 midpoint — for the highest offered rate satisfying the condition, until
 `--tolerance` (default 0) or `--max-steps` (default 16) stops it; the
@@ -143,6 +146,47 @@ The `p2-*-pilot.yaml` twins run the same matrices non-quiet at
 uv run mbench sweep campaigns/p2-nsweep-pilot.yaml \
   --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all \
   --results local/p2-pilot
+```
+
+## The P3 campaigns (#106)
+
+Two campaigns answer the scale questions, all mmt-probe-only at
+`recommended`, thread-nb 1 on `core:x925@1`, `repeats: 5`,
+`quiet_host: true`:
+
+- `p3-flows.yaml` — the flow-count sweep: `r0b` and `r-all` over the
+  `c-flows-{1k,10k,100k,1m}` corpora (N concurrently open flows,
+  round-robin interleaved — corpus/README). Run through `mbench sweep`
+  over the corpus labels — each value keeps the item the file declares
+  for it, so its `replay` rides along (8 cells, one run batch):
+
+  ```sh
+  uv run mbench sweep campaigns/p3-flows.yaml \
+    --param corpus --values c-flows-1k,c-flows-10k,c-flows-100k,c-flows-1m
+  ```
+
+- `p3-rules.yaml` — the rule-set-size ladder: `r0b`, `r-all` and the
+  generated synthetic sets `r-syn-1k`/`r-syn-10k` on `c-attack`, whose
+  `10.http.port` unit fires every synthetic rule — 4 cells. The report
+  reads peak RSS, Mpps and Gbit/s per rule-set size against the r0b
+  floor.
+
+Expected fenced wall time (six passes a cell, warm-up included): flows
+~40–60 min, rules ~5–10 min — the `p3-flows` r-all cells dominate, and
+`r-syn-10k`'s alert-heavy passes bound `p3-rules`. Each file's header
+gives the `replay` sizing; `p3-rules`' r0b floor pass stays under ~2 s
+by design (the corpus is inherently small and the syn sets' alert
+volume bounds the loop count).
+
+The `p3-*-pilot.yaml` twins run the same matrices non-quiet at
+`repeats: 1` and `replay: 2` — a pipeline check under
+`local/p3-pilot/`, never a result:
+
+```sh
+uv run mbench sweep campaigns/p3-flows-pilot.yaml \
+  --param corpus --values c-flows-1k,c-flows-10k,c-flows-100k,c-flows-1m \
+  --results local/p3-pilot
+uv run mbench run campaigns/p3-rules-pilot.yaml --results local/p3-pilot
 ```
 
 ## p5-layers.yaml (#89)

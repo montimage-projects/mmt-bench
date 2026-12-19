@@ -1,0 +1,64 @@
+# P3 — the rule-set-size ladder (issue #106).
+#
+#     What do 0 vs 94 vs 1000 vs 10000 loaded mmt-security rules cost
+#     mmt-probe on one X925 core?
+#
+# r0b (engine on, zero rules — the baseline), r-all (the image's 94) and
+# the generated synthetic sets r-syn-1k / r-syn-10k (mmt-security's own
+# scale-test properties, rulesets/README §P3 — nested: the 10k set
+# stages the 1k set's file) at thread-nb 1 on `core:x925@1`, all on
+# c-attack — the corpus whose `10.http.port` unit (HTTP on port 5000)
+# fires every synthetic rule (~10 alerts per rule per loop), so the
+# sets measure loaded-rule cost where they actually fire, not idle
+# evaluation.
+#
+# replay 5 (#53): c-attack's 19k packets pass in ~0.5 s at r-all —
+# the measured cells land ~2–30 s; r-syn-10k's pass carries ~500k
+# alerts. r0b's ~0.2 s pass stays flagged <2 s — a 2 s r0b pass would
+# need ~50 loops, which would stretch r-syn-10k's pass to ~5 min and
+# ~5 M alert bundles; the flagged control's rate is not the
+# measurement, its RSS baseline is.
+#
+# Expected fenced wall time (6 passes/cell incl. warm-up): ~5–10 min —
+# dominated by r-syn-10k's alert-heavy passes.
+#
+# Needs the syn sets built (rulesets/README §P3 — the committed digests
+# gate them), the corpora (corpus/README) and Luong's root-only steps —
+# the runner prints them (quiet_host model units, perf access, the
+# mbench.slice cgroup).
+schema_version: 1
+name: p3-rules
+question: >-
+  What do 0 vs 94 vs 1000 vs 10000 loaded mmt-security rules cost
+  mmt-probe on one X925 core?
+description: >-
+  The P3 rule-set-size ladder (#106): r0b, r-all and the generated
+  synthetic sets r-syn-1k/r-syn-10k at thread-nb 1 on one X925 core over
+  c-attack — the corpus whose port-5000 HTTP unit fires every synthetic
+  rule. The report's P3 section reads peak RSS, Mpps and Gbit/s per
+  rule-set size against the r0b floor.
+mode: offline
+quiet_host: true
+# The fenced-window slice (methodology "Fenced cores"): unfenced it is a no-op.
+cgroup_parent: mbench.slice
+perf: true
+tools: [mmt-probe]
+rulesets:
+  - {id: r0b}
+  - {id: r-all}
+  - {id: r-syn-1k}
+  - {id: r-syn-10k}
+corpus:
+  # replay 5 puts the measured cells at ~2–30 s/pass; r0b's ~0.2 s
+  # floor pass stays flagged — the corpus is inherently small and the
+  # syn sets' alert volume bounds the loop count.
+  - {label: c-attack, replay: 5}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 5
+timeout_s: 2400
+verdict_cell:
+  ruleset: r-syn-10k
+  corpus: c-attack
+  threads: 1
+  cpuset: "core:x925@1"

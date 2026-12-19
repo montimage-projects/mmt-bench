@@ -106,6 +106,25 @@ def test_flows_are_distinct_five_tuples(tmp_path: Path) -> None:
     assert len(tuples) == 6
 
 
+def test_flows_are_interleaved_not_sequential(tmp_path: Path) -> None:
+    """The flows run round-robin, so N flows are concurrently open (#106).
+
+    Packet ``i`` runs on 5-tuple ``i mod N``: the first N packets touch N
+    distinct flows and packet ``i + N`` is flow ``i``'s next packet — never
+    one flow after another. A flow's packets are N µs apart, far inside the
+    probe's 60 s default session timeout, so the whole set stays open for
+    the capture's span.
+    """
+    out = tmp_path / "x.pcap"
+    corpus.generate(corpus.SETS["c-small"], 0, 24, 6, out)
+    tuples = []
+    for frame, _ in frames(out):
+        ip = frame[14:]
+        tuples.append((ip[12:16], ip[16:20], struct.unpack(">H", ip[20:22])[0]))
+    assert len(set(tuples[:6])) == 6
+    assert all(tuples[i] == tuples[i + 6] for i in range(18))
+
+
 def test_payloads_carry_the_sequence_number(tmp_path: Path) -> None:
     out = tmp_path / "x.pcap"
     corpus.generate(corpus.SETS["c-small"], 0, 20, 2, out)
@@ -372,6 +391,21 @@ def test_gen_writes_the_entry_from_the_file(tmp_path: Path) -> None:
     st = pcap.stats(tmp_path / "data" / "c-large.pcap")
     assert e["sha256"] == st.sha256 and e["packets"] == 25 and e["avg_packet_bytes"] == 1500.0
     assert validate.manifest_errors(corpus.load(mpath)) == []
+
+
+def test_gen_entry_description_overrides_the_set_text(tmp_path: Path) -> None:
+    mpath = tmp_path / "manifest.yaml"
+    spec = corpus.SETS["c-small"]
+    m = corpus.load(mpath)
+    e, _ = corpus.gen_entry(mpath, spec, 0, 20, 4, "x", m, description="a labelled variant")
+    assert e["description"] == "a labelled variant"
+    # The same gen with the same text stays unchanged; another text regenerates.
+    m = corpus.load(mpath)
+    e2, outcome = corpus.gen_entry(mpath, spec, 0, 20, 4, "x", m, description="a labelled variant")
+    assert outcome == "unchanged" and e2 == e
+    m = corpus.load(mpath)
+    e3, outcome = corpus.gen_entry(mpath, spec, 0, 20, 4, "x", m)
+    assert outcome == "generated" and e3["description"] == spec.description
 
 
 def test_gen_entry_with_data_in_syn_writes_the_truth(tmp_path: Path) -> None:
@@ -1052,3 +1086,6 @@ def test_cli_gen_layers_rejects_data_in_syn(capsys: pytest.CaptureFixture[str]) 
     rc = main(["corpus", "gen", "c-layers", "--data-in-syn", "1"])
     assert rc == EXIT_USAGE
     assert "--data-in-syn" in capsys.readouterr().err
+    rc = main(["corpus", "gen", "c-layers", "--description", "x"])
+    assert rc == EXIT_USAGE
+    assert "--description" in capsys.readouterr().err

@@ -1147,6 +1147,7 @@ def gen_entry(
     manifest: dict[str, Any],
     *,
     data_in_syn: int = 0,
+    description: str | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Generate ``spec`` under the manifest's data directory and upsert it.
 
@@ -1160,7 +1161,8 @@ def gen_entry(
 
     ``data_in_syn`` makes the first packets TCP SYNs carrying payload and
     writes ``data/<label>.truth.json``, the ground truth that scores the
-    run's detection.
+    run's detection. ``description`` replaces the set's own text on the
+    entry — a labelled variant documents what it is for (#106).
     """
     from mbench import validate
 
@@ -1181,8 +1183,16 @@ def gen_entry(
         "licence": GENERATED_LICENCE,
         "ground_truth": f"{DATA_DIR}/{label}.truth.json" if data_in_syn else None,
         "local_only": False,
-        "description": spec.description
-        + (f"; its first {data_in_syn} packets are TCP SYNs with payload" if data_in_syn else ""),
+        "description": (
+            description
+            if description is not None
+            else spec.description
+            + (
+                f"; its first {data_in_syn} packets are TCP SYNs with payload"
+                if data_in_syn
+                else ""
+            )
+        ),
         "generator": generator_params(spec, seed, packets, flows, data_in_syn),
     }
     # The manifest the upsert below would write is checked now, before the

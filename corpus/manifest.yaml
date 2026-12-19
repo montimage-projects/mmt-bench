@@ -2906,3 +2906,83 @@ entries:
       l4-tcp: 0
       l4-udp: 0
       l7-http: 0
+- label: c-flows-1k
+  path: data/c-flows-1k.pcap
+  sha256: e9174050732c109cff81db7d547b15c51c25db01254929a0eb1226a810175a78
+  size_bytes: 80000024
+  packets: 1000000
+  avg_packet_bytes: 64.0
+  source: 'synthetic: mbench corpus gen c-small --seed 0 --packets 1000000 --flows
+    1000'
+  licence: CC0-1.0
+  ground_truth: null
+  local_only: false
+  description: synthetic 64 B frames over 1000 concurrent flows, 1000 packets/flow
+    round-robin — the P3 flow-count sweep (#106)
+  generator:
+    set: c-small
+    version: 1
+    seed: 0
+    packets: 1000000
+    flows: 1000
+    frame_bytes: 64
+- label: c-flows-10k
+  path: data/c-flows-10k.pcap
+  sha256: 20c086750fc41f88c33e0150c533f02fc83203f9ae1e4fe9d346cd233c2f4e95
+  size_bytes: 80000024
+  packets: 1000000
+  avg_packet_bytes: 64.0
+  source: 'synthetic: mbench corpus gen c-small --seed 0 --packets 1000000 --flows
+    10000'
+  licence: CC0-1.0
+  ground_truth: null
+  local_only: false
+  description: synthetic 64 B frames over 10000 concurrent flows, 100 packets/flow
+    round-robin — the P3 flow-count sweep (#106)
+  generator:
+    set: c-small
+    version: 1
+    seed: 0
+    packets: 1000000
+    flows: 10000
+    frame_bytes: 64
+- label: c-flows-100k
+  path: data/c-flows-100k.pcap
+  sha256: 173e5098cc4a61456017ece70748f8428ef7d38523fc70480ac62608844dfe29
+  size_bytes: 80000024
+  packets: 1000000
+  avg_packet_bytes: 64.0
+  source: 'synthetic: mbench corpus gen c-small --seed 0 --packets 1000000 --flows
+    100000'
+  licence: CC0-1.0
+  ground_truth: null
+  local_only: false
+  description: synthetic 64 B frames over 100000 concurrent flows, 10 packets/flow
+    round-robin — the P3 flow-count sweep (#106)
+  generator:
+    set: c-small
+    version: 1
+    seed: 0
+    packets: 1000000
+    flows: 100000
+    frame_bytes: 64
+- label: c-flows-1m
+  path: data/c-flows-1m.pcap
+  sha256: 2cb2041df2a40965ba8f242ad28097c5ebf7018de0d683c66c9a02ea2139b2c8
+  size_bytes: 160000024
+  packets: 2000000
+  avg_packet_bytes: 64.0
+  source: 'synthetic: mbench corpus gen c-small --seed 0 --packets 2000000 --flows
+    1000000'
+  licence: CC0-1.0
+  ground_truth: null
+  local_only: false
+  description: synthetic 64 B frames over 1000000 concurrent flows, 2 packets/flow
+    round-robin — the P3 flow-count sweep (#106)
+  generator:
+    set: c-small
+    version: 1
+    seed: 0
+    packets: 2000000
+    flows: 1000000
+    frame_bytes: 64
