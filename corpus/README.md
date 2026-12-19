@@ -43,6 +43,31 @@ trigger packet with the rule ids every tool reports for it; the `nomatch`
 variant's truth is empty. Both entries record the exact per-layer counts
 under `generator.trigger_counts`. `--data-in-syn` does not apply.
 
+The `c-flows-*` sets are the P3 flow-count sweep corpora (#106): c-small
+frames (64 B) spread over 1 k, 10 k, 100 k and 1 M concurrent flows. `gen`
+round-robins the packets over the `--flows N` distinct 5-tuples — packet *i*
+runs on tuple *i* mod *N* — so the flows are interleaved, never one after
+another, and a flow's packets are N µs apart, far inside the probe's 60 s
+default session timeout: all N flows are open for the whole capture. All
+four keep the same seed (0):
+
+| label        | packets   | flows     | packets/flow | file size |
+| ------------ | --------- | --------- | ------------ | --------- |
+| c-flows-1k   | 1 000 000 | 1 000     | 1 000        | ~80 MB    |
+| c-flows-10k  | 1 000 000 | 10 000    | 100          | ~80 MB    |
+| c-flows-100k | 1 000 000 | 100 000   | 10           | ~80 MB    |
+| c-flows-1m   | 2 000 000 | 1 000 000 | 2            | ~160 MB   |
+
+```sh
+uv run mbench corpus gen c-small --seed 0 --packets 1000000 --flows 1000 \
+  --label c-flows-1k
+```
+
+The 1 M set gets two packets per flow so its session table still reaches
+the full million entries before the capture ends (at one packet per flow
+it only fills in the last packet); the sweep's other points hold their
+declared count for ≥90 % of the capture.
+
 `check` exits non-zero when a file's sha256 differs from its entry. A missing
 file is reported but not an error: captures are not committed, so any of them
 can be absent and regenerated or fetched again.

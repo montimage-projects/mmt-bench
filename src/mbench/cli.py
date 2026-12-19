@@ -273,6 +273,12 @@ def _configure_corpus(p: argparse.ArgumentParser) -> None:
         "--label", default=None, metavar="NAME", help="manifest label (default: the set name)"
     )
     gen.add_argument(
+        "--description",
+        default=None,
+        metavar="TEXT",
+        help="entry description (default: the set's own)",
+    )
+    gen.add_argument(
         "--manifest",
         type=Path,
         default=corpus.DEFAULT_MANIFEST,
@@ -470,6 +476,7 @@ def _corpus_gen(ns: argparse.Namespace) -> int:
             label,
             manifest,
             data_in_syn=ns.data_in_syn,
+            description=ns.description,
         )
     except corpus.ManifestError as exc:
         print(f"mbench corpus gen: {exc}", file=sys.stderr)
@@ -493,6 +500,12 @@ def _corpus_gen_layers(ns: argparse.Namespace) -> int:
     if ns.data_in_syn:
         print(
             "mbench corpus gen: --data-in-syn does not apply to c-layers",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    if ns.description:
+        print(
+            "mbench corpus gen: --description does not apply to c-layers",
             file=sys.stderr,
         )
         return EXIT_USAGE
