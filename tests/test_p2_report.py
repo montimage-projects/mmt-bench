@@ -5,6 +5,7 @@ attack-density table — all over synthetic run records.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,6 +13,8 @@ from sutfixtures import replay
 
 from mbench import corpus
 from mbench.report import p2, render
+
+ROOT = Path(__file__).resolve().parent.parent
 
 HASH_A = "sha256:" + "a" * 64
 
@@ -104,6 +107,55 @@ def test_foreign_rulesets_render_no_section() -> None:
     run = _run("r1.json", "rs-other", [1.0, 1.0])
     assert p2.section([render.cell_stats(run)], CLS) == []
     md = render.render({}, replay(), [run])
+    assert "## P2" not in md
+
+
+def test_bare_controls_and_r_all_never_open_the_section() -> None:
+    # r0/r0b/r-all on P1 corpora are P1's standard sets too: alone they
+    # must not add the P2 section (review B1 — every published P1
+    # REPORT.md re-rendered without it).
+    runs = [
+        _run("r0.json", "r0", [6.0] * 5),
+        _run("r0b.json", "r0b", [5.0] * 5),
+        _run("all.json", "r-all", [2.0] * 5),
+    ]
+    cells = [render.cell_stats(r) for r in runs]
+    assert p2.section(cells, CLS, "p1-headline") == []
+    md = render.render({"name": "p1-headline", "question": "rate?"}, replay(), runs, CLS)
+    assert "## P2" not in md
+
+
+def test_p2_campaign_name_opens_the_section() -> None:
+    # A p2-* campaign opens even on the controls alone — a sweep file
+    # run without --values measures only r-all, still a P2 run.
+    runs = [_run("all.json", "r-all", [2.0] * 5)]
+    md = render.render({"name": "p2-nsweep", "question": "cost?"}, replay(), runs, CLS)
+    assert "## P2 — rule cost" in md
+
+
+def test_density_corpora_open_the_section_for_r_all() -> None:
+    # The density campaign is r-all only: its c-mix-*/c-attack cells are
+    # the P2 evidence (its c-small control is not).
+    det = {"detection_rate": 1.0, "precision": 1.0, "tp": 10, "fn": 0, "fp": 0}
+    runs = [
+        _run("all-small.json", "r-all", [0.6] * 5, corpus_label="c-small"),
+        _run("all-mix.json", "r-all", [0.4] * 5, corpus_label="c-mix-1", detection=det),
+        _run("all-attack.json", "r-all", [0.5] * 5, corpus_label="c-attack", detection=det),
+    ]
+    cells = [render.cell_stats(r) for r in runs]
+    assert p2.has_p2_cells(cells)
+    md = _section_md(runs)
+    assert "## P2 — rule cost" in md
+    assert "### Attack density" in md
+
+
+def test_p1_headline_results_render_no_p2_section() -> None:
+    # The committed P1 records carry r0/r0b/r-all cells: a fresh render
+    # of the published directory must stay without the P2 section.
+    host, runs = render.load_dir(ROOT / "results" / "2026-12-17-p1-headline")
+    assert runs
+    campaign = next(meta for run in runs if isinstance((meta := run.record.get("campaign")), dict))
+    md = render.render(campaign, host, runs)
     assert "## P2" not in md
 
 

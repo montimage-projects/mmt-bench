@@ -1034,7 +1034,7 @@ def render(
         "",
     ]
     out += _layers_section(cells, replay_cols)
-    out += p2.section(cells, classification)
+    out += p2.section(cells, classification, meta.get("name"))
     short = [s for s in cells if s.short_pass]
     if replay_cols and short:
         out += [

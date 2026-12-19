@@ -19,7 +19,14 @@ results table renders:
   next to Mpps/Gbit/s.
 
 Cells join the section by their ruleset id — the generated
-``rulesets/p2/`` names are the axis. Rule layer/class come from
+``rulesets/p2/`` names are the axis — but the section opens only on
+P2-specific evidence: a named layer/class set, an ``r-<N>`` sweep step
+or an ``r-rule-<id>`` set, any ruleset on the density corpora
+(``c-mix-*``, ``c-attack`` — that covers the r-all-only density
+campaign), or the campaign's own ``p2-*`` name. The bare controls
+r0/r0b and the full set r-all alone never open it — they are the P1
+campaigns' standard sets too, so a P1 report must re-render without
+the section. Rule layer/class come from
 ``rulesets/mmt-security.classification.yaml`` (#80): the report reads
 it like the corpus manifest — a committed input of the checkout,
 re-rendered identically by ``mbench run`` and ``mbench validate`` from
@@ -135,14 +142,44 @@ def _kind(ident: str) -> str | None:
     return None
 
 
-def has_p2_cells(cells: Sequence[CellStats]) -> bool:
-    """Whether any cell carries a P2 ruleset id — the section's gate."""
-    return any(_kind(_rs_id(c)) is not None for c in cells)
-
-
 def _corpus_label(stats: CellStats) -> str:
     item = stats.run.record.get("cell", {}).get("corpus")
     return str(item.get("label", "?")) if isinstance(item, dict) else "?"
+
+
+def _density_corpus(label: str) -> bool:
+    """A density-ladder corpus label: the attack mixes and c-attack."""
+    return label.startswith("c-mix-") or label == "c-attack"
+
+
+def _is_p2_evidence(stats: CellStats) -> bool:
+    """Whether a cell is evidence only a P2 campaign produces.
+
+    The controls r0/r0b and the full set r-all are the P1 campaigns'
+    standard rulesets too — on a non-density corpus they say nothing
+    about rule cost, so they never open the section alone. Evidence is
+    a named layer/class set, an ``r-<N>`` sweep step, an ``r-rule-<id>``
+    set, or any set on the density corpora — the last keeps the
+    r-all-only density campaign covered.
+    """
+    ident = _rs_id(stats)
+    if _kind(ident) in ("rule", "sweep") or ident in (*LAYER_SETS, *CLASS_SETS):
+        return True
+    return _density_corpus(_corpus_label(stats))
+
+
+def has_p2_cells(cells: Sequence[CellStats], campaign_name: Json = None) -> bool:
+    """Whether the report carries P2 evidence — the section's gate.
+
+    The section opens on P2-specific cells (see :func:`_is_p2_evidence`)
+    or on the campaign's own ``p2-*`` name; the bare controls and r-all
+    alone never open it.
+    """
+    if not any(_kind(_rs_id(c)) is not None for c in cells):
+        return False
+    if isinstance(campaign_name, str) and campaign_name.startswith("p2-"):
+        return True
+    return any(_is_p2_evidence(c) for c in cells)
 
 
 def _key(stats: CellStats) -> tuple[Json, ...]:
@@ -499,7 +536,7 @@ def _summary(
         )
         if floors:
             parts.append(f"{above} of {len(rules)} rules cost above the noise floor")
-    density = [c for c in cells if _corpus_label(c).startswith(("c-mix-", "c-attack"))]
+    density = [c for c in cells if _density_corpus(_corpus_label(c))]
     rates = sorted(c.detection_rate for c in density if c.detection_rate is not None)
     if rates:
         parts.append(
@@ -514,11 +551,18 @@ def _summary(
 def section(
     cells: Sequence[CellStats],
     classification: Mapping[int, RuleInfo] | None = None,
+    campaign_name: Json = None,
 ) -> list[str]:
-    """The `P2 — rule cost` section lines; empty when no cell carries a P2 id."""
-    p2_cells = [c for c in cells if _kind(_rs_id(c)) is not None]
-    if not p2_cells:
+    """The `P2 — rule cost` section lines; empty without P2 evidence.
+
+    ``campaign_name`` is the run records' campaign name — a ``p2-*``
+    campaign opens the section even on the controls alone; without it
+    (and on every other campaign) the section needs P2-specific cells —
+    never the bare r0/r0b/r-all sets P1 runs too.
+    """
+    if not has_p2_cells(cells, campaign_name):
         return []
+    p2_cells = [c for c in cells if _kind(_rs_id(c)) is not None]
     cls = classification if classification is not None else load_classification()
     baselines = _baselines(p2_cells)
 
@@ -561,14 +605,10 @@ def section(
             group = [c for c in rule_cells if _corpus_label(c) == label]
             out += [f"#### {label}", ""]
             out += [*_rules_rows(group, baselines, cls), ""]
-    density_cells = [
-        c for c in cells if _corpus_label(c).startswith("c-mix-") or _corpus_label(c) == "c-attack"
-    ]
+    density_cells = [c for c in cells if _density_corpus(_corpus_label(c))]
     if density_cells:
         ladder = [
-            c
-            for c in cells
-            if _corpus_label(c) in {"c-small", "c-attack"} or _corpus_label(c).startswith("c-mix-")
+            c for c in cells if _corpus_label(c) == "c-small" or _density_corpus(_corpus_label(c))
         ]
         out += ["### Attack density", ""]
         out += [*_density_rows(ladder), ""]
