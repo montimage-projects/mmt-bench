@@ -94,10 +94,10 @@ entries:
     data_in_syn: 4
 - label: c-attack
   path: data/c-attack.pcap
-  sha256: 1ebfefa3c85d5a34c5aa9911d54edf1bb511c5aaf10c5a73d50af700b124f6e0
-  size_bytes: 2397635
-  packets: 19369
-  avg_packet_bytes: 107.79
+  sha256: f8bfb4c3714d1a149515edf8e24f6c924c286223a6fe7dda6694e2f4473036c5
+  size_bytes: 2359288
+  packets: 19306
+  avg_packet_bytes: 106.2
   source: 'imported: mmt-security@129ce57c356dc5a0f6f495051c1198e2257be0df:check/pcap
     (repeat 1)'
   licence: Apache-2.0
@@ -111,7 +111,8 @@ entries:
     seed: 0
     repeat: 1
     gap_us: 1000000
-    skip: []
+    skip:
+    - 32\.botcc
     sources:
     - repo: mmt-security
       commit: 129ce57c356dc5a0f6f495051c1198e2257be0df
@@ -322,311 +323,307 @@ entries:
       packets: 133
       start: 1767225755.77782
       end: 1767225773.55188
-    - name: 32.botcc
-      capture: 32.botcc.pcap
-      sha256: 46b7bf8d2116054a03efd038c20966eb75609fe5b93496bb2a2ae237a7d8459b
-      packets: 63
-      start: 1767225774.55188
-      end: 1767225777.804783
     - name: 33.38.trojan_wannacry
       capture: 33.38.trojan_wannacry.pcap
       sha256: b170544f28501a78be0e8a90b350bffe73581e781ae344a39880407531cfa10e
       packets: 170
-      start: 1767225778.804783
-      end: 1767225780.573769
+      start: 1767225774.55188
+      end: 1767225776.320866
     - name: 33.trojan
       capture: 33.trojan.pcap
       sha256: 56e1e2cdf52d4ec89b780319432a8a2ba1b1b9bb05a400773b568231b4414919
       packets: 56
-      start: 1767225781.573769
-      end: 1767225802.599807
+      start: 1767225777.320866
+      end: 1767225798.346904
     - name: 33.trojan_generic_uris_benign
       capture: 33.trojan_generic_uris_benign.pcap
       sha256: c0a1f97f29b408f1ed3ca05ca12f5f8335a4b27d9b65a475e5ade0ee3a975549
       packets: 96
-      start: 1767225803.599807
-      end: 1767225803.6948
+      start: 1767225799.346904
+      end: 1767225799.441897
     - name: 34.35.36.user_agent
       capture: 34.35.36.user_agent.pcap
       sha256: a3e30bf115495f21db7bf9fc909cf53ec0b28ad6b08598f0d1af21df7ec5459b
       packets: 21
-      start: 1767225804.6948
-      end: 1767225805.019301
+      start: 1767225800.441897
+      end: 1767225800.766398
     - name: 37.WannaCry
       capture: 37.WannaCry.pcap
       sha256: 47bc448a663126f41072a6c96cbe84b822ae259513cdd3d8189bfe10a9548aa6
       packets: 1627
-      start: 1767225806.019301
-      end: 1767225806.195351
+      start: 1767225801.766398
+      end: 1767225801.942448
     - name: 4.5.arp_spoof
       capture: 4.5.arp_spoof.pcap
       sha256: 7c808772404764b03395ccab3452eaccd87843f681f14eea760f5064d4789a4a
       packets: 328
-      start: 1767225807.195351
-      end: 1767225826.612611
+      start: 1767225802.942448
+      end: 1767225822.359708
     - name: 42.TCP_NULL_scan
       capture: 42.TCP_NULL_scan.pcap
       sha256: 8b30340a59d083a4f099b09bd173c54b543d7861003a016bb2dd1f35b54c6af2
       packets: 24
-      start: 1767225827.612611
-      end: 1767225827.624211
+      start: 1767225823.359708
+      end: 1767225823.371308
     - name: 44.45.56.http_parallel_benign
       capture: 44.45.56.http_parallel_benign.pcap
       sha256: 2a8e71b8ce4c56007bafc48f0e34d8867df018364b99bd6357f80eb97cf32b1a
       packets: 288
-      start: 1767225828.624211
-      end: 1767225828.632242
+      start: 1767225824.371308
+      end: 1767225824.379339
     - name: 44.nmap_ack_scan
       capture: 44.nmap_ack_scan.pcap
       sha256: 415088fca9a9add4bb8336fede7726b2404eac3d6b0aba048947dbb4eed69cc6
       packets: 402
-      start: 1767225829.632242
-      end: 1767225829.687892
+      start: 1767225825.379339
+      end: 1767225825.434989
     - name: 45.nmap_maimon_scan
       capture: 45.nmap_maimon_scan.pcap
       sha256: 50cdba01c79cb46f675d913fed4ea68ab9f34de5a58b8a7ecaa076b13ddd6605
       packets: 402
-      start: 1767225830.687892
-      end: 1767225830.74757
+      start: 1767225826.434989
+      end: 1767225826.494667
     - name: 47.idle_scan
       capture: 47.idle_scan.pcap
       sha256: 9a31283cac40de776c10dd7f9b4acfaae9f3a0788f1d09a6ca03602677cdddaf
       packets: 44
-      start: 1767225831.74757
-      end: 1767225831.777573
+      start: 1767225827.494667
+      end: 1767225827.52467
     - name: 48.ftp_active_benign
       capture: 48.ftp_active_benign.pcap
       sha256: 73fcb1add013be70546f6609552ff3c24f7ac6e2e6302be7552ce71830df0226
       packets: 47
-      start: 1767225832.777573
-      end: 1767225832.779459
+      start: 1767225828.52467
+      end: 1767225828.526556
     - name: 48.ftp_bounce
       capture: 48.ftp_bounce.pcap
       sha256: 269ae8233ed2c1e5fc918a454fde02513156cbc8e4feb09a1661ae7b56bf1cc6
       packets: 31
-      start: 1767225833.779459
-      end: 1767225833.781405
+      start: 1767225829.526556
+      end: 1767225829.528502
     - name: 51.53.ping_of_death
       capture: 51.53.ping_of_death.pcap
       sha256: 5bd3ba0675aa1244b79f2c434f5d155b170a6c9944ad2e4edd45a65fb68d2d6a
       packets: 45
-      start: 1767225834.781405
-      end: 1767225834.803405
+      start: 1767225830.528502
+      end: 1767225830.550502
     - name: 53.ip_frag_overrun_udp
       capture: 53.ip_frag_overrun_udp.pcap
       sha256: b700a9d7a52865388c0786454769a57118c44fe4da0b32376f663d77bd66150e
       packets: 2
-      start: 1767225835.803405
-      end: 1767225835.803905
+      start: 1767225831.550502
+      end: 1767225831.551002
     - name: 56.57.syn_flood
       capture: 56.57.syn_flood.pcap
       sha256: 8a9da9e3dbc874e88fb8a0501c5bb56e2c81d4eacd971168dc7666ecb273a403
       packets: 1200
-      start: 1767225836.803905
-      end: 1767225838.122294
+      start: 1767225832.551002
+      end: 1767225833.869391
     - name: 56.57.syn_flood_fast
       capture: 56.57.syn_flood_fast.pcap
       sha256: 095e5b5a5b1032e001927ec47d3014cd669bfaefbd15fad6532fc8a0610478e9
       packets: 1220
-      start: 1767225839.122294
-      end: 1767225840.602394
+      start: 1767225834.869391
+      end: 1767225836.349491
     - name: 56.57.syn_flood_spoofed_short
       capture: 56.57.syn_flood_spoofed_short.pcap
       sha256: a61141ead2a9f7e66beaebbf5868fbea93f71c4dad41ec9b6b3b9ffb4fb81732
       packets: 840
-      start: 1767225841.602394
-      end: 1767225846.484394
+      start: 1767225837.349491
+      end: 1767225842.231491
     - name: 56.crafted_servers_control
       capture: 56.crafted_servers_control.pcap
       sha256: 26e71c5f46981c2fe6547ee39f20292b969c4a046d2176dc614161b0e06b066f
       packets: 840
-      start: 1767225847.484394
-      end: 1767225852.436394
+      start: 1767225843.231491
+      end: 1767225848.183491
     - name: 56.syn_flood_rst_ack
       capture: 56.syn_flood_rst_ack.pcap
       sha256: 30428e4ff1f4e60e6c08bfd90c0378b4a9f05827b166393bba10088817d36bfd
       packets: 195
-      start: 1767225853.436394
-      end: 1767225854.816594
+      start: 1767225849.183491
+      end: 1767225850.563691
     - name: 56.syn_flood_short_tail
       capture: 56.syn_flood_short_tail.pcap
       sha256: e63d6cce5d89854b64a2fc5af627fa263f9ac8b7f655add721c1f098e0570914
       packets: 825
-      start: 1767225855.816594
-      end: 1767225858.348594
+      start: 1767225851.563691
+      end: 1767225854.095691
     - name: 57.syn_flood_crafted_ports
       capture: 57.syn_flood_crafted_ports.pcap
       sha256: 426cbd05d2bee9ea20bc77320a96cbb430a1173036c98ecfbe5ed8417b5094d0
       packets: 606
-      start: 1767225859.348594
-      end: 1767225859.947594
+      start: 1767225855.095691
+      end: 1767225855.694691
     - name: 57.syn_flood_lan_decoys
       capture: 57.syn_flood_lan_decoys.pcap
       sha256: ddb09aac2c4841944ede1d9d5b78c3f5264fcfea07bc9effb76e72fede7f8816
       packets: 600
-      start: 1767225860.947594
-      end: 1767225861.546594
+      start: 1767225856.694691
+      end: 1767225857.293691
     - name: 57.syn_flood_spoofed_oneway
       capture: 57.syn_flood_spoofed_oneway.pcap
       sha256: b47bedae2e13f7b0d3e0908e451da0eb94d28a3a317c9459a00d9341399e353e
       packets: 300
-      start: 1767225862.546594
-      end: 1767225863.144594
+      start: 1767225858.293691
+      end: 1767225858.891691
     - name: 6.SYNFUL
       capture: 6.SYNFUL.pcap
       sha256: 70f04e8c6075e092596a193ff52c5540a697f4c23999305fa8c09d2e28cebf4e
       packets: 12
-      start: 1767225864.144594
-      end: 1767225864.155594
+      start: 1767225859.891691
+      end: 1767225859.902691
     - name: 62.ip_proto_numbers
       capture: 62.ip_proto_numbers.pcap
       sha256: 08841d0e925541bbf3061caf0757b2efa9f9fd6523f3aac3621e4e7d3653cb55
       packets: 8
-      start: 1767225865.155594
-      end: 1767225865.159094
+      start: 1767225860.902691
+      end: 1767225860.906191
     - name: 69.70.http_double_encoding
       capture: 69.70.http_double_encoding.pcap
       sha256: 384ed2a0924aadfd8d31074b4068887b555a2978857b5356dc31a5f5b67df5f5
       packets: 110
-      start: 1767225866.159094
-      end: 1767225867.268085
+      start: 1767225861.906191
+      end: 1767225863.015182
     - name: 7.invalid_tcp_rst
       capture: 7.invalid_tcp_rst.pcap
       sha256: 054dfab10a0f93d6a0e6380d12a4cc542110cbb451870f06611e07ab265cf7fb
       packets: 14
-      start: 1767225868.268085
-      end: 1767225869.526304
+      start: 1767225864.015182
+      end: 1767225865.273401
     - name: 71.http_body_continuation
       capture: 71.http_body_continuation.pcap
       sha256: 50bc832b3cedefaf9afc0d313ec7f7440a3bd2a887e152d4956b5ddd4605c532
       packets: 102
-      start: 1767225870.526304
-      end: 1767225870.627297
+      start: 1767225866.273401
+      end: 1767225866.374394
     - name: 71.http_version
       capture: 71.http_version.pcap
       sha256: 2f89481629d9441f12a9315a88547562278ebdb372cd2ff73989740818d6dcf1
       packets: 68
-      start: 1767225871.627297
-      end: 1767225872.294291
+      start: 1767225867.374394
+      end: 1767225868.041388
     - name: 77.log4shel_ldap_uri_params_ev0_1request
       capture: 77.log4shel_ldap_uri_params_ev0_1request.pcap
       sha256: a8e400806a3316d2c825a1545a33541390b090a5e0d90a10d6ecf83ab8f66088
       packets: 35
-      start: 1767225873.294291
-      end: 1767225873.310788
+      start: 1767225869.041388
+      end: 1767225869.057885
     - name: 77.log4shell_variants
       capture: 77.log4shell_variants.pcap
       sha256: 3b0781046702e3c722df2331bd8cb3ad7771c72ab62175a11493478a86f0557d
       packets: 180
-      start: 1767225874.310788
-      end: 1767225876.189773
+      start: 1767225870.057885
+      end: 1767225871.93687
     - name: 78.inband_telemetry
       capture: 78.inband_telemetry.pcap
       sha256: 466db67f8b9e8b5732a1b43229fa52271484a8981b434448c938c8323dc898cb
       packets: 4
-      start: 1767225877.189773
-      end: 1767225877.192773
+      start: 1767225872.93687
+      end: 1767225872.93987
     - name: 79.dtls_v12_ciphersuites
       capture: 79.dtls_v12_ciphersuites.pcap
       sha256: 3b0456bbf479291b495c6aa51eb5863b2754c11fcc3427723b1032458e7ff66a
       packets: 36
-      start: 1767225878.192773
-      end: 1767225898.194374
+      start: 1767225873.93987
+      end: 1767225893.941471
     - name: 8.ip.options
       capture: 8.ip.options.pcap
       sha256: 505283811a92839098f2a780e39a1ee28ab408eb00ba155da880e52ec43d4634
       packets: 4
-      start: 1767225899.194374
-      end: 1767225899.203394
+      start: 1767225894.941471
+      end: 1767225894.950491
     - name: 9.ip_frag_min_size
       capture: 9.ip_frag_min_size.pcap
       sha256: 5a17bcfc3af4912365d946a4dfc60e75cac65516844365747edab7ac120c66db
       packets: 9
-      start: 1767225900.203394
-      end: 1767225900.225839
+      start: 1767225895.950491
+      end: 1767225895.972936
     - name: 95.ngap_initialuemessage_benign
       capture: 95.ngap_initialuemessage_benign.pcap
       sha256: fa285c6c961284971208deae11d758677c9707f48c03f871a029512fc05774cf
       packets: 10
-      start: 1767225901.225839
-      end: 1767226005.375839
+      start: 1767225896.972936
+      end: 1767226001.122936
     - name: 96.http2_dos
       capture: 96.http2_dos.pcap
       sha256: 1f909a485e9f37ae0b549b096c8881d68ed08fb3fb26131e13dafbeaaa513a78
       packets: 509
-      start: 1767226006.375839
-      end: 1767226290.999295
+      start: 1767226002.122936
+      end: 1767226286.746392
     - name: 97.98.http2_tcp_flags
       capture: 97.98.http2_tcp_flags.pcap
       sha256: 97e2d66421c260a7cb2efdd8a71dc90cc08923c02103568472d0dfc8658eff8e
       packets: 522
-      start: 1767226291.999295
-      end: 1767226292.520257
+      start: 1767226287.746392
+      end: 1767226288.267354
     - name: 97.http2_hpack_bomb
       capture: 97.http2_hpack_bomb.pcap
       sha256: 4aa100dd43739f4c5123e136718faf43a191a852822228238c5d5ce4bb2cf366
       packets: 228
-      start: 1767226293.520257
-      end: 1767226294.04724
+      start: 1767226289.267354
+      end: 1767226289.794337
     - name: 97.http2_hpack_table_size_zero
       capture: 97.http2_hpack_table_size_zero.pcap
       sha256: d5feddf5aed8b416385ee93b638c815977804ce364d371f62dcd7d9fe44c967c
       packets: 339
-      start: 1767226295.04724
-      end: 1767226295.385215
+      start: 1767226290.794337
+      end: 1767226291.132312
     - name: 97.http2_state_evasion
       capture: 97.http2_state_evasion.pcap
       sha256: 6067bbacae8c4cbef724189246bc84260ab30c94e19f193f7fab43f5325b4840
       packets: 559
-      start: 1767226296.385215
-      end: 1767226296.943174
+      start: 1767226292.132312
+      end: 1767226292.690271
     - name: 98.http2_fuzzing
       capture: 98.http2_fuzzing.pcap
       sha256: 008571e2174307d33976384abdd6e6988f38c179669651ac6f731b0f211f749d
       packets: 196
-      start: 1767226297.943174
-      end: 1767226298.33816
+      start: 1767226293.690271
+      end: 1767226294.085257
     - name: 98.http2_fuzzing_benign_json
       capture: 98.http2_fuzzing_benign_json.pcap
       sha256: 58e94eed7af8a34344f7e8d58611ad0814c0284bd343781388d1c1512513482e
       packets: 484
-      start: 1767226299.33816
-      end: 1767226299.821125
+      start: 1767226295.085257
+      end: 1767226295.568222
     - name: 98.http2_state_evasion
       capture: 98.http2_state_evasion.pcap
       sha256: e9620600b2ce5aa30e8c5c77b4d2c6e8e9867af24c90288e51b0d8e560e36a7f
       packets: 194
-      start: 1767226300.821125
-      end: 1767226301.014111
+      start: 1767226296.568222
+      end: 1767226296.761208
     - name: dicom_dcmtk_benign_attacks
       capture: dicom_dcmtk_benign_attacks.pcap
       sha256: c139fa93a33d6b64f3502fa6e11dc5b3b21346da9230a21ec444b1cd8b9cdaa3
       packets: 604
-      start: 1767226302.014111
-      end: 1767226313.91917
+      start: 1767226297.761208
+      end: 1767226309.666267
     - name: dicom_pynetdicom_benign_attacks
       capture: dicom_pynetdicom_benign_attacks.pcap
       sha256: 69ea9a3c1af9302a643f7fe401e9b30786fd67866a5d50aa189e3bb045ee41c0
       packets: 538
-      start: 1767226314.91917
-      end: 1767226326.52737
+      start: 1767226310.666267
+      end: 1767226322.274467
     - name: http_1flow_p30
       capture: http_1flow_p30.pcap
       sha256: 3d4b8ca89a3f13b56d7e442a6e8e0b58a9319a39821a4557551f3e3b52cb0b15
       packets: 12
-      start: 1767226327.52737
-      end: 1767226329.950918
+      start: 1767226323.274467
+      end: 1767226325.698015
     - name: http_mal
       capture: http_mal.pcap
       sha256: 1eb7ee5770200703f8c33922f1c5a1b6cbd9c9b677fea2202970b757999e7312
       packets: 13
-      start: 1767226330.950918
-      end: 1767226335.954843
+      start: 1767226326.698015
+      end: 1767226331.70194
     excluded:
     - capture: 12.uri_invalid.pcap
       reason: '12.uri_invalid.pcap: pcapng is not supported here (classic pcap only)'
     - capture: 25.ip_frag_overlapping_unordered.pcap
       reason: the same test as 23.ip_frag_overlapping (23.ip_frag_overlapping.pcap)
+    - capture: 32.botcc.pcap
+      reason: 'skipped: matches --skip ''32\\.botcc'''
     - capture: 56.crafted_servers_attack.pcap
       reason: needs environment variables (MMT_SEC_SYN_FLOOD_HASH_SEED), which the
         probe adapter cannot pass to a run
@@ -1215,10 +1212,10 @@ entries:
       ip-fragment-non-initial: 18
 - label: c-mix-0_1
   path: data/c-mix-0_1.pcap
-  sha256: 386ab86741131c314f5617fbbfe2adab518c2ec00ce5ecd758fd1e19feb129d9
-  size_bytes: 80188556
-  packets: 1001432
-  avg_packet_bytes: 64.07
+  sha256: 960960f48d0f048d41e70e3d0d1bf710e6aafba6d6bf29e6dc3cb1f42a1e2793
+  size_bytes: 80104288
+  packets: 1001359
+  avg_packet_bytes: 64.0
   source: 'mixed: mbench corpus mix --base c-small --attacks c-attack --rate 0.001
     --seed 0'
   licence: Apache-2.0+CC0-1.0
@@ -1235,37 +1232,31 @@ entries:
       sha256: 9ba097f210f672e3f79ff64eb24e7bf88929dadbcab55c9f37491562dbcff9d2
     attacks:
       label: c-attack
-      sha256: 1ebfefa3c85d5a34c5aa9911d54edf1bb511c5aaf10c5a73d50af700b124f6e0
+      sha256: f8bfb4c3714d1a149515edf8e24f6c924c286223a6fe7dda6694e2f4473036c5
     rate: 0.001
-    attack_packets: 1432
+    skip:
+    - 96\.http2_dos
+    attack_packets: 1359
     units:
-    - unit: 22.ip_frag_size
+    - unit: 56.crafted_servers_control
       pass: 0
-      packets: 9
-    - unit: 21.ip_frag_off
+      packets: 840
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 0
-      packets: 10
-    - unit: 1.ssh_brute
+      packets: 35
+    - unit: 98.http2_fuzzing_benign_json
       pass: 0
-      packets: 233
-    - unit: 17.smtp
-      pass: 0
-      packets: 15
-    - unit: 57.syn_flood_crafted_ports
-      pass: 0
-      packets: 606
-    - unit: 97.http2_state_evasion
-      pass: 0
-      packets: 559
-    unreported_packets: 18
-    unreported_reasons:
-      ip-fragment-non-initial: 18
+      packets: 484
+    excluded:
+    - unit: 96.http2_dos
+      reason: 'skipped: matches --skip ''96\\.http2_dos'''
+    unreported_packets: 0
 - label: c-mix-1
   path: data/c-mix-1.pcap
-  sha256: 6d217cb767a8cdcee598f464b785dc2700feea2dbc43f75143a46fe2af029cda
-  size_bytes: 81565834
-  packets: 1012574
-  avg_packet_bytes: 64.55
+  sha256: fa1853b59411b32cc462cc1bd3c644caa1e243f887b2e34b76b0d20b26d7b2ff
+  size_bytes: 81318895
+  packets: 1010747
+  avg_packet_bytes: 64.45
   source: 'mixed: mbench corpus mix --base c-small --attacks c-attack --rate 0.01
     --seed 0'
   licence: Apache-2.0+CC0-1.0
@@ -1282,146 +1273,102 @@ entries:
       sha256: 9ba097f210f672e3f79ff64eb24e7bf88929dadbcab55c9f37491562dbcff9d2
     attacks:
       label: c-attack
-      sha256: 1ebfefa3c85d5a34c5aa9911d54edf1bb511c5aaf10c5a73d50af700b124f6e0
+      sha256: f8bfb4c3714d1a149515edf8e24f6c924c286223a6fe7dda6694e2f4473036c5
     rate: 0.01
-    attack_packets: 12574
+    skip:
+    - 96\.http2_dos
+    attack_packets: 10747
     units:
-    - unit: 22.ip_frag_size
+    - unit: 56.crafted_servers_control
       pass: 0
-      packets: 9
-    - unit: 21.ip_frag_off
-      pass: 0
-      packets: 10
-    - unit: 1.ssh_brute
-      pass: 0
-      packets: 233
-    - unit: 17.smtp
-      pass: 0
-      packets: 15
-    - unit: 57.syn_flood_crafted_ports
-      pass: 0
-      packets: 606
-    - unit: 97.http2_state_evasion
-      pass: 0
-      packets: 559
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 0
-      packets: 36
-    - unit: 47.idle_scan
-      pass: 0
-      packets: 44
-    - unit: 7.invalid_tcp_rst
-      pass: 0
-      packets: 14
-    - unit: 56.57.syn_flood_fast
-      pass: 0
-      packets: 1220
-    - unit: 3.SYNwithoutACK
-      pass: 0
-      packets: 5
+      packets: 840
     - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 0
       packets: 35
-    - unit: 69.70.http_double_encoding
-      pass: 0
-      packets: 110
-    - unit: 29.http_0.9
-      pass: 0
-      packets: 74
-    - unit: 27.nmap_udp_scan
-      pass: 0
-      packets: 115
     - unit: 98.http2_fuzzing_benign_json
       pass: 0
       packets: 484
-    - unit: 1.ssh_logins_benign
+    - unit: 26.protocal_scan
       pass: 0
-      packets: 162
-    - unit: 18.gre_pptp_v1_benign
+      packets: 10
+    - unit: http_mal
+      pass: 0
+      packets: 13
+    - unit: 98.http2_fuzzing
+      pass: 0
+      packets: 196
+    - unit: 71.http_body_continuation
+      pass: 0
+      packets: 102
+    - unit: 30.31.nfs_upload
+      pass: 0
+      packets: 133
+    - unit: 51.53.ping_of_death
+      pass: 0
+      packets: 45
+    - unit: 15.nikto
+      pass: 0
+      packets: 2642
+    - unit: 220.dicom_association_flood
+      pass: 0
+      packets: 472
+    - unit: 56.57.syn_flood_spoofed_short
+      pass: 0
+      packets: 840
+    - unit: http_1flow_p30
+      pass: 0
+      packets: 12
+    - unit: 21.ip_frag_off
+      pass: 0
+      packets: 10
+    - unit: 71.http_version
+      pass: 0
+      packets: 68
+    - unit: dicom_pynetdicom_benign_attacks
+      pass: 0
+      packets: 538
+    - unit: 16.two_successive_SYN
+      pass: 0
+      packets: 4
+    - unit: 97.http2_hpack_table_size_zero
+      pass: 0
+      packets: 339
+    - unit: 53.ip_frag_overrun_udp
       pass: 0
       packets: 2
     - unit: 56.syn_flood_rst_ack
       pass: 0
       packets: 195
-    - unit: 45.nmap_maimon_scan
+    - unit: 17.smtp
       pass: 0
-      packets: 402
-    - unit: 9.ip_frag_min_size
+      packets: 15
+    - unit: 56.57.syn_flood_fast
       pass: 0
-      packets: 9
-    - unit: 57.syn_flood_lan_decoys
-      pass: 0
-      packets: 600
-    - unit: 77.log4shell_variants
-      pass: 0
-      packets: 180
-    - unit: dicom_pynetdicom_benign_attacks
-      pass: 0
-      packets: 538
-    - unit: 97.98.http2_tcp_flags
-      pass: 0
-      packets: 522
-    - unit: 62.ip_proto_numbers
-      pass: 0
-      packets: 8
-    - unit: 53.ip_frag_overrun_udp
-      pass: 0
-      packets: 2
-    - unit: 33.trojan
-      pass: 0
-      packets: 56
-    - unit: 2.ssh
-      pass: 0
-      packets: 29
-    - unit: 10.http.port
-      pass: 0
-      packets: 57
-    - unit: 24.25.ip_frag_linux_benign
-      pass: 0
-      packets: 66
+      packets: 1220
     - unit: 37.WannaCry
       pass: 0
       packets: 1627
-    - unit: 97.http2_hpack_bomb
+    - unit: 7.invalid_tcp_rst
       pass: 0
-      packets: 228
-    - unit: 96.http2_dos
+      packets: 14
+    - unit: 24.25.ip_frag_linux_benign
       pass: 0
-      packets: 509
+      packets: 66
     - unit: 56.syn_flood_short_tail
       pass: 0
       packets: 825
-    - unit: 33.trojan_generic_uris_benign
-      pass: 0
-      packets: 96
-    - unit: 27.udp_scan_disco_broadcast
-      pass: 0
-      packets: 30
-    - unit: 34.35.36.user_agent
-      pass: 0
-      packets: 21
-    - unit: 24.25.ip_frag_trains_benign
-      pass: 0
-      packets: 18
-    - unit: 18.gre
-      pass: 0
-      packets: 11
-    - unit: 33.38.trojan_wannacry
-      pass: 0
-      packets: 170
-    - unit: 15.nikto
-      pass: 0
-      packets: 2642
-    unreported_packets: 90
+    excluded:
+    - unit: 96.http2_dos
+      reason: 'skipped: matches --skip ''96\\.http2_dos'''
+    unreported_packets: 111
     unreported_reasons:
-      ip-encapsulated-inner: -4
-      ip-fragment-non-initial: 94
+      ip-fragment-non-initial: 111
 - label: c-mix-10
   path: data/c-mix-10.pcap
-  sha256: 785aa839e5d4aa1d351ab202fe199ff624824e9bc36dae18c013d08155275e52
-  size_bytes: 93836173
-  packets: 1111557
-  avg_packet_bytes: 68.42
+  sha256: c402cdb61163db3681c82abb20972bd09d4d3136a8a4ac50ef7ad1b827a9abf4
+  size_bytes: 93737884
+  packets: 1111304
+  avg_packet_bytes: 68.35
   source: 'mixed: mbench corpus mix --base c-small --attacks c-attack --rate 0.1 --seed
     0'
   licence: Apache-2.0+CC0-1.0
@@ -1438,1443 +1385,1475 @@ entries:
       sha256: 9ba097f210f672e3f79ff64eb24e7bf88929dadbcab55c9f37491562dbcff9d2
     attacks:
       label: c-attack
-      sha256: 1ebfefa3c85d5a34c5aa9911d54edf1bb511c5aaf10c5a73d50af700b124f6e0
+      sha256: f8bfb4c3714d1a149515edf8e24f6c924c286223a6fe7dda6694e2f4473036c5
     rate: 0.1
-    attack_packets: 111557
+    skip:
+    - 96\.http2_dos
+    attack_packets: 111304
     units:
-    - unit: 22.ip_frag_size
+    - unit: 56.crafted_servers_control
       pass: 0
-      packets: 9
-    - unit: 21.ip_frag_off
-      pass: 0
-      packets: 10
-    - unit: 1.ssh_brute
-      pass: 0
-      packets: 233
-    - unit: 17.smtp
-      pass: 0
-      packets: 15
-    - unit: 57.syn_flood_crafted_ports
-      pass: 0
-      packets: 606
-    - unit: 97.http2_state_evasion
-      pass: 0
-      packets: 559
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 0
-      packets: 36
-    - unit: 47.idle_scan
-      pass: 0
-      packets: 44
-    - unit: 7.invalid_tcp_rst
-      pass: 0
-      packets: 14
-    - unit: 56.57.syn_flood_fast
-      pass: 0
-      packets: 1220
-    - unit: 3.SYNwithoutACK
-      pass: 0
-      packets: 5
+      packets: 840
     - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 0
       packets: 35
-    - unit: 69.70.http_double_encoding
-      pass: 0
-      packets: 110
-    - unit: 29.http_0.9
-      pass: 0
-      packets: 74
-    - unit: 27.nmap_udp_scan
-      pass: 0
-      packets: 115
     - unit: 98.http2_fuzzing_benign_json
       pass: 0
       packets: 484
-    - unit: 1.ssh_logins_benign
+    - unit: 26.protocal_scan
       pass: 0
-      packets: 162
-    - unit: 18.gre_pptp_v1_benign
+      packets: 10
+    - unit: http_mal
+      pass: 0
+      packets: 13
+    - unit: 98.http2_fuzzing
+      pass: 0
+      packets: 196
+    - unit: 71.http_body_continuation
+      pass: 0
+      packets: 102
+    - unit: 30.31.nfs_upload
+      pass: 0
+      packets: 133
+    - unit: 51.53.ping_of_death
+      pass: 0
+      packets: 45
+    - unit: 15.nikto
+      pass: 0
+      packets: 2642
+    - unit: 220.dicom_association_flood
+      pass: 0
+      packets: 472
+    - unit: 56.57.syn_flood_spoofed_short
+      pass: 0
+      packets: 840
+    - unit: http_1flow_p30
+      pass: 0
+      packets: 12
+    - unit: 21.ip_frag_off
+      pass: 0
+      packets: 10
+    - unit: 71.http_version
+      pass: 0
+      packets: 68
+    - unit: dicom_pynetdicom_benign_attacks
+      pass: 0
+      packets: 538
+    - unit: 16.two_successive_SYN
+      pass: 0
+      packets: 4
+    - unit: 97.http2_hpack_table_size_zero
+      pass: 0
+      packets: 339
+    - unit: 53.ip_frag_overrun_udp
       pass: 0
       packets: 2
     - unit: 56.syn_flood_rst_ack
       pass: 0
       packets: 195
-    - unit: 45.nmap_maimon_scan
+    - unit: 17.smtp
       pass: 0
-      packets: 402
-    - unit: 9.ip_frag_min_size
+      packets: 15
+    - unit: 56.57.syn_flood_fast
       pass: 0
-      packets: 9
-    - unit: 57.syn_flood_lan_decoys
-      pass: 0
-      packets: 600
-    - unit: 77.log4shell_variants
-      pass: 0
-      packets: 180
-    - unit: dicom_pynetdicom_benign_attacks
-      pass: 0
-      packets: 538
-    - unit: 97.98.http2_tcp_flags
-      pass: 0
-      packets: 522
-    - unit: 62.ip_proto_numbers
-      pass: 0
-      packets: 8
-    - unit: 53.ip_frag_overrun_udp
-      pass: 0
-      packets: 2
-    - unit: 33.trojan
-      pass: 0
-      packets: 56
-    - unit: 2.ssh
-      pass: 0
-      packets: 29
-    - unit: 10.http.port
-      pass: 0
-      packets: 57
-    - unit: 24.25.ip_frag_linux_benign
-      pass: 0
-      packets: 66
+      packets: 1220
     - unit: 37.WannaCry
       pass: 0
       packets: 1627
-    - unit: 97.http2_hpack_bomb
+    - unit: 7.invalid_tcp_rst
       pass: 0
-      packets: 228
-    - unit: 96.http2_dos
+      packets: 14
+    - unit: 24.25.ip_frag_linux_benign
       pass: 0
-      packets: 509
+      packets: 66
     - unit: 56.syn_flood_short_tail
       pass: 0
       packets: 825
-    - unit: 33.trojan_generic_uris_benign
+    - unit: 79.dtls_v12_ciphersuites
       pass: 0
-      packets: 96
-    - unit: 27.udp_scan_disco_broadcast
-      pass: 0
-      packets: 30
-    - unit: 34.35.36.user_agent
-      pass: 0
-      packets: 21
-    - unit: 24.25.ip_frag_trains_benign
-      pass: 0
-      packets: 18
-    - unit: 18.gre
-      pass: 0
-      packets: 11
+      packets: 36
     - unit: 33.38.trojan_wannacry
       pass: 0
       packets: 170
-    - unit: 15.nikto
-      pass: 0
-      packets: 2642
-    - unit: 98.http2_state_evasion
-      pass: 0
-      packets: 194
-    - unit: 25.ip_frag_overlap_reverse
-      pass: 0
-      packets: 2
-    - unit: 48.ftp_active_benign
-      pass: 0
-      packets: 47
-    - unit: dicom_dcmtk_benign_attacks
-      pass: 0
-      packets: 604
-    - unit: 1.ssh_brute_parallel
-      pass: 0
-      packets: 130
-    - unit: 14.illegal_port
-      pass: 0
-      packets: 2
-    - unit: 24.ip_frag_overlapping
-      pass: 0
-      packets: 4
-    - unit: 97.http2_hpack_table_size_zero
-      pass: 0
-      packets: 339
-    - unit: 19.SQLI
-      pass: 0
-      packets: 14
-    - unit: 16.two_successive_SYN
-      pass: 0
-      packets: 4
-    - unit: 27.udp_scan
-      pass: 0
-      packets: 10
-    - unit: 95.ngap_initialuemessage_benign
-      pass: 0
-      packets: 10
-    - unit: 20.icmp_redirect_flood
-      pass: 0
-      packets: 6
-    - unit: 18.gre_v2
-      pass: 0
-      packets: 1
-    - unit: http_mal
-      pass: 0
-      packets: 13
-    - unit: 4.5.arp_spoof
-      pass: 0
-      packets: 328
-    - unit: 51.53.ping_of_death
-      pass: 0
-      packets: 45
-    - unit: 32.botcc
-      pass: 0
-      packets: 63
-    - unit: 44.nmap_ack_scan
-      pass: 0
-      packets: 402
-    - unit: 24.ip_frag_overlap_inorder
-      pass: 0
-      packets: 2
-    - unit: http_1flow_p30
-      pass: 0
-      packets: 12
-    - unit: 78.inband_telemetry
-      pass: 0
-      packets: 4
-    - unit: 48.ftp_bounce
-      pass: 0
-      packets: 31
     - unit: 13.data_in_SYN
       pass: 0
       packets: 2
-    - unit: 11.ip_size
+    - unit: 25.ip_frag_overlap_reverse
       pass: 0
-      packets: 1
-    - unit: 44.45.56.http_parallel_benign
+      packets: 2
+    - unit: 27.udp_scan_disco_broadcast
       pass: 0
-      packets: 288
-    - unit: 23.ip_frag_overlapping
+      packets: 30
+    - unit: 1.ssh_logins_benign
       pass: 0
-      packets: 9
-    - unit: 6.SYNFUL
-      pass: 0
-      packets: 12
-    - unit: 27.dns_burst_benign
-      pass: 0
-      packets: 24
+      packets: 162
     - unit: 8.ip.options
       pass: 0
       packets: 4
-    - unit: 71.http_body_continuation
+    - unit: 18.gre_pptp_v1_benign
       pass: 0
-      packets: 102
-    - unit: 57.syn_flood_spoofed_oneway
+      packets: 2
+    - unit: 3.SYNwithoutACK
       pass: 0
-      packets: 300
-    - unit: 26.protocal_scan
+      packets: 5
+    - unit: 62.ip_proto_numbers
       pass: 0
-      packets: 10
-    - unit: 98.http2_fuzzing
+      packets: 8
+    - unit: 34.35.36.user_agent
       pass: 0
-      packets: 196
-    - unit: 220.dicom_association_flood
+      packets: 21
+    - unit: 44.45.56.http_parallel_benign
       pass: 0
-      packets: 472
-    - unit: 71.http_version
+      packets: 288
+    - unit: 18.gre
       pass: 0
-      packets: 68
+      packets: 11
+    - unit: 1.ssh_brute_parallel
+      pass: 0
+      packets: 130
+    - unit: 56.57.syn_flood
+      pass: 0
+      packets: 1200
+    - unit: 97.http2_state_evasion
+      pass: 0
+      packets: 559
+    - unit: 78.inband_telemetry
+      pass: 0
+      packets: 4
+    - unit: 18.gre_v2
+      pass: 0
+      packets: 1
+    - unit: 69.70.http_double_encoding
+      pass: 0
+      packets: 110
+    - unit: 27.dns_burst_benign
+      pass: 0
+      packets: 24
+    - unit: 10.http.port
+      pass: 0
+      packets: 57
+    - unit: 57.syn_flood_lan_decoys
+      pass: 0
+      packets: 600
+    - unit: dicom_dcmtk_benign_attacks
+      pass: 0
+      packets: 604
+    - unit: 44.nmap_ack_scan
+      pass: 0
+      packets: 402
+    - unit: 97.http2_hpack_bomb
+      pass: 0
+      packets: 228
+    - unit: 1.ssh_brute
+      pass: 0
+      packets: 233
+    - unit: 23.ip_frag_overlapping
+      pass: 0
+      packets: 9
     - unit: 28.xmas_can
       pass: 0
       packets: 3
-    - unit: 56.crafted_servers_control
+    - unit: 97.98.http2_tcp_flags
       pass: 0
-      packets: 840
-    - unit: 56.57.syn_flood_spoofed_short
+      packets: 522
+    - unit: 24.ip_frag_overlap_inorder
       pass: 0
-      packets: 840
+      packets: 2
+    - unit: 98.http2_state_evasion
+      pass: 0
+      packets: 194
     - unit: 42.TCP_NULL_scan
       pass: 0
       packets: 24
-    - unit: 56.57.syn_flood
+    - unit: 48.ftp_bounce
       pass: 0
-      packets: 1200
-    - unit: 30.31.nfs_upload
-      pass: 0
-      packets: 133
-    - unit: 20.icmp_redirect_flood
-      pass: 1
-      packets: 6
-    - unit: 27.udp_scan_disco_broadcast
-      pass: 1
-      packets: 30
-    - unit: 77.log4shell_variants
-      pass: 1
-      packets: 180
-    - unit: 27.nmap_udp_scan
-      pass: 1
-      packets: 115
+      packets: 31
     - unit: 47.idle_scan
-      pass: 1
+      pass: 0
       packets: 44
-    - unit: 56.57.syn_flood
-      pass: 1
-      packets: 1200
-    - unit: 24.25.ip_frag_linux_benign
-      pass: 1
-      packets: 66
-    - unit: 56.crafted_servers_control
-      pass: 1
-      packets: 840
+    - unit: 27.nmap_udp_scan
+      pass: 0
+      packets: 115
+    - unit: 33.trojan_generic_uris_benign
+      pass: 0
+      packets: 96
+    - unit: 77.log4shell_variants
+      pass: 0
+      packets: 180
+    - unit: 33.trojan
+      pass: 0
+      packets: 56
+    - unit: 45.nmap_maimon_scan
+      pass: 0
+      packets: 402
+    - unit: 11.ip_size
+      pass: 0
+      packets: 1
+    - unit: 57.syn_flood_spoofed_oneway
+      pass: 0
+      packets: 300
+    - unit: 9.ip_frag_min_size
+      pass: 0
+      packets: 9
+    - unit: 22.ip_frag_size
+      pass: 0
+      packets: 9
     - unit: 24.ip_frag_overlapping
-      pass: 1
+      pass: 0
       packets: 4
-    - unit: 97.http2_hpack_bomb
-      pass: 1
-      packets: 228
+    - unit: 24.25.ip_frag_trains_benign
+      pass: 0
+      packets: 18
+    - unit: 95.ngap_initialuemessage_benign
+      pass: 0
+      packets: 10
+    - unit: 19.SQLI
+      pass: 0
+      packets: 14
+    - unit: 6.SYNFUL
+      pass: 0
+      packets: 12
+    - unit: 57.syn_flood_crafted_ports
+      pass: 0
+      packets: 606
+    - unit: 27.udp_scan
+      pass: 0
+      packets: 10
+    - unit: 48.ftp_active_benign
+      pass: 0
+      packets: 47
+    - unit: 20.icmp_redirect_flood
+      pass: 0
+      packets: 6
+    - unit: 2.ssh
+      pass: 0
+      packets: 29
+    - unit: 4.5.arp_spoof
+      pass: 0
+      packets: 328
+    - unit: 14.illegal_port
+      pass: 0
+      packets: 2
+    - unit: 29.http_0.9
+      pass: 0
+      packets: 74
     - unit: 1.ssh_brute
       pass: 1
       packets: 233
-    - unit: 97.98.http2_tcp_flags
+    - unit: http_1flow_p30
       pass: 1
-      packets: 522
-    - unit: 21.ip_frag_off
+      packets: 12
+    - unit: 98.http2_fuzzing
       pass: 1
-      packets: 10
-    - unit: 56.syn_flood_short_tail
+      packets: 196
+    - unit: 62.ip_proto_numbers
       pass: 1
-      packets: 825
-    - unit: 95.ngap_initialuemessage_benign
+      packets: 8
+    - unit: 57.syn_flood_crafted_ports
       pass: 1
-      packets: 10
+      packets: 606
+    - unit: 7.invalid_tcp_rst
+      pass: 1
+      packets: 14
+    - unit: 37.WannaCry
+      pass: 1
+      packets: 1627
+    - unit: 8.ip.options
+      pass: 1
+      packets: 4
+    - unit: 56.syn_flood_rst_ack
+      pass: 1
+      packets: 195
+    - unit: 98.http2_fuzzing_benign_json
+      pass: 1
+      packets: 484
+    - unit: 27.udp_scan_disco_broadcast
+      pass: 1
+      packets: 30
+    - unit: 2.ssh
+      pass: 1
+      packets: 29
     - unit: 97.http2_hpack_table_size_zero
       pass: 1
       packets: 339
-    - unit: 1.ssh_logins_benign
-      pass: 1
-      packets: 162
-    - unit: 27.udp_scan
-      pass: 1
-      packets: 10
-    - unit: 77.log4shel_ldap_uri_params_ev0_1request
-      pass: 1
-      packets: 35
-    - unit: 56.57.syn_flood_fast
-      pass: 1
-      packets: 1220
-    - unit: 96.http2_dos
-      pass: 1
-      packets: 509
-    - unit: 45.nmap_maimon_scan
-      pass: 1
-      packets: 402
-    - unit: 13.data_in_SYN
-      pass: 1
-      packets: 2
-    - unit: 97.http2_state_evasion
-      pass: 1
-      packets: 559
-    - unit: 26.protocal_scan
+    - unit: 95.ngap_initialuemessage_benign
       pass: 1
       packets: 10
     - unit: 44.nmap_ack_scan
       pass: 1
       packets: 402
-    - unit: 71.http_body_continuation
+    - unit: dicom_pynetdicom_benign_attacks
       pass: 1
-      packets: 102
-    - unit: http_1flow_p30
+      packets: 538
+    - unit: 56.syn_flood_short_tail
       pass: 1
-      packets: 12
-    - unit: 48.ftp_bounce
-      pass: 1
-      packets: 31
-    - unit: 2.ssh
-      pass: 1
-      packets: 29
-    - unit: 17.smtp
-      pass: 1
-      packets: 15
-    - unit: 69.70.http_double_encoding
-      pass: 1
-      packets: 110
-    - unit: 51.53.ping_of_death
-      pass: 1
-      packets: 45
-    - unit: 16.two_successive_SYN
-      pass: 1
-      packets: 4
-    - unit: 4.5.arp_spoof
-      pass: 1
-      packets: 328
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 1
-      packets: 36
-    - unit: 10.http.port
-      pass: 1
-      packets: 57
-    - unit: 71.http_version
-      pass: 1
-      packets: 68
-    - unit: 34.35.36.user_agent
-      pass: 1
-      packets: 21
-    - unit: 220.dicom_association_flood
-      pass: 1
-      packets: 472
-    - unit: 98.http2_fuzzing
-      pass: 1
-      packets: 196
-    - unit: 57.syn_flood_spoofed_oneway
-      pass: 1
-      packets: 300
-    - unit: 18.gre_v2
-      pass: 1
-      packets: 1
-    - unit: http_mal
-      pass: 1
-      packets: 13
-    - unit: 14.illegal_port
-      pass: 1
-      packets: 2
-    - unit: 57.syn_flood_crafted_ports
-      pass: 1
-      packets: 606
-    - unit: 56.57.syn_flood_spoofed_short
-      pass: 1
-      packets: 840
-    - unit: 53.ip_frag_overrun_udp
-      pass: 1
-      packets: 2
-    - unit: 25.ip_frag_overlap_reverse
-      pass: 1
-      packets: 2
-    - unit: 11.ip_size
-      pass: 1
-      packets: 1
-    - unit: 6.SYNFUL
-      pass: 1
-      packets: 12
-    - unit: 28.xmas_can
-      pass: 1
-      packets: 3
-    - unit: 9.ip_frag_min_size
-      pass: 1
-      packets: 9
-    - unit: 33.trojan_generic_uris_benign
-      pass: 1
-      packets: 96
-    - unit: 48.ftp_active_benign
-      pass: 1
-      packets: 47
-    - unit: 18.gre_pptp_v1_benign
-      pass: 1
-      packets: 2
-    - unit: 57.syn_flood_lan_decoys
-      pass: 1
-      packets: 600
+      packets: 825
     - unit: 19.SQLI
       pass: 1
       packets: 14
+    - unit: 4.5.arp_spoof
+      pass: 1
+      packets: 328
+    - unit: 56.57.syn_flood_fast
+      pass: 1
+      packets: 1220
+    - unit: 13.data_in_SYN
+      pass: 1
+      packets: 2
+    - unit: 27.udp_scan
+      pass: 1
+      packets: 10
+    - unit: 17.smtp
+      pass: 1
+      packets: 15
+    - unit: 16.two_successive_SYN
+      pass: 1
+      packets: 4
+    - unit: 21.ip_frag_off
+      pass: 1
+      packets: 10
+    - unit: 33.38.trojan_wannacry
+      pass: 1
+      packets: 170
+    - unit: 42.TCP_NULL_scan
+      pass: 1
+      packets: 24
+    - unit: 57.syn_flood_lan_decoys
+      pass: 1
+      packets: 600
+    - unit: 44.45.56.http_parallel_benign
+      pass: 1
+      packets: 288
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
+      pass: 1
+      packets: 35
+    - unit: 24.25.ip_frag_linux_benign
+      pass: 1
+      packets: 66
+    - unit: 220.dicom_association_flood
+      pass: 1
+      packets: 472
+    - unit: 97.98.http2_tcp_flags
+      pass: 1
+      packets: 522
+    - unit: 1.ssh_logins_benign
+      pass: 1
+      packets: 162
+    - unit: 15.nikto
+      pass: 1
+      packets: 2642
+    - unit: 47.idle_scan
+      pass: 1
+      packets: 44
+    - unit: 33.trojan
+      pass: 1
+      packets: 56
+    - unit: 77.log4shell_variants
+      pass: 1
+      packets: 180
+    - unit: 45.nmap_maimon_scan
+      pass: 1
+      packets: 402
+    - unit: 97.http2_hpack_bomb
+      pass: 1
+      packets: 228
+    - unit: 24.25.ip_frag_trains_benign
+      pass: 1
+      packets: 18
+    - unit: 98.http2_state_evasion
+      pass: 1
+      packets: 194
+    - unit: 25.ip_frag_overlap_reverse
+      pass: 1
+      packets: 2
+    - unit: 28.xmas_can
+      pass: 1
+      packets: 3
+    - unit: http_mal
+      pass: 1
+      packets: 13
+    - unit: 11.ip_size
+      pass: 1
+      packets: 1
+    - unit: 27.nmap_udp_scan
+      pass: 1
+      packets: 115
+    - unit: 53.ip_frag_overrun_udp
+      pass: 1
+      packets: 2
     - unit: 1.ssh_brute_parallel
       pass: 1
       packets: 130
     - unit: 23.ip_frag_overlapping
       pass: 1
       packets: 9
-    - unit: 37.WannaCry
+    - unit: 56.57.syn_flood
       pass: 1
-      packets: 1627
-    - unit: 98.http2_state_evasion
+      packets: 1200
+    - unit: 29.http_0.9
       pass: 1
-      packets: 194
-    - unit: 44.45.56.http_parallel_benign
+      packets: 74
+    - unit: 57.syn_flood_spoofed_oneway
       pass: 1
-      packets: 288
-    - unit: 22.ip_frag_size
+      packets: 300
+    - unit: 6.SYNFUL
+      pass: 1
+      packets: 12
+    - unit: 69.70.http_double_encoding
+      pass: 1
+      packets: 110
+    - unit: 97.http2_state_evasion
+      pass: 1
+      packets: 559
+    - unit: 9.ip_frag_min_size
       pass: 1
       packets: 9
-    - unit: 78.inband_telemetry
+    - unit: 10.http.port
+      pass: 1
+      packets: 57
+    - unit: 34.35.36.user_agent
+      pass: 1
+      packets: 21
+    - unit: 14.illegal_port
+      pass: 1
+      packets: 2
+    - unit: 18.gre_v2
+      pass: 1
+      packets: 1
+    - unit: 79.dtls_v12_ciphersuites
+      pass: 1
+      packets: 36
+    - unit: 24.ip_frag_overlapping
       pass: 1
       packets: 4
-    - unit: dicom_dcmtk_benign_attacks
+    - unit: 71.http_version
       pass: 1
-      packets: 604
+      packets: 68
+    - unit: 26.protocal_scan
+      pass: 1
+      packets: 10
+    - unit: 18.gre_pptp_v1_benign
+      pass: 1
+      packets: 2
     - unit: 30.31.nfs_upload
       pass: 1
       packets: 133
-    - unit: 56.syn_flood_rst_ack
-      pass: 1
-      packets: 195
-    - unit: dicom_pynetdicom_benign_attacks
-      pass: 1
-      packets: 538
-    - unit: 29.http_0.9
-      pass: 1
-      packets: 74
     - unit: 24.ip_frag_overlap_inorder
       pass: 1
       packets: 2
-    - unit: 98.http2_fuzzing_benign_json
+    - unit: 71.http_body_continuation
       pass: 1
-      packets: 484
-    - unit: 62.ip_proto_numbers
+      packets: 102
+    - unit: 33.trojan_generic_uris_benign
       pass: 1
-      packets: 8
-    - unit: 18.gre
+      packets: 96
+    - unit: dicom_dcmtk_benign_attacks
       pass: 1
-      packets: 11
-    - unit: 3.SYNwithoutACK
-      pass: 1
-      packets: 5
+      packets: 604
     - unit: 27.dns_burst_benign
       pass: 1
       packets: 24
-    - unit: 15.nikto
+    - unit: 22.ip_frag_size
       pass: 1
-      packets: 2642
-    - unit: 7.invalid_tcp_rst
+      packets: 9
+    - unit: 20.icmp_redirect_flood
       pass: 1
-      packets: 14
-    - unit: 33.38.trojan_wannacry
-      pass: 1
-      packets: 170
-    - unit: 8.ip.options
+      packets: 6
+    - unit: 78.inband_telemetry
       pass: 1
       packets: 4
-    - unit: 33.trojan
+    - unit: 51.53.ping_of_death
       pass: 1
-      packets: 56
-    - unit: 42.TCP_NULL_scan
+      packets: 45
+    - unit: 3.SYNwithoutACK
       pass: 1
-      packets: 24
-    - unit: 32.botcc
+      packets: 5
+    - unit: 48.ftp_active_benign
       pass: 1
-      packets: 63
-    - unit: 24.25.ip_frag_trains_benign
+      packets: 47
+    - unit: 56.crafted_servers_control
       pass: 1
-      packets: 18
-    - unit: 97.98.http2_tcp_flags
-      pass: 2
-      packets: 522
-    - unit: 98.http2_fuzzing_benign_json
-      pass: 2
-      packets: 484
-    - unit: 24.25.ip_frag_trains_benign
-      pass: 2
-      packets: 18
-    - unit: 27.udp_scan
-      pass: 2
-      packets: 10
-    - unit: 34.35.36.user_agent
-      pass: 2
-      packets: 21
-    - unit: dicom_pynetdicom_benign_attacks
-      pass: 2
-      packets: 538
+      packets: 840
+    - unit: 18.gre
+      pass: 1
+      packets: 11
+    - unit: 48.ftp_bounce
+      pass: 1
+      packets: 31
+    - unit: 56.57.syn_flood_spoofed_short
+      pass: 1
+      packets: 840
     - unit: 20.icmp_redirect_flood
       pass: 2
       packets: 6
-    - unit: 98.http2_state_evasion
+    - unit: 10.http.port
       pass: 2
-      packets: 194
-    - unit: 69.70.http_double_encoding
+      packets: 57
+    - unit: 53.ip_frag_overrun_udp
       pass: 2
-      packets: 110
-    - unit: 56.57.syn_flood_fast
+      packets: 2
+    - unit: 30.31.nfs_upload
       pass: 2
-      packets: 1220
-    - unit: 71.http_body_continuation
+      packets: 133
+    - unit: 56.57.syn_flood
       pass: 2
-      packets: 102
-    - unit: 37.WannaCry
+      packets: 1200
+    - unit: 21.ip_frag_off
       pass: 2
-      packets: 1627
-    - unit: 220.dicom_association_flood
+      packets: 10
+    - unit: 26.protocal_scan
       pass: 2
-      packets: 472
-    - unit: 44.45.56.http_parallel_benign
+      packets: 10
+    - unit: 14.illegal_port
       pass: 2
-      packets: 288
-    - unit: 28.xmas_can
+      packets: 2
+    - unit: 45.nmap_maimon_scan
       pass: 2
-      packets: 3
-    - unit: 57.syn_flood_crafted_ports
+      packets: 402
+    - unit: 16.two_successive_SYN
       pass: 2
-      packets: 606
-    - unit: 56.syn_flood_short_tail
+      packets: 4
+    - unit: 57.syn_flood_spoofed_oneway
       pass: 2
-      packets: 825
+      packets: 300
+    - unit: 23.ip_frag_overlapping
+      pass: 2
+      packets: 9
+    - unit: 48.ftp_active_benign
+      pass: 2
+      packets: 47
+    - unit: 48.ftp_bounce
+      pass: 2
+      packets: 31
+    - unit: 95.ngap_initialuemessage_benign
+      pass: 2
+      packets: 10
     - unit: 1.ssh_logins_benign
       pass: 2
       packets: 162
-    - unit: 97.http2_state_evasion
+    - unit: 13.data_in_SYN
       pass: 2
-      packets: 559
-    - unit: 79.dtls_v12_ciphersuites
+      packets: 2
+    - unit: 24.25.ip_frag_trains_benign
       pass: 2
-      packets: 36
-    - unit: 33.38.trojan_wannacry
+      packets: 18
+    - unit: http_1flow_p30
       pass: 2
-      packets: 170
-    - unit: 24.25.ip_frag_linux_benign
+      packets: 12
+    - unit: 8.ip.options
       pass: 2
-      packets: 66
-    - unit: 51.53.ping_of_death
+      packets: 4
+    - unit: 3.SYNwithoutACK
       pass: 2
-      packets: 45
-    - unit: 29.http_0.9
+      packets: 5
+    - unit: 27.dns_burst_benign
       pass: 2
-      packets: 74
+      packets: 24
+    - unit: 42.TCP_NULL_scan
+      pass: 2
+      packets: 24
+    - unit: 97.http2_hpack_bomb
+      pass: 2
+      packets: 228
+    - unit: 9.ip_frag_min_size
+      pass: 2
+      packets: 9
+    - unit: 44.45.56.http_parallel_benign
+      pass: 2
+      packets: 288
     - unit: 44.nmap_ack_scan
       pass: 2
       packets: 402
-    - unit: 56.crafted_servers_control
+    - unit: 19.SQLI
+      pass: 2
+      packets: 14
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
+      pass: 2
+      packets: 35
+    - unit: 24.ip_frag_overlap_inorder
+      pass: 2
+      packets: 2
+    - unit: 33.38.trojan_wannacry
+      pass: 2
+      packets: 170
+    - unit: 56.57.syn_flood_fast
+      pass: 2
+      packets: 1220
+    - unit: 57.syn_flood_lan_decoys
+      pass: 2
+      packets: 600
+    - unit: 79.dtls_v12_ciphersuites
+      pass: 2
+      packets: 36
+    - unit: 4.5.arp_spoof
+      pass: 2
+      packets: 328
+    - unit: 71.http_body_continuation
+      pass: 2
+      packets: 102
+    - unit: 47.idle_scan
+      pass: 2
+      packets: 44
+    - unit: 220.dicom_association_flood
+      pass: 2
+      packets: 472
+    - unit: 98.http2_fuzzing
+      pass: 2
+      packets: 196
+    - unit: 34.35.36.user_agent
+      pass: 2
+      packets: 21
+    - unit: 1.ssh_brute_parallel
+      pass: 2
+      packets: 130
+    - unit: 15.nikto
+      pass: 2
+      packets: 2642
+    - unit: 56.57.syn_flood_spoofed_short
       pass: 2
       packets: 840
     - unit: 1.ssh_brute
       pass: 2
       packets: 233
-    - unit: 16.two_successive_SYN
+    - unit: 97.98.http2_tcp_flags
       pass: 2
-      packets: 4
-    - unit: 53.ip_frag_overrun_udp
+      packets: 522
+    - unit: 37.WannaCry
       pass: 2
-      packets: 2
-    - unit: 24.ip_frag_overlapping
+      packets: 1627
+    - unit: 56.syn_flood_short_tail
       pass: 2
-      packets: 4
-    - unit: 56.syn_flood_rst_ack
+      packets: 825
+    - unit: 28.xmas_can
       pass: 2
-      packets: 195
+      packets: 3
+    - unit: 97.http2_hpack_table_size_zero
+      pass: 2
+      packets: 339
+    - unit: 71.http_version
+      pass: 2
+      packets: 68
     - unit: http_mal
       pass: 2
       packets: 13
-    - unit: 10.http.port
-      pass: 2
-      packets: 57
-    - unit: 32.botcc
-      pass: 2
-      packets: 63
-    - unit: 2.ssh
-      pass: 2
-      packets: 29
-    - unit: 17.smtp
-      pass: 2
-      packets: 15
-    - unit: 6.SYNFUL
-      pass: 2
-      packets: 12
-    - unit: 26.protocal_scan
-      pass: 2
-      packets: 10
-    - unit: 21.ip_frag_off
-      pass: 2
-      packets: 10
-    - unit: 24.ip_frag_overlap_inorder
-      pass: 2
-      packets: 2
-    - unit: 8.ip.options
-      pass: 2
-      packets: 4
-    - unit: 27.dns_burst_benign
-      pass: 2
-      packets: 24
-    - unit: 97.http2_hpack_bomb
-      pass: 2
-      packets: 228
-    - unit: 7.invalid_tcp_rst
-      pass: 2
-      packets: 14
-    - unit: 98.http2_fuzzing
-      pass: 2
-      packets: 196
-    - unit: 19.SQLI
-      pass: 2
-      packets: 14
-    - unit: 77.log4shell_variants
-      pass: 2
-      packets: 180
-    - unit: 18.gre
-      pass: 2
-      packets: 11
-    - unit: 9.ip_frag_min_size
-      pass: 2
-      packets: 9
-    - unit: http_1flow_p30
-      pass: 2
-      packets: 12
-    - unit: 27.nmap_udp_scan
-      pass: 2
-      packets: 115
-    - unit: 97.http2_hpack_table_size_zero
-      pass: 2
-      packets: 339
-    - unit: 48.ftp_bounce
-      pass: 2
-      packets: 31
-    - unit: 56.57.syn_flood_spoofed_short
-      pass: 2
-      packets: 840
-    - unit: 45.nmap_maimon_scan
-      pass: 2
-      packets: 402
-    - unit: 96.http2_dos
-      pass: 2
-      packets: 509
-    - unit: dicom_dcmtk_benign_attacks
-      pass: 2
-      packets: 604
-    - unit: 48.ftp_active_benign
-      pass: 2
-      packets: 47
-    - unit: 4.5.arp_spoof
-      pass: 2
-      packets: 328
     - unit: 62.ip_proto_numbers
       pass: 2
       packets: 8
-    - unit: 13.data_in_SYN
+    - unit: 17.smtp
       pass: 2
-      packets: 2
-    - unit: 57.syn_flood_spoofed_oneway
-      pass: 2
-      packets: 300
-    - unit: 71.http_version
-      pass: 2
-      packets: 68
+      packets: 15
     - unit: 78.inband_telemetry
       pass: 2
       packets: 4
-    - unit: 23.ip_frag_overlapping
+    - unit: 11.ip_size
       pass: 2
-      packets: 9
-    - unit: 56.57.syn_flood
+      packets: 1
+    - unit: 18.gre_v2
       pass: 2
-      packets: 1200
+      packets: 1
+    - unit: 29.http_0.9
+      pass: 2
+      packets: 74
+    - unit: 77.log4shell_variants
+      pass: 2
+      packets: 180
+    - unit: 56.syn_flood_rst_ack
+      pass: 2
+      packets: 195
+    - unit: 98.http2_state_evasion
+      pass: 2
+      packets: 194
+    - unit: 51.53.ping_of_death
+      pass: 2
+      packets: 45
+    - unit: 69.70.http_double_encoding
+      pass: 2
+      packets: 110
+    - unit: 18.gre_pptp_v1_benign
+      pass: 2
+      packets: 2
     - unit: 33.trojan
       pass: 2
       packets: 56
-    - unit: 57.syn_flood_lan_decoys
-      pass: 2
-      packets: 600
-    - unit: 77.log4shel_ldap_uri_params_ev0_1request
-      pass: 2
-      packets: 35
-    - unit: 11.ip_size
-      pass: 2
-      packets: 1
-    - unit: 47.idle_scan
-      pass: 2
-      packets: 44
-    - unit: 3.SYNwithoutACK
-      pass: 2
-      packets: 5
-    - unit: 18.gre_v2
-      pass: 2
-      packets: 1
-    - unit: 27.udp_scan_disco_broadcast
-      pass: 2
-      packets: 30
-    - unit: 15.nikto
-      pass: 2
-      packets: 2642
     - unit: 22.ip_frag_size
       pass: 2
       packets: 9
-    - unit: 42.TCP_NULL_scan
+    - unit: 57.syn_flood_crafted_ports
       pass: 2
-      packets: 24
-    - unit: 30.31.nfs_upload
+      packets: 606
+    - unit: 7.invalid_tcp_rst
       pass: 2
-      packets: 133
-    - unit: 18.gre_pptp_v1_benign
+      packets: 14
+    - unit: 24.ip_frag_overlapping
       pass: 2
-      packets: 2
+      packets: 4
+    - unit: dicom_pynetdicom_benign_attacks
+      pass: 2
+      packets: 538
     - unit: 25.ip_frag_overlap_reverse
       pass: 2
       packets: 2
-    - unit: 95.ngap_initialuemessage_benign
+    - unit: 6.SYNFUL
       pass: 2
-      packets: 10
-    - unit: 1.ssh_brute_parallel
+      packets: 12
+    - unit: 97.http2_state_evasion
       pass: 2
-      packets: 130
+      packets: 559
     - unit: 33.trojan_generic_uris_benign
       pass: 2
       packets: 96
-    - unit: 14.illegal_port
-      pass: 2
-      packets: 2
-    - unit: 24.ip_frag_overlap_inorder
-      pass: 3
-      packets: 2
-    - unit: 30.31.nfs_upload
-      pass: 3
-      packets: 133
     - unit: 27.udp_scan
-      pass: 3
+      pass: 2
       packets: 10
-    - unit: 57.syn_flood_crafted_ports
+    - unit: 27.udp_scan_disco_broadcast
+      pass: 2
+      packets: 30
+    - unit: 24.25.ip_frag_linux_benign
+      pass: 2
+      packets: 66
+    - unit: 18.gre
+      pass: 2
+      packets: 11
+    - unit: 2.ssh
+      pass: 2
+      packets: 29
+    - unit: dicom_dcmtk_benign_attacks
+      pass: 2
+      packets: 604
+    - unit: 27.nmap_udp_scan
+      pass: 2
+      packets: 115
+    - unit: 56.crafted_servers_control
+      pass: 2
+      packets: 840
+    - unit: 98.http2_fuzzing_benign_json
+      pass: 2
+      packets: 484
+    - unit: 18.gre
       pass: 3
-      packets: 606
-    - unit: 62.ip_proto_numbers
-      pass: 3
-      packets: 8
-    - unit: 23.ip_frag_overlapping
-      pass: 3
-      packets: 9
-    - unit: 11.ip_size
-      pass: 3
-      packets: 1
-    - unit: 69.70.http_double_encoding
-      pass: 3
-      packets: 110
-    - unit: 20.icmp_redirect_flood
-      pass: 3
-      packets: 6
-    - unit: 7.invalid_tcp_rst
-      pass: 3
-      packets: 14
-    - unit: 22.ip_frag_size
-      pass: 3
-      packets: 9
-    - unit: 24.25.ip_frag_trains_benign
-      pass: 3
-      packets: 18
-    - unit: 28.xmas_can
-      pass: 3
-      packets: 3
-    - unit: 21.ip_frag_off
-      pass: 3
-      packets: 10
-    - unit: 51.53.ping_of_death
-      pass: 3
-      packets: 45
-    - unit: 77.log4shell_variants
-      pass: 3
-      packets: 180
-    - unit: 6.SYNFUL
-      pass: 3
-      packets: 12
-    - unit: 57.syn_flood_lan_decoys
-      pass: 3
-      packets: 600
-    - unit: 44.45.56.http_parallel_benign
-      pass: 3
-      packets: 288
-    - unit: 37.WannaCry
-      pass: 3
-      packets: 1627
+      packets: 11
     - unit: 97.98.http2_tcp_flags
       pass: 3
       packets: 522
-    - unit: 45.nmap_maimon_scan
+    - unit: 53.ip_frag_overrun_udp
       pass: 3
-      packets: 402
-    - unit: 24.25.ip_frag_linux_benign
+      packets: 2
+    - unit: 13.data_in_SYN
       pass: 3
-      packets: 66
-    - unit: 1.ssh_brute_parallel
+      packets: 2
+    - unit: dicom_pynetdicom_benign_attacks
       pass: 3
-      packets: 130
-    - unit: 56.syn_flood_short_tail
+      packets: 538
+    - unit: 95.ngap_initialuemessage_benign
       pass: 3
-      packets: 825
-    - unit: 71.http_version
-      pass: 3
-      packets: 68
-    - unit: 98.http2_fuzzing
-      pass: 3
-      packets: 196
-    - unit: 78.inband_telemetry
-      pass: 3
-      packets: 4
-    - unit: 10.http.port
-      pass: 3
-      packets: 57
-    - unit: 18.gre_v2
-      pass: 3
-      packets: 1
-    - unit: 47.idle_scan
-      pass: 3
-      packets: 44
-    - unit: 16.two_successive_SYN
-      pass: 3
-      packets: 4
-    - unit: 71.http_body_continuation
-      pass: 3
-      packets: 102
-    - unit: 97.http2_hpack_bomb
-      pass: 3
-      packets: 228
-    - unit: 17.smtp
-      pass: 3
-      packets: 15
-    - unit: 19.SQLI
-      pass: 3
-      packets: 14
-    - unit: 44.nmap_ack_scan
-      pass: 3
-      packets: 402
-    - unit: 97.http2_hpack_table_size_zero
-      pass: 3
-      packets: 339
-    - unit: 56.57.syn_flood_spoofed_short
-      pass: 3
-      packets: 840
+      packets: 10
     - unit: 18.gre_pptp_v1_benign
       pass: 3
       packets: 2
-    - unit: 48.ftp_bounce
+    - unit: 3.SYNwithoutACK
       pass: 3
-      packets: 31
-    - unit: 56.57.syn_flood
+      packets: 5
+    - unit: 1.ssh_brute
       pass: 3
-      packets: 1200
-    - unit: 33.trojan_generic_uris_benign
-      pass: 3
-      packets: 96
-    - unit: 96.http2_dos
-      pass: 3
-      packets: 509
-    - unit: 34.35.36.user_agent
-      pass: 3
-      packets: 21
+      packets: 233
     - unit: 9.ip_frag_min_size
       pass: 3
       packets: 9
     - unit: 15.nikto
       pass: 3
       packets: 2642
-    - unit: 14.illegal_port
+    - unit: 11.ip_size
       pass: 3
-      packets: 2
-    - unit: 97.http2_state_evasion
+      packets: 1
+    - unit: 44.nmap_ack_scan
       pass: 3
-      packets: 559
-    - unit: 1.ssh_logins_benign
-      pass: 3
-      packets: 162
-    - unit: 95.ngap_initialuemessage_benign
-      pass: 3
-      packets: 10
-    - unit: 4.5.arp_spoof
-      pass: 3
-      packets: 328
+      packets: 402
     - unit: http_1flow_p30
       pass: 3
       packets: 12
+    - unit: 220.dicom_association_flood
+      pass: 3
+      packets: 472
+    - unit: 97.http2_hpack_table_size_zero
+      pass: 3
+      packets: 339
+    - unit: 1.ssh_logins_benign
+      pass: 3
+      packets: 162
+    - unit: 56.57.syn_flood_fast
+      pass: 3
+      packets: 1220
+    - unit: 48.ftp_bounce
+      pass: 3
+      packets: 31
+    - unit: 33.38.trojan_wannacry
+      pass: 3
+      packets: 170
+    - unit: 27.nmap_udp_scan
+      pass: 3
+      packets: 115
+    - unit: 97.http2_state_evasion
+      pass: 3
+      packets: 559
+    - unit: 7.invalid_tcp_rst
+      pass: 3
+      packets: 14
+    - unit: 51.53.ping_of_death
+      pass: 3
+      packets: 45
+    - unit: 33.trojan
+      pass: 3
+      packets: 56
+    - unit: 56.syn_flood_rst_ack
+      pass: 3
+      packets: 195
+    - unit: 42.TCP_NULL_scan
+      pass: 3
+      packets: 24
+    - unit: 34.35.36.user_agent
+      pass: 3
+      packets: 21
+    - unit: 1.ssh_brute_parallel
+      pass: 3
+      packets: 130
+    - unit: dicom_dcmtk_benign_attacks
+      pass: 3
+      packets: 604
+    - unit: 57.syn_flood_crafted_ports
+      pass: 3
+      packets: 606
+    - unit: 23.ip_frag_overlapping
+      pass: 3
+      packets: 9
+    - unit: 98.http2_fuzzing
+      pass: 3
+      packets: 196
     - unit: 27.dns_burst_benign
       pass: 3
       packets: 24
     - unit: 2.ssh
       pass: 3
       packets: 29
-    - unit: 27.nmap_udp_scan
+    - unit: 4.5.arp_spoof
       pass: 3
-      packets: 115
-    - unit: http_mal
+      packets: 328
+    - unit: 69.70.http_double_encoding
       pass: 3
-      packets: 13
-    - unit: 48.ftp_active_benign
+      packets: 110
+    - unit: 33.trojan_generic_uris_benign
       pass: 3
-      packets: 47
-    - unit: 33.trojan
-      pass: 3
-      packets: 56
-    - unit: 77.log4shel_ldap_uri_params_ev0_1request
-      pass: 3
-      packets: 35
-    - unit: 25.ip_frag_overlap_reverse
-      pass: 3
-      packets: 2
-    - unit: 13.data_in_SYN
-      pass: 3
-      packets: 2
+      packets: 96
     - unit: 98.http2_state_evasion
       pass: 3
       packets: 194
+    - unit: 27.udp_scan
+      pass: 3
+      packets: 10
     - unit: 56.crafted_servers_control
       pass: 3
       packets: 840
-    - unit: 98.http2_fuzzing_benign_json
+    - unit: 6.SYNFUL
       pass: 3
-      packets: 484
-    - unit: 42.TCP_NULL_scan
+      packets: 12
+    - unit: 44.45.56.http_parallel_benign
       pass: 3
-      packets: 24
-    - unit: 27.udp_scan_disco_broadcast
+      packets: 288
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 3
-      packets: 30
-    - unit: 3.SYNwithoutACK
+      packets: 35
+    - unit: 24.25.ip_frag_trains_benign
       pass: 3
-      packets: 5
-    - unit: 33.38.trojan_wannacry
-      pass: 3
-      packets: 170
-    - unit: 56.57.syn_flood_fast
-      pass: 3
-      packets: 1220
-    - unit: 29.http_0.9
-      pass: 3
-      packets: 74
-    - unit: dicom_dcmtk_benign_attacks
-      pass: 3
-      packets: 604
-    - unit: 1.ssh_brute
-      pass: 3
-      packets: 233
-    - unit: 26.protocal_scan
-      pass: 3
-      packets: 10
-    - unit: 57.syn_flood_spoofed_oneway
-      pass: 3
-      packets: 300
-    - unit: 24.ip_frag_overlapping
-      pass: 3
-      packets: 4
-    - unit: 56.syn_flood_rst_ack
-      pass: 3
-      packets: 195
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 3
-      packets: 36
-    - unit: 220.dicom_association_flood
-      pass: 3
-      packets: 472
+      packets: 18
     - unit: 8.ip.options
       pass: 3
       packets: 4
-    - unit: dicom_pynetdicom_benign_attacks
+    - unit: 27.udp_scan_disco_broadcast
       pass: 3
-      packets: 538
-    - unit: 53.ip_frag_overrun_udp
+      packets: 30
+    - unit: 20.icmp_redirect_flood
+      pass: 3
+      packets: 6
+    - unit: 47.idle_scan
+      pass: 3
+      packets: 44
+    - unit: 97.http2_hpack_bomb
+      pass: 3
+      packets: 228
+    - unit: 16.two_successive_SYN
+      pass: 3
+      packets: 4
+    - unit: 62.ip_proto_numbers
+      pass: 3
+      packets: 8
+    - unit: 71.http_body_continuation
+      pass: 3
+      packets: 102
+    - unit: 28.xmas_can
+      pass: 3
+      packets: 3
+    - unit: 79.dtls_v12_ciphersuites
+      pass: 3
+      packets: 36
+    - unit: 24.ip_frag_overlapping
+      pass: 3
+      packets: 4
+    - unit: 45.nmap_maimon_scan
+      pass: 3
+      packets: 402
+    - unit: 57.syn_flood_spoofed_oneway
+      pass: 3
+      packets: 300
+    - unit: 19.SQLI
+      pass: 3
+      packets: 14
+    - unit: 26.protocal_scan
+      pass: 3
+      packets: 10
+    - unit: 21.ip_frag_off
+      pass: 3
+      packets: 10
+    - unit: 77.log4shell_variants
+      pass: 3
+      packets: 180
+    - unit: 18.gre_v2
+      pass: 3
+      packets: 1
+    - unit: 24.25.ip_frag_linux_benign
+      pass: 3
+      packets: 66
+    - unit: 71.http_version
+      pass: 3
+      packets: 68
+    - unit: 29.http_0.9
+      pass: 3
+      packets: 74
+    - unit: 57.syn_flood_lan_decoys
+      pass: 3
+      packets: 600
+    - unit: 22.ip_frag_size
+      pass: 3
+      packets: 9
+    - unit: 78.inband_telemetry
+      pass: 3
+      packets: 4
+    - unit: 25.ip_frag_overlap_reverse
       pass: 3
       packets: 2
-    - unit: 32.botcc
-      pass: 3
-      packets: 63
-    - unit: 18.gre
-      pass: 3
-      packets: 11
-    - unit: 33.trojan
-      pass: 4
-      packets: 56
-    - unit: 24.ip_frag_overlapping
-      pass: 4
-      packets: 4
-    - unit: 48.ftp_active_benign
-      pass: 4
-      packets: 47
-    - unit: 56.syn_flood_rst_ack
-      pass: 4
-      packets: 195
-    - unit: 33.38.trojan_wannacry
-      pass: 4
-      packets: 170
-    - unit: 56.57.syn_flood_fast
-      pass: 4
-      packets: 1220
-    - unit: http_mal
-      pass: 4
-      packets: 13
     - unit: 17.smtp
-      pass: 4
+      pass: 3
       packets: 15
-    - unit: 44.nmap_ack_scan
-      pass: 4
-      packets: 402
+    - unit: 56.syn_flood_short_tail
+      pass: 3
+      packets: 825
+    - unit: 48.ftp_active_benign
+      pass: 3
+      packets: 47
+    - unit: 56.57.syn_flood
+      pass: 3
+      packets: 1200
+    - unit: 56.57.syn_flood_spoofed_short
+      pass: 3
+      packets: 840
+    - unit: http_mal
+      pass: 3
+      packets: 13
+    - unit: 37.WannaCry
+      pass: 3
+      packets: 1627
+    - unit: 30.31.nfs_upload
+      pass: 3
+      packets: 133
+    - unit: 14.illegal_port
+      pass: 3
+      packets: 2
+    - unit: 24.ip_frag_overlap_inorder
+      pass: 3
+      packets: 2
+    - unit: 98.http2_fuzzing_benign_json
+      pass: 3
+      packets: 484
+    - unit: 10.http.port
+      pass: 3
+      packets: 57
     - unit: 18.gre_v2
       pass: 4
       packets: 1
-    - unit: 44.45.56.http_parallel_benign
+    - unit: 48.ftp_bounce
       pass: 4
-      packets: 288
-    - unit: 56.syn_flood_short_tail
-      pass: 4
-      packets: 825
-    - unit: 32.botcc
-      pass: 4
-      packets: 63
-    - unit: 10.http.port
-      pass: 4
-      packets: 57
+      packets: 31
     - unit: 27.udp_scan
       pass: 4
       packets: 10
-    - unit: 98.http2_fuzzing
-      pass: 4
-      packets: 196
-    - unit: 1.ssh_logins_benign
-      pass: 4
-      packets: 162
-    - unit: 29.http_0.9
-      pass: 4
-      packets: 74
-    - unit: 30.31.nfs_upload
-      pass: 4
-      packets: 133
-    - unit: 27.nmap_udp_scan
-      pass: 4
-      packets: 115
-    - unit: http_1flow_p30
-      pass: 4
-      packets: 12
     - unit: 2.ssh
       pass: 4
       packets: 29
-    - unit: 28.xmas_can
-      pass: 4
-      packets: 3
-    - unit: 23.ip_frag_overlapping
-      pass: 4
-      packets: 9
-    - unit: 97.98.http2_tcp_flags
-      pass: 4
-      packets: 522
-    - unit: 27.dns_burst_benign
-      pass: 4
-      packets: 24
-    - unit: 77.log4shell_variants
-      pass: 4
-      packets: 180
-    - unit: 14.illegal_port
-      pass: 4
-      packets: 2
-    - unit: 25.ip_frag_overlap_reverse
-      pass: 4
-      packets: 2
-    - unit: 1.ssh_brute
-      pass: 4
-      packets: 233
-    - unit: 3.SYNwithoutACK
-      pass: 4
-      packets: 5
-    - unit: dicom_dcmtk_benign_attacks
-      pass: 4
-      packets: 604
-    - unit: 13.data_in_SYN
-      pass: 4
-      packets: 2
-    - unit: 56.57.syn_flood_spoofed_short
-      pass: 4
-      packets: 840
-    - unit: 34.35.36.user_agent
-      pass: 4
-      packets: 21
-    - unit: 57.syn_flood_spoofed_oneway
-      pass: 4
-      packets: 300
-    - unit: 51.53.ping_of_death
-      pass: 4
-      packets: 45
-    - unit: 97.http2_state_evasion
-      pass: 4
-      packets: 559
-    - unit: 37.WannaCry
-      pass: 4
-      packets: 1627
-    - unit: 22.ip_frag_size
-      pass: 4
-      packets: 9
-    - unit: 27.udp_scan_disco_broadcast
-      pass: 4
-      packets: 30
-    - unit: 45.nmap_maimon_scan
-      pass: 4
-      packets: 402
-    - unit: 97.http2_hpack_bomb
-      pass: 4
-      packets: 228
-    - unit: 98.http2_fuzzing_benign_json
-      pass: 4
-      packets: 484
-    - unit: 18.gre_pptp_v1_benign
-      pass: 4
-      packets: 2
-    - unit: 8.ip.options
-      pass: 4
-      packets: 4
-    - unit: 33.trojan_generic_uris_benign
-      pass: 4
-      packets: 96
-    - unit: 11.ip_size
-      pass: 4
-      packets: 1
-    - unit: 57.syn_flood_crafted_ports
-      pass: 4
-      packets: 606
-    - unit: 26.protocal_scan
-      pass: 4
-      packets: 10
-    - unit: 95.ngap_initialuemessage_benign
-      pass: 4
-      packets: 10
-    - unit: 15.nikto
-      pass: 4
-      packets: 2642
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 4
-      packets: 36
-    - unit: 96.http2_dos
-      pass: 4
-      packets: 509
-    - unit: 21.ip_frag_off
-      pass: 4
-      packets: 10
     - unit: 71.http_body_continuation
       pass: 4
       packets: 102
-    - unit: 97.http2_hpack_table_size_zero
+    - unit: dicom_dcmtk_benign_attacks
       pass: 4
-      packets: 339
-    - unit: 56.57.syn_flood
+      packets: 604
+    - unit: 21.ip_frag_off
       pass: 4
-      packets: 1200
-    - unit: 16.two_successive_SYN
+      packets: 10
+    - unit: 53.ip_frag_overrun_udp
+      pass: 4
+      packets: 2
+    - unit: 33.trojan_generic_uris_benign
+      pass: 4
+      packets: 96
+    - unit: 8.ip.options
       pass: 4
       packets: 4
-    - unit: 24.25.ip_frag_linux_benign
+    - unit: 51.53.ping_of_death
       pass: 4
-      packets: 66
-    - unit: 9.ip_frag_min_size
+      packets: 45
+    - unit: 56.57.syn_flood_fast
       pass: 4
-      packets: 9
-    - unit: 77.log4shel_ldap_uri_params_ev0_1request
+      packets: 1220
+    - unit: 44.nmap_ack_scan
       pass: 4
-      packets: 35
-    - unit: 7.invalid_tcp_rst
+      packets: 402
+    - unit: 27.dns_burst_benign
       pass: 4
-      packets: 14
+      packets: 24
     - unit: 47.idle_scan
       pass: 4
       packets: 44
-    - unit: 1.ssh_brute_parallel
+    - unit: 34.35.36.user_agent
       pass: 4
-      packets: 130
+      packets: 21
+    - unit: 25.ip_frag_overlap_reverse
+      pass: 4
+      packets: 2
+    - unit: 97.http2_state_evasion
+      pass: 4
+      packets: 559
+    - unit: 77.log4shell_variants
+      pass: 4
+      packets: 180
+    - unit: 42.TCP_NULL_scan
+      pass: 4
+      packets: 24
+    - unit: 71.http_version
+      pass: 4
+      packets: 68
+    - unit: 15.nikto
+      pass: 4
+      packets: 2642
     - unit: 4.5.arp_spoof
       pass: 4
       packets: 328
+    - unit: 26.protocal_scan
+      pass: 4
+      packets: 10
+    - unit: 57.syn_flood_spoofed_oneway
+      pass: 4
+      packets: 300
+    - unit: 98.http2_fuzzing_benign_json
+      pass: 4
+      packets: 484
+    - unit: 1.ssh_logins_benign
+      pass: 4
+      packets: 162
     - unit: 220.dicom_association_flood
       pass: 4
       packets: 472
-    - unit: 19.SQLI
+    - unit: 45.nmap_maimon_scan
       pass: 4
-      packets: 14
-    - unit: 20.icmp_redirect_flood
-      pass: 4
-      packets: 6
+      packets: 402
     - unit: 24.ip_frag_overlap_inorder
       pass: 4
       packets: 2
+    - unit: http_1flow_p30
+      pass: 4
+      packets: 12
+    - unit: 57.syn_flood_lan_decoys
+      pass: 4
+      packets: 600
+    - unit: 44.45.56.http_parallel_benign
+      pass: 4
+      packets: 288
+    - unit: 24.ip_frag_overlapping
+      pass: 4
+      packets: 4
+    - unit: 98.http2_state_evasion
+      pass: 4
+      packets: 194
+    - unit: 3.SYNwithoutACK
+      pass: 4
+      packets: 5
+    - unit: 79.dtls_v12_ciphersuites
+      pass: 4
+      packets: 36
+    - unit: 20.icmp_redirect_flood
+      pass: 4
+      packets: 6
+    - unit: 27.udp_scan_disco_broadcast
+      pass: 4
+      packets: 30
+    - unit: 56.57.syn_flood_spoofed_short
+      pass: 4
+      packets: 840
+    - unit: 10.http.port
+      pass: 4
+      packets: 57
+    - unit: 37.WannaCry
+      pass: 4
+      packets: 1627
+    - unit: 56.57.syn_flood
+      pass: 4
+      packets: 1200
+    - unit: 24.25.ip_frag_linux_benign
+      pass: 4
+      packets: 66
+    - unit: 56.syn_flood_short_tail
+      pass: 4
+      packets: 825
+    - unit: 7.invalid_tcp_rst
+      pass: 4
+      packets: 14
+    - unit: 11.ip_size
+      pass: 4
+      packets: 1
+    - unit: 97.http2_hpack_table_size_zero
+      pass: 4
+      packets: 339
     - unit: 69.70.http_double_encoding
       pass: 4
       packets: 110
     - unit: 56.crafted_servers_control
       pass: 4
       packets: 840
-    - unit: 57.syn_flood_lan_decoys
+    - unit: 14.illegal_port
       pass: 4
-      packets: 600
-    - unit: 53.ip_frag_overrun_udp
+      packets: 2
+    - unit: 9.ip_frag_min_size
+      pass: 4
+      packets: 9
+    - unit: 24.25.ip_frag_trains_benign
+      pass: 4
+      packets: 18
+    - unit: 62.ip_proto_numbers
+      pass: 4
+      packets: 8
+    - unit: 33.trojan
+      pass: 4
+      packets: 56
+    - unit: 17.smtp
+      pass: 4
+      packets: 15
+    - unit: 97.98.http2_tcp_flags
+      pass: 4
+      packets: 522
+    - unit: 29.http_0.9
+      pass: 4
+      packets: 74
+    - unit: 95.ngap_initialuemessage_benign
+      pass: 4
+      packets: 10
+    - unit: 56.syn_flood_rst_ack
+      pass: 4
+      packets: 195
+    - unit: 48.ftp_active_benign
+      pass: 4
+      packets: 47
+    - unit: 18.gre_pptp_v1_benign
+      pass: 4
+      packets: 2
+    - unit: 78.inband_telemetry
+      pass: 4
+      packets: 4
+    - unit: 13.data_in_SYN
       pass: 4
       packets: 2
     - unit: dicom_pynetdicom_benign_attacks
       pass: 4
       packets: 538
+    - unit: 27.nmap_udp_scan
+      pass: 4
+      packets: 115
+    - unit: 23.ip_frag_overlapping
+      pass: 4
+      packets: 9
+    - unit: http_mal
+      pass: 4
+      packets: 13
+    - unit: 19.SQLI
+      pass: 4
+      packets: 14
+    - unit: 28.xmas_can
+      pass: 4
+      packets: 3
     - unit: 6.SYNFUL
       pass: 4
       packets: 12
-    - unit: 62.ip_proto_numbers
+    - unit: 57.syn_flood_crafted_ports
       pass: 4
-      packets: 8
-    - unit: 42.TCP_NULL_scan
+      packets: 606
+    - unit: 30.31.nfs_upload
       pass: 4
-      packets: 24
-    - unit: 71.http_version
+      packets: 133
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 4
-      packets: 68
-    - unit: 98.http2_state_evasion
+      packets: 35
+    - unit: 16.two_successive_SYN
       pass: 4
-      packets: 194
+      packets: 4
+    - unit: 1.ssh_brute
+      pass: 4
+      packets: 233
+    - unit: 97.http2_hpack_bomb
+      pass: 4
+      packets: 228
+    - unit: 22.ip_frag_size
+      pass: 4
+      packets: 9
+    - unit: 1.ssh_brute_parallel
+      pass: 4
+      packets: 130
     - unit: 18.gre
       pass: 4
       packets: 11
-    - unit: 78.inband_telemetry
+    - unit: 33.38.trojan_wannacry
       pass: 4
-      packets: 4
-    - unit: 48.ftp_bounce
+      packets: 170
+    - unit: 98.http2_fuzzing
       pass: 4
-      packets: 31
-    - unit: 24.25.ip_frag_trains_benign
-      pass: 4
-      packets: 18
-    - unit: 24.25.ip_frag_trains_benign
+      packets: 196
+    - unit: 56.57.syn_flood_spoofed_short
       pass: 5
-      packets: 18
-    - unit: 2.ssh
+      packets: 840
+    - unit: 9.ip_frag_min_size
       pass: 5
-      packets: 29
-    - unit: 34.35.36.user_agent
+      packets: 9
+    - unit: 56.crafted_servers_control
       pass: 5
-      packets: 21
-    - unit: 44.nmap_ack_scan
-      pass: 5
-      packets: 402
-    - unit: 42.TCP_NULL_scan
-      pass: 5
-      packets: 24
-    - unit: 220.dicom_association_flood
-      pass: 5
-      packets: 472
-    - unit: 19.SQLI
-      pass: 5
-      packets: 14
+      packets: 840
     - unit: 3.SYNwithoutACK
       pass: 5
       packets: 5
+    - unit: dicom_dcmtk_benign_attacks
+      pass: 5
+      packets: 604
+    - unit: 18.gre
+      pass: 5
+      packets: 11
+    - unit: 71.http_body_continuation
+      pass: 5
+      packets: 102
+    - unit: 44.nmap_ack_scan
+      pass: 5
+      packets: 402
+    - unit: 97.http2_state_evasion
+      pass: 5
+      packets: 559
+    - unit: 56.57.syn_flood
+      pass: 5
+      packets: 1200
+    - unit: 28.xmas_can
+      pass: 5
+      packets: 3
+    - unit: 37.WannaCry
+      pass: 5
+      packets: 1627
+    - unit: 18.gre_v2
+      pass: 5
+      packets: 1
     - unit: 97.http2_hpack_bomb
       pass: 5
       packets: 228
+    - unit: dicom_pynetdicom_benign_attacks
+      pass: 5
+      packets: 538
+    - unit: 14.illegal_port
+      pass: 5
+      packets: 2
+    - unit: 1.ssh_brute
+      pass: 5
+      packets: 233
+    - unit: 45.nmap_maimon_scan
+      pass: 5
+      packets: 402
+    - unit: 44.45.56.http_parallel_benign
+      pass: 5
+      packets: 288
+    - unit: 10.http.port
+      pass: 5
+      packets: 57
+    - unit: http_mal
+      pass: 5
+      packets: 13
+    - unit: 98.http2_fuzzing_benign_json
+      pass: 5
+      packets: 484
+    - unit: 1.ssh_logins_benign
+      pass: 5
+      packets: 162
+    - unit: 1.ssh_brute_parallel
+      pass: 5
+      packets: 130
+    - unit: 4.5.arp_spoof
+      pass: 5
+      packets: 328
+    - unit: 33.trojan
+      pass: 5
+      packets: 56
+    - unit: 18.gre_pptp_v1_benign
+      pass: 5
+      packets: 2
+    - unit: 27.udp_scan_disco_broadcast
+      pass: 5
+      packets: 30
+    - unit: 27.udp_scan
+      pass: 5
+      packets: 10
+    - unit: 53.ip_frag_overrun_udp
+      pass: 5
+      packets: 2
+    - unit: 29.http_0.9
+      pass: 5
+      packets: 74
+    - unit: 11.ip_size
+      pass: 5
+      packets: 1
+    - unit: 6.SYNFUL
+      pass: 5
+      packets: 12
+    - unit: 22.ip_frag_size
+      pass: 5
+      packets: 9
+    - unit: 62.ip_proto_numbers
+      pass: 5
+      packets: 8
     - unit: 26.protocal_scan
       pass: 5
       packets: 10
+    - unit: 48.ftp_active_benign
+      pass: 5
+      packets: 47
+    - unit: 69.70.http_double_encoding
+      pass: 5
+      packets: 110
+    - unit: 13.data_in_SYN
+      pass: 5
+      packets: 2
+    - unit: 56.syn_flood_rst_ack
+      pass: 5
+      packets: 195
+    - unit: 95.ngap_initialuemessage_benign
+      pass: 5
+      packets: 10
+    - unit: 57.syn_flood_spoofed_oneway
+      pass: 5
+      packets: 300
+    - unit: 30.31.nfs_upload
+      pass: 5
+      packets: 133
+    - unit: 2.ssh
+      pass: 5
+      packets: 29
+    - unit: 79.dtls_v12_ciphersuites
+      pass: 5
+      packets: 36
+    - unit: 57.syn_flood_lan_decoys
+      pass: 5
+      packets: 600
+    - unit: 33.38.trojan_wannacry
+      pass: 5
+      packets: 170
+    - unit: 47.idle_scan
+      pass: 5
+      packets: 44
+    - unit: 24.ip_frag_overlapping
+      pass: 5
+      packets: 4
+    - unit: 17.smtp
+      pass: 5
+      packets: 15
+    - unit: 56.syn_flood_short_tail
+      pass: 5
+      packets: 825
+    - unit: 24.25.ip_frag_trains_benign
+      pass: 5
+      packets: 18
+    - unit: 34.35.36.user_agent
+      pass: 5
+      packets: 21
     - unit: 77.log4shell_variants
       pass: 5
       packets: 180
-    - unit: 48.ftp_bounce
+    - unit: 77.log4shel_ldap_uri_params_ev0_1request
       pass: 5
-      packets: 31
-    - unit: 20.icmp_redirect_flood
+      packets: 35
+    - unit: 98.http2_fuzzing
       pass: 5
-      packets: 6
-    - unit: 27.udp_scan
+      packets: 196
+    - unit: 51.53.ping_of_death
+      pass: 5
+      packets: 45
+    - unit: 25.ip_frag_overlap_reverse
+      pass: 5
+      packets: 2
+    - unit: 220.dicom_association_flood
+      pass: 5
+      packets: 472
+    - unit: 16.two_successive_SYN
+      pass: 5
+      packets: 4
+    - unit: 42.TCP_NULL_scan
+      pass: 5
+      packets: 24
+    - unit: 27.nmap_udp_scan
+      pass: 5
+      packets: 115
+    - unit: 8.ip.options
+      pass: 5
+      packets: 4
+    - unit: 24.25.ip_frag_linux_benign
+      pass: 5
+      packets: 66
+    - unit: 21.ip_frag_off
       pass: 5
       packets: 10
     - unit: 71.http_version
       pass: 5
       packets: 68
-    - unit: 32.botcc
+    - unit: http_1flow_p30
       pass: 5
-      packets: 63
-    - unit: 97.http2_hpack_table_size_zero
-      pass: 5
-      packets: 339
-    - unit: 25.ip_frag_overlap_reverse
-      pass: 5
-      packets: 2
-    - unit: 18.gre_pptp_v1_benign
-      pass: 5
-      packets: 2
-    - unit: 77.log4shel_ldap_uri_params_ev0_1request
-      pass: 5
-      packets: 35
-    - unit: 62.ip_proto_numbers
-      pass: 5
-      packets: 8
+      packets: 12
     - unit: 57.syn_flood_crafted_ports
       pass: 5
       packets: 606
-    - unit: 17.smtp
-      pass: 5
-      packets: 15
-    - unit: 51.53.ping_of_death
-      pass: 5
-      packets: 45
-    - unit: 1.ssh_logins_benign
-      pass: 5
-      packets: 162
-    - unit: 98.http2_state_evasion
-      pass: 5
-      packets: 194
-    - unit: 56.57.syn_flood_spoofed_short
-      pass: 5
-      packets: 840
-    - unit: 69.70.http_double_encoding
-      pass: 5
-      packets: 110
-    - unit: 6.SYNFUL
-      pass: 5
-      packets: 12
-    - unit: http_mal
-      pass: 5
-      packets: 13
-    - unit: 97.http2_state_evasion
-      pass: 5
-      packets: 559
-    - unit: 23.ip_frag_overlapping
-      pass: 5
-      packets: 9
-    - unit: 37.WannaCry
-      pass: 5
-      packets: 1627
-    - unit: 30.31.nfs_upload
-      pass: 5
-      packets: 133
-    - unit: 56.57.syn_flood
-      pass: 5
-      packets: 1200
-    - unit: 98.http2_fuzzing
-      pass: 5
-      packets: 196
-    - unit: 45.nmap_maimon_scan
-      pass: 5
-      packets: 402
-    - unit: 71.http_body_continuation
-      pass: 5
-      packets: 102
-    - unit: 14.illegal_port
-      pass: 5
-      packets: 2
-    - unit: 98.http2_fuzzing_benign_json
-      pass: 5
-      packets: 484
-    - unit: 22.ip_frag_size
-      pass: 5
-      packets: 9
     - unit: 15.nikto
       pass: 5
       packets: 2642
-    - unit: 96.http2_dos
+    - unit: 24.ip_frag_overlap_inorder
       pass: 5
-      packets: 509
-    - unit: 79.dtls_v12_ciphersuites
-      pass: 5
-      packets: 36
-    - unit: 10.http.port
-      pass: 5
-      packets: 57
-    - unit: 7.invalid_tcp_rst
-      pass: 5
-      packets: 14
+      packets: 2
     - unit: 97.98.http2_tcp_flags
       pass: 5
       packets: 522
-    - unit: 47.idle_scan
+    - unit: 19.SQLI
       pass: 5
-      packets: 44
-    - unit: 1.ssh_brute
+      packets: 14
+    - unit: 27.dns_burst_benign
       pass: 5
-      packets: 233
-    - unit: 56.syn_flood_short_tail
+      packets: 24
+    - unit: 33.trojan_generic_uris_benign
       pass: 5
-      packets: 825
-    - unit: 24.ip_frag_overlapping
+      packets: 96
+    - unit: 97.http2_hpack_table_size_zero
       pass: 5
-      packets: 4
-    - unit: 1.ssh_brute_parallel
-      pass: 5
-      packets: 130
-    - unit: 29.http_0.9
-      pass: 5
-      packets: 74
-    - unit: 28.xmas_can
-      pass: 5
-      packets: 3
-    - unit: 4.5.arp_spoof
-      pass: 5
-      packets: 328
-    - unit: dicom_dcmtk_benign_attacks
-      pass: 5
-      packets: 604
-    unreported_packets: 890
+      packets: 339
+    excluded:
+    - unit: 96.http2_dos
+      reason: 'skipped: matches --skip ''96\\.http2_dos'''
+    unreported_packets: 958
     unreported_reasons:
-      frame-not-attributable: 5
-      ip-encapsulated-inner: -27
-      ip-fragment-non-initial: 912
+      frame-not-attributable: 6
+      ip-encapsulated-inner: -30
+      ip-fragment-non-initial: 982
 - label: c-layers-match
   path: data/c-layers-match.pcap
   sha256: b315291e5b3ba135d3f67f14928f378da427451c7edbaea6409bc7d27d596c31

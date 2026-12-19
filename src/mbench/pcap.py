@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from mbench import rewire
+
 #: Link type of an Ethernet capture (LINKTYPE_ETHERNET).
 LINKTYPE_ETHERNET = 1
 #: Snapshot length written in the file header: large enough for any frame.
@@ -49,6 +51,13 @@ _CHUNK = 1 << 20
 #: so a flow whose packets reappear in the next loop is scored as a new
 #: flow: no loop can carry flow state into the next (#53).
 LOOP_GAP_US = 6_600_000_000
+
+#: Each replay loop's address shift — loop ``k``'s L3 endpoints move by
+#: ``k * LOOP_TUPLE_SHIFT`` so no loop reuses a previous loop's 5-tuple:
+#: a session-tracking engine re-fires its stateful rules on fresh tuples,
+#: while identical tuples across loops would leave its rule state armed
+#: from the earlier pass whatever the gap (#103).
+LOOP_TUPLE_SHIFT = 0x0010_0000
 
 
 class CaptureError(ValueError):
@@ -216,7 +225,9 @@ class Looped:
     ``packets``, ``first_ts_us`` and ``span_us`` describe one loop (the base
     capture); the looped file holds ``packets * loops`` records.
     ``shifts_us[k]`` is the timestamp shift loop ``k`` was written under —
-    what a scaled ground truth offsets its attacks by.
+    what a scaled ground truth offsets its attacks by. ``tuple_shift`` is
+    the address shift loop ``k * tuple_shift`` was written under — what a
+    scaled ground truth moves its endpoints by.
     """
 
     path: Path
@@ -227,9 +238,16 @@ class Looped:
     gap_us: int
     loops: int
     shifts_us: tuple[int, ...]
+    tuple_shift: int = 0
 
 
-def loop(src: str | Path, dst: str | Path, loops: int, gap_us: int = LOOP_GAP_US) -> Looped:
+def loop(
+    src: str | Path,
+    dst: str | Path,
+    loops: int,
+    gap_us: int = LOOP_GAP_US,
+    tuple_shift: int = LOOP_TUPLE_SHIFT,
+) -> Looped:
     """Write ``src`` repeated ``loops`` times to ``dst`` (#53).
 
     The base capture's packets are read once; the ``loops`` passes are
@@ -238,8 +256,12 @@ def loop(src: str | Path, dst: str | Path, loops: int, gap_us: int = LOOP_GAP_US
     shifted by ``k * (span + gap_us)``: the replay is monotonic and every
     loop starts ``gap_us`` after the previous loop's last packet — a gap
     longer than every tool's flow or session timeout, so each loop is
-    scored from fresh flow state. Addresses, ports and payloads are
-    copied untouched; the output is always little-endian microsecond pcap.
+    scored from fresh flow state. Loop ``k``'s L3 addresses additionally
+    move by ``k * tuple_shift`` (``tuple_shift=0`` copies them verbatim):
+    on identical 5-tuples a session-tracking engine would not re-fire its
+    stateful rules — the time gap clears its flow table, not its rule
+    state (#103). Payloads are copied untouched; the output is always
+    little-endian microsecond pcap.
     """
     linktype, packets = read_packets(src)
     if not packets:
@@ -251,8 +273,13 @@ def loop(src: str | Path, dst: str | Path, loops: int, gap_us: int = LOOP_GAP_US
     def _frames() -> Iterator[Packet]:
         for k in range(loops):
             offset = k * step
+            shift = k * tuple_shift
             for pkt in packets:
-                yield Packet(pkt.ts_us + offset, pkt.wire_len, pkt.data)
+                yield Packet(
+                    pkt.ts_us + offset,
+                    pkt.wire_len,
+                    pkt.data if not shift else rewire.shift_frame_addresses(pkt.data, shift),
+                )
 
     write_packets(dst, _frames(), linktype=linktype)
     return Looped(
@@ -264,6 +291,7 @@ def loop(src: str | Path, dst: str | Path, loops: int, gap_us: int = LOOP_GAP_US
         gap_us,
         loops,
         tuple(k * step for k in range(loops)),
+        tuple_shift,
     )
 
 

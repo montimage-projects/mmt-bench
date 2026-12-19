@@ -1463,20 +1463,27 @@ def _place(
         )
         for pkt in unit.packets
     ]
-    attacks = [
-        {
+    attacks = []
+    for a in unit.attacks:
+        # An endpoint off the rewritten header — a tunnel's inner
+        # address — is the same in the corpus as in the source capture,
+        # and the replay loop's address shift must not move it either.
+        row = {
             "id": f"{placement_name}:{a['rule_id']}:{a['n']}",
             "start": (a["start_us"] + shift) / 1e6,
             "end": (a["end_us"] + shift) / 1e6,
-            "src": space.map_addr(a["src"]),
-            "dst": space.map_addr(a["dst"]),
+            "src": space.map_addr(a["src"]) if a.get("map_src", True) else a["src"],
+            "dst": space.map_addr(a["dst"]) if a.get("map_dst", True) else a["dst"],
             "proto": a["proto"],
             "category": a["category"],
             "description": a["description"],
             "rule_ids": {"mmt-probe": [a["rule_id"]]},
         }
-        for a in unit.attacks
-    ]
+        if not a.get("map_src", True):
+            row["src_fixed"] = True
+        if not a.get("map_dst", True):
+            row["dst_fixed"] = True
+        attacks.append(row)
     return out, attacks
 
 
@@ -1731,6 +1738,16 @@ def _endpoint_text(net: Any) -> str:
     return str(net.network_address) if net.num_addresses == 1 else str(net)
 
 
+def _endpoint_in(
+    net: Any,
+    outer: frozenset[ipaddress.IPv4Address | ipaddress.IPv6Address],
+    inner: frozenset[ipaddress.IPv4Address | ipaddress.IPv6Address],
+) -> bool:
+    """Whether the corpus rewrite moves the truth endpoint ``net``: an
+    outer address of the unit, other than a tunnel's inner address."""
+    return net.num_addresses == 1 and net.network_address in outer - inner
+
+
 def mix_entry(
     manifest_path: Path,
     label: str,
@@ -1740,6 +1757,7 @@ def mix_entry(
     manifest: dict[str, Any],
     *,
     seed: int = 0,
+    skip: Sequence[str] = (),
     description: str | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Interleave attack units into ``base``'s timeline as ``label``'s pcap.
@@ -1749,7 +1767,11 @@ def mix_entry(
     unit may overshoot it: a unit is never cut mid-attack). Every injected
     copy lands in its own UnitSpace — checked disjoint from the base's
     addresses — at a seeded offset inside the base window, and the truth is
-    the union of both files'. Returns the entry and the upsert outcome.
+    the union of both files'. A unit whose name matches a ``--skip``
+    pattern is never injected and drops its truth rows — an attack whose
+    detection domain is the whole stream rather than its own flow (a
+    global per-window counter) cannot carry a per-copy expectation under
+    interleaving (#103). Returns the entry and the upsert outcome.
     On a rebuild without ``description`` the existing entry's own
     description is kept.
     """
@@ -1758,6 +1780,11 @@ def mix_entry(
         raise ValueError("--rate must be a packet share in (0, 0.5)")
     if seed < 0:
         raise ValueError("the seed must be >= 0")
+    for pattern in skip:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"--skip {pattern!r}: {exc}") from None
     base_entry = find_entry(manifest, base_label)
     if base_entry is None:
         raise ValueError(f"--base: no manifest entry for {base_label!r}")
@@ -1777,6 +1804,40 @@ def mix_entry(
     if not base_packets or not atk_packets:
         raise ValueError("mix needs non-empty captures on both sides")
     units = _corpus_units(atk_entry, atk_packets)
+    excluded: list[_Exclusion] = []
+    skipped: list[_Unit] = []
+    kept: list[_Unit] = []
+    for u in units:
+        skip_hit = next((p for p in skip if re.search(p, u.name)), None)
+        (skipped if skip_hit is not None else kept).append(u)
+        if skip_hit is not None:
+            excluded.append(_Exclusion(u.name, f"skipped: matches --skip {skip_hit!r}"))
+    units = kept
+    skipped_names = {u.name for u in skipped}
+    if not units:
+        raise ValueError(
+            f"nothing to mix: --skip excluded all {len(skipped)} unit(s) of {attacks_label}"
+        )
+    # A unit's outer L3 (or ARP protocol) addresses are the only addresses
+    # the rewriter moves; its inner tunnel addresses move never — a truth
+    # endpoint naming an inner address is the same in the mixed capture as
+    # in the source (#103).
+    outer_addrs = {
+        u.name: frozenset(
+            ipaddress.ip_address(ep)
+            for pkt in u.packets
+            for ep in (rewire.l3_endpoints(pkt.data) or ())
+        )
+        for u in units
+    }
+    inner_addrs = {
+        u.name: frozenset(
+            ipaddress.ip_address(ep)
+            for pkt in u.packets
+            for ep in (rewire.inner_l3_endpoints(pkt.data) or ())
+        )
+        for u in units
+    }
     base_ips = {ip for pkt in base_packets for ip in (_frame_ips(pkt.data) or ())}
     if any(0xF0000000 <= ip <= 0xFFFFFFFF for ip in base_ips):
         raise ValueError(
@@ -1789,6 +1850,8 @@ def mix_entry(
     unit_attacks: dict[str, list[dict[str, Any]]] = {u.name: [] for u in units}
     for attack in gt.attacks:
         named = attack.id.split(":", 1)[0]
+        if named in skipped_names:
+            continue  # the row drops with its unit's --skip
         unit = next((u for u in units if u.name == named), None)
         if unit is None:
             window = (attack.start * 1e6, attack.end * 1e6)
@@ -1812,6 +1875,8 @@ def mix_entry(
                 "end": attack.end,
                 "src": _endpoint_text(attack.src),
                 "dst": _endpoint_text(attack.dst),
+                "map_src": _endpoint_in(attack.src, outer_addrs[unit.name], inner_addrs[unit.name]),
+                "map_dst": _endpoint_in(attack.dst, outer_addrs[unit.name], inner_addrs[unit.name]),
                 "proto": attack.proto,
                 "category": attack.category,
                 "description": attack.description,
@@ -1857,11 +1922,15 @@ def mix_entry(
                     "id": attack_id,
                     "start": a["start"] + shift / 1e6,
                     "end": a["end"] + shift / 1e6,
-                    "src": space.map_addr(a["src"]),
-                    "dst": space.map_addr(a["dst"]),
+                    "src": space.map_addr(a["src"]) if a["map_src"] else a["src"],
+                    "dst": space.map_addr(a["dst"]) if a["map_dst"] else a["dst"],
                     "category": a["category"],
                     "description": a["description"],
                 }
+                if not a["map_src"]:
+                    row["src_fixed"] = True
+                if not a["map_dst"]:
+                    row["dst_fixed"] = True
                 if a["proto"] is not None:
                     row["proto"] = a["proto"]
                 if a["rule_ids"]:
@@ -1906,8 +1975,10 @@ def mix_entry(
             "base": {"label": base_label, "sha256": base_entry["sha256"]},
             "attacks": {"label": attacks_label, "sha256": atk_entry["sha256"]},
             "rate": rate,
+            "skip": list(skip),
             "attack_packets": injected_packets,
             "units": copies,
+            "excluded": [{"unit": x.capture, "reason": x.reason} for x in excluded],
         }
         | _unreported(merged),
     }

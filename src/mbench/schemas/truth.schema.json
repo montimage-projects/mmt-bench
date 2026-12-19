@@ -52,6 +52,14 @@
         },
         "src": {"$ref": "#/$defs/endpoint"},
         "dst": {"$ref": "#/$defs/endpoint"},
+        "src_fixed": {
+          "description": "The replay loop's address shift does not move this endpoint — a tunnelled packet's inner address (docs/methodology.md, Replay passes).",
+          "type": "boolean"
+        },
+        "dst_fixed": {
+          "description": "The replay loop's address shift does not move this endpoint — a tunnelled packet's inner address (docs/methodology.md, Replay passes).",
+          "type": "boolean"
+        },
         "proto": {
           "description": "When given, an alert matches only with this protocol.",
           "type": "string",

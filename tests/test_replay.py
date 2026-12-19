@@ -340,12 +340,19 @@ def test_a_replayed_corpus_scales_expected_counts_and_truth(
     assert base_packets == 200
 
     # The fake's counters read the staged pcap — the looped file counts
-    # 3x the base. Alerts at the three loop offsets detect every loop.
+    # 3x the base. Alerts at the three loop offsets detect every loop;
+    # loop k's packets carry addresses shifted by k * LOOP_TUPLE_SHIFT, so
+    # the alert names the shifted endpoints like a real tool's would (#103).
     alerts = [
         Alert(
-            ts=1.0 + s, rule_id="r1", category="c", src="192.0.2.1", dst="198.51.100.1", proto="udp"
+            ts=1.0 + s,
+            rule_id="r1",
+            category="c",
+            src=f"192.{16 * k}.2.1",
+            dst=f"198.{51 + 16 * k}.100.1",
+            proto="udp",
         )
-        for s in (0.0, 6_600.0, 13_200.0)
+        for k, s in enumerate((0.0, 6_600.0, 13_200.0))
     ]
     adapter = FakeAdapter(run_alerts=alerts)
     outcome = _run(campaign, tmp_path, adapter=adapter)

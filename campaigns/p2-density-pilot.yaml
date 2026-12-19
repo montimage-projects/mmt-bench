@@ -1,0 +1,40 @@
+# The P2 density pilot (issue #103): the p2-density.yaml matrix run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: does r-all score the truth exactly on every
+#     density tier?
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window. It runs with --results local/p2-pilot, so its files land
+# under the git-ignored local/ — and the campaign's own name and
+# description mark every run and the report as a pilot. replay 2 is
+# the shortest loop that still exercises the replay path (#53) — on the
+# truth-bearing tiers it also proves the scaled-truth scoring.
+#
+# The ruleset/corpus structure is identical to the real campaign's —
+# see p2-density.yaml for the reasoning.
+schema_version: 1
+name: p2-density-pilot
+question: >-
+  PILOT — not a result. Does r-all score the truth exactly on every
+  attack-density tier?
+description: >-
+  The P2 density pilot (#103): the cells of campaigns/p2-density.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  - {id: r-all}
+corpus:
+  - {label: c-small, replay: 2}
+  - {label: c-mix-0_1, replay: 2}
+  - {label: c-mix-1, replay: 2}
+  - {label: c-mix-10, replay: 2}
+  - {label: c-attack, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

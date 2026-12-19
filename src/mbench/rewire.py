@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import struct
+from collections.abc import Callable
 
 #: Ethertypes carrying a remapable address.
 ETYPE_IPV4 = 0x0800
@@ -146,7 +147,7 @@ def _delta_csum(old: bytes, new: bytes, captured: int) -> int:
     return ~_fold(total) & 0xFFFF
 
 
-def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
+def _rewire_ipv4(buf: bytearray, l3: int, map4: Callable[[int], int]) -> None:
     if len(buf) < l3 + 20 or buf[l3] >> 4 != 4:
         return
     ihl = (buf[l3] & 0x0F) * 4
@@ -158,12 +159,8 @@ def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
     more_frags = flags_frag & 0x2000
     proto = buf[l3 + 9]
     old_addrs = bytes(buf[l3 + 12 : l3 + 20])
-    buf[l3 + 12 : l3 + 16] = struct.pack(
-        ">I", space.map4(int.from_bytes(buf[l3 + 12 : l3 + 16], "big"))
-    )
-    buf[l3 + 16 : l3 + 20] = struct.pack(
-        ">I", space.map4(int.from_bytes(buf[l3 + 16 : l3 + 20], "big"))
-    )
+    buf[l3 + 12 : l3 + 16] = struct.pack(">I", map4(int.from_bytes(buf[l3 + 12 : l3 + 16], "big")))
+    buf[l3 + 16 : l3 + 20] = struct.pack(">I", map4(int.from_bytes(buf[l3 + 16 : l3 + 20], "big")))
     buf[l3 + 10 : l3 + 12] = b"\x00\x00"
     buf[l3 + 10 : l3 + 12] = struct.pack(">H", 0xFFFF - _fold(_sum16(bytes(buf[l3 : l3 + ihl]))))
     if proto not in (PROTO_TCP, PROTO_UDP) or total_len <= ihl or frag_off:
@@ -196,18 +193,14 @@ def _rewire_ipv4(buf: bytearray, l3: int, space: UnitSpace) -> None:
 _PROTO_FRAGMENT = 44
 
 
-def _rewire_ipv6(buf: bytearray, l3: int, space: UnitSpace) -> None:
+def _rewire_ipv6(buf: bytearray, l3: int, map6: Callable[[int], int]) -> None:
     if len(buf) < l3 + 40 or buf[l3] >> 4 != 6:
         return
     payload_len = struct.unpack(">H", buf[l3 + 4 : l3 + 6])[0]
     nxt = buf[l3 + 6]
     old_addrs = bytes(buf[l3 + 8 : l3 + 40])
-    buf[l3 + 8 : l3 + 24] = space.map6(int.from_bytes(buf[l3 + 8 : l3 + 24], "big")).to_bytes(
-        16, "big"
-    )
-    buf[l3 + 24 : l3 + 40] = space.map6(int.from_bytes(buf[l3 + 24 : l3 + 40], "big")).to_bytes(
-        16, "big"
-    )
+    buf[l3 + 8 : l3 + 24] = map6(int.from_bytes(buf[l3 + 8 : l3 + 24], "big")).to_bytes(16, "big")
+    buf[l3 + 24 : l3 + 40] = map6(int.from_bytes(buf[l3 + 24 : l3 + 40], "big")).to_bytes(16, "big")
     if nxt == _PROTO_FRAGMENT:
         # 8-byte fragment header; a nonzero offset holds payload, not a
         # transport header.
@@ -245,19 +238,15 @@ def _rewire_ipv6(buf: bytearray, l3: int, space: UnitSpace) -> None:
     buf[csum_off : csum_off + 2] = struct.pack(">H", checksum or 0xFFFF)
 
 
-def _rewire_arp(buf: bytearray, l3: int, space: UnitSpace) -> None:
+def _rewire_arp(buf: bytearray, l3: int, map4: Callable[[int], int]) -> None:
     """Remap the IPv4 protocol addresses of an Ethernet/ARP message."""
     if len(buf) < l3 + 28:
         return
     htype, ptype, hln, pln = struct.unpack(">HHBB", buf[l3 : l3 + 6])
     if (htype, ptype, hln, pln) != (1, ETYPE_IPV4, 6, 4):
         return
-    buf[l3 + 14 : l3 + 18] = struct.pack(
-        ">I", space.map4(int.from_bytes(buf[l3 + 14 : l3 + 18], "big"))
-    )
-    buf[l3 + 24 : l3 + 28] = struct.pack(
-        ">I", space.map4(int.from_bytes(buf[l3 + 24 : l3 + 28], "big"))
-    )
+    buf[l3 + 14 : l3 + 18] = struct.pack(">I", map4(int.from_bytes(buf[l3 + 14 : l3 + 18], "big")))
+    buf[l3 + 24 : l3 + 28] = struct.pack(">I", map4(int.from_bytes(buf[l3 + 24 : l3 + 28], "big")))
 
 
 def rewrite_frame(frame: bytes, space: UnitSpace) -> bytes:
@@ -274,12 +263,59 @@ def rewrite_frame(frame: bytes, space: UnitSpace) -> bytes:
         return frame
     buf = bytearray(frame)
     if etype == ETYPE_IPV4:
-        _rewire_ipv4(buf, l3, space)
+        _rewire_ipv4(buf, l3, space.map4)
     elif etype == ETYPE_IPV6:
-        _rewire_ipv6(buf, l3, space)
+        _rewire_ipv6(buf, l3, space.map6)
     else:
-        _rewire_arp(buf, l3, space)
+        _rewire_arp(buf, l3, space.map4)
     return bytes(buf)
+
+
+def shift_frame_addresses(frame: bytes, delta: int) -> bytes:
+    """``frame`` with its addresses moved by ``delta`` (replay loops, #53).
+
+    The run-time replay repeats the capture under fresh 5-tuples per loop —
+    on identical tuples a session-tracking engine does not re-fire its
+    stateful rules, whatever the loop gap. Same granularity as
+    :func:`rewrite_frame`: the outer L3 endpoints and ARP protocol
+    addresses move by ``delta`` modulo the address width, inner tunnel and
+    payload addresses and every checksum stay consistent.
+    """
+    if delta == 0:
+        return frame
+    parsed = _l3_offset(frame)
+    if parsed is None:
+        return frame
+    etype, l3 = parsed
+    if etype not in (ETYPE_IPV4, ETYPE_IPV6, ETYPE_ARP):
+        return frame
+    buf = bytearray(frame)
+    if etype == ETYPE_IPV4:
+        _rewire_ipv4(buf, l3, _shifted(delta, 1 << 32))
+    elif etype == ETYPE_IPV6:
+        _rewire_ipv6(buf, l3, _shifted(delta, 1 << 128))
+    else:
+        _rewire_arp(buf, l3, _shifted(delta, 1 << 32))
+    return bytes(buf)
+
+
+def _shifted(delta: int, width: int) -> Callable[[int], int]:
+    """The ``+delta`` map for an address space ``width`` bits wide."""
+    return lambda ip: (ip + delta) % width
+
+
+def shift_endpoint(text: str, delta: int) -> str:
+    """``map_addr``'s shift twin: an address or CIDR's network moved by
+    ``delta`` modulo its width, prefix kept — what a replayed ground truth's
+    endpoints move by."""
+    if delta == 0:
+        return text
+    net = ipaddress.ip_network(text, strict=False)
+    width = 1 << (32 if net.version == 4 else 128)
+    moved = (int(net.network_address) + delta) % width
+    if net.num_addresses == 1:
+        return str(ipaddress.ip_address(moved))
+    return f"{ipaddress.ip_address(moved)}/{net.prefixlen}"
 
 
 def l3_endpoints(data: bytes) -> tuple[str, str] | None:
@@ -315,5 +351,64 @@ def l3_endpoints(data: bytes) -> tuple[str, str] | None:
         return (
             str(ipaddress.IPv4Address(data[l3 + 14 : l3 + 18])),
             str(ipaddress.IPv4Address(data[l3 + 24 : l3 + 28])),
+        )
+    return None
+
+
+#: IP protocol numbers whose payload is a tunnelled IP packet: IPIP, IPv6
+#: encapsulation and GRE.
+_TUNNEL_PROTOS = frozenset({4, 41, 47})
+
+
+def inner_l3_endpoints(data: bytes) -> tuple[str, str] | None:
+    """The inner (src, dst) of a tunnelled packet, else ``None``.
+
+    A sessionizing engine attributes a tunnelled packet to its inner flow,
+    while the corpus rewrite moves only the outer header — truth derivation
+    needs to know the pair the engine will name.
+    """
+    outer = _l3_offset(data)
+    if outer is None:
+        return None
+    etype, l3 = outer
+    if etype == ETYPE_IPV4:
+        if len(data) < l3 + 20 or data[l3] >> 4 != 4:
+            return None
+        ihl = (data[l3] & 0x0F) * 4
+        proto = data[l3 + 9]
+        inner = l3 + ihl
+        if proto == 47:  # GRE: flags+proto then optional C/K/S fields
+            if len(data) < inner + 4:
+                return None
+            flags = struct.unpack(">H", data[inner : inner + 2])[0]
+            inner += 4
+            if flags & 0x8000:  # checksum
+                inner += 4
+            if flags & 0x2000:  # key
+                inner += 4
+            if flags & 0x1000:  # sequence
+                inner += 4
+        elif proto not in _TUNNEL_PROTOS:
+            return None
+    elif etype == ETYPE_IPV6:
+        if len(data) < l3 + 40 or data[l3] >> 4 != 6:
+            return None
+        if data[l3 + 6] not in _TUNNEL_PROTOS:
+            return None
+        inner = l3 + 40
+    else:
+        return None
+    if len(data) < inner + 1:
+        return None
+    ver = data[inner] >> 4
+    if ver == 4 and len(data) >= inner + 20:
+        return (
+            str(ipaddress.IPv4Address(data[inner + 12 : inner + 16])),
+            str(ipaddress.IPv4Address(data[inner + 16 : inner + 20])),
+        )
+    if ver == 6 and len(data) >= inner + 40:
+        return (
+            str(ipaddress.IPv6Address(data[inner + 8 : inner + 24])),
+            str(ipaddress.IPv6Address(data[inner + 24 : inner + 40])),
         )
     return None

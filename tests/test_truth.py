@@ -195,6 +195,52 @@ def test_the_category_is_not_matched() -> None:
     assert truth.score([_alert(category="whatever")], gt, tool=TOOL).tp == 1
 
 
+def test_a_single_endpoint_alert_matches_either_side() -> None:
+    # An alert naming one address repeats it on both ends (an ARP conflict,
+    # a single-SCO bundle): it is the alert's only endpoint, whichever side
+    # of the attack it sits on (#103).
+    for one in (ATTACKER, VICTIM):
+        result = truth.score([_alert(src=one, dst=one)], _gt(_attack()), tool=TOOL)
+        assert (result.tp, result.fn, result.fp) == (1, 0, 0)
+    result = truth.score([_alert(src=OTHER, dst=OTHER)], _gt(_attack()), tool=TOOL)
+    assert (result.tp, result.fn, result.fp) == (0, 1, 1)
+
+
+def test_an_alert_without_endpoints_leaves_the_check_to_the_rest() -> None:
+    # A verdict with no network endpoints (DICOM, in-band telemetry)
+    # normalises src/dst to None: the window, proto and rule id decide
+    # (#103).
+    alert = _alert(src=None, dst=None)
+    assert alert.src is None and alert.dst is None
+    result = truth.score([alert], _gt(_attack()), tool=TOOL)
+    assert (result.tp, result.fn, result.fp) == (1, 0, 0)
+    # ...on any attack's endpoints — a wrong rule id still does not match.
+    gt = _gt(_attack(id="a2", dst=OTHER))
+    assert truth.matches(alert, gt.attacks[0], 1.0, TOOL)
+    no = _gt(_attack(id="a2", dst=OTHER, rule_ids={TOOL: ["99"]})).attacks[0]
+    assert not truth.matches(alert, no, 1.0, TOOL)
+
+
+def test_repeat_shifts_endpoints_but_fixed_ones() -> None:
+    # A replayed corpus moves every attack once per loop — the shifted
+    # endpoints — except fixed ones (a tunnel's inner addresses, #103).
+    gt = _gt(
+        _attack(),
+        _attack(id="a2", src="192.168.0.49", dst="192.168.0.194", src_fixed=True, dst_fixed=True),
+    )
+    repeated = truth.repeat(gt, (0.0, 6600.0), "cd" * 32, 0x100000)
+    by_id = {a.id: a for a in repeated.attacks}
+    assert str(by_id["a1#r1"].src.network_address) == "192.16.2.20"
+    assert str(by_id["a1#r1"].dst.network_address) == "198.67.100.102"
+    assert str(by_id["a2#r1"].src.network_address) == "192.168.0.49"
+    assert str(by_id["a2#r1"].dst.network_address) == "192.168.0.194"
+    assert by_id["a2#r1"].start == T0 + 6600.0
+    assert by_id["a2#r1"].src_fixed and by_id["a2#r1"].dst_fixed
+    # no shift: the legacy verbatim replay
+    verbatim = truth.repeat(gt, (0.0, 6600.0), "cd" * 32)
+    assert str(verbatim.attacks[0].src.network_address) == ATTACKER
+
+
 # --- Undefined ratios ---------------------------------------------------------------
 
 

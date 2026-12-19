@@ -499,6 +499,28 @@ def test_the_arp_alerts_normalise_a_single_ip_and_arp_proto(tmp_path: Path) -> N
         assert alert.src == alert.dst
 
 
+def test_a_bundle_without_ip_scos_keeps_its_none_endpoints() -> None:
+    # A verdict with no network endpoints — the DICOM or in-band-telemetry
+    # rules emit bundles with zero IP objects: the alert keeps ``None``
+    # endpoints instead of being dropped (#103).
+    bundle = {
+        "type": "bundle",
+        "objects": [
+            {"type": "observed-data", "first_observed": "2014-01-06T22:56:29.446972Z"},
+            {"type": "mac-addr", "value": "00:50:56:c0:00:08"},
+            {
+                "type": "x-attack-type",
+                "extensions": {"x-attack-type-ext": {"rule_type": "security"}},
+                "external_references": [{"external_id": "79"}],
+            },
+        ],
+    }
+    alert = mmt_probe._stix_alert(bundle, {"79": ("ip", "udp")})
+    assert alert is not None
+    assert (alert.src, alert.dst) == (None, None)
+    assert (alert.rule_id, alert.category, alert.proto) == ("79", "security", "udp")
+
+
 def test_rule_inventory_lists_the_staged_rules(tmp_path: Path) -> None:
     adapter, _, _ = _prepared(tmp_path)
     rules = {r.id: r for r in adapter.rule_inventory(_ruleset(tmp_path))}

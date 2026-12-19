@@ -1,0 +1,38 @@
+# The P2 N-sweep pilot (issue #103): the p2-nsweep.yaml sweep run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: does every generated r-N set run clean
+#     through the sweep path?
+#
+# Run through `mbench sweep` like the real file — the command line's
+# values replace `rulesets:`:
+#
+#     uv run mbench sweep campaigns/p2-nsweep-pilot.yaml \
+#       --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all \
+#       --results local/p2-pilot
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window; its files land under the git-ignored local/p2-pilot/, and its
+# name and description mark every run and the report as a pilot.
+# replay 2 is the shortest loop that still exercises the replay path.
+schema_version: 1
+name: p2-nsweep-pilot
+question: >-
+  PILOT — not a result. Does the P2 N-sweep run clean through mbench sweep?
+description: >-
+  The P2 N-sweep pilot (#103): the steps of campaigns/p2-nsweep.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  # The sweep's --values replaces this list; alone it measures r-all.
+  - {id: r-all}
+corpus:
+  - {label: c-small, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

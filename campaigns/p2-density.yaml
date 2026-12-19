@@ -1,0 +1,58 @@
+# P2 — detection vs attack density (issue #103).
+#
+#     Does r-all's detection hold as the attack share grows — and what
+#     does it cost?
+#
+# r-all (the image's 94 rules) at thread-nb 1 on `core:x925@1` over the
+# density ladder: c-small (the k=0 control — every alert on it is a
+# false positive), the c-mix-* tiers (c-attack units injected into
+# c-small at ~0.1 %, 1 %, 10 % real packet share — seeded, whole units)
+# and c-attack itself (the mmt-security check set, ~3.4k attack rows).
+# The report's density table puts TP/FN/FP and the detection rate of
+# every tier next to its Mpps and Gbit/s.
+#
+# replay (#53): r-all does the ~1M-packet tiers in ~6–10 s, so they run
+# unlooped; c-attack's 19k packets pass in ~0.15 s, so it loops 40 times
+# (~96 MB staged) to land ~6 s. Looped truth scales with the capture —
+# the FP/FN counts stay exact.
+#
+# Expected fenced wall time: ~5 min — five cells of ~6–10 s passes.
+#
+# Needs the corpora built (corpus/README.md §Imported and mixed sets)
+# and Luong's root-only steps — the runner prints them (quiet_host
+# model units, perf access, the mbench.slice cgroup).
+schema_version: 1
+name: p2-density
+question: >-
+  Does r-all's detection hold as the attack share grows — and what does
+  it cost?
+description: >-
+  The P2 attack-density ladder (#103): r-all on c-small (k=0 control),
+  c-mix-0_1, c-mix-1, c-mix-10 and c-attack, thread-nb 1 on one X925
+  core. The report tables TP, FN, FP and detection rate per tier next
+  to Mpps and Gbit/s.
+mode: offline
+quiet_host: true
+# The fenced-window slice (methodology "Fenced cores"): unfenced it is a no-op.
+cgroup_parent: mbench.slice
+perf: true
+tools: [mmt-probe]
+rulesets:
+  - {id: r-all}
+corpus:
+  - {label: c-small}
+  - {label: c-mix-0_1}
+  - {label: c-mix-1}
+  - {label: c-mix-10}
+  # 19k packets is a ~0.15 s pass at r-all (local pilot) — loop 40 times
+  # (#53) for ~6 s; the scaled truth stays exact.
+  - {label: c-attack, replay: 40}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 5
+timeout_s: 2400
+verdict_cell:
+  ruleset: r-all
+  corpus: c-mix-10
+  threads: 1
+  cpuset: "core:x925@1"

@@ -49,7 +49,9 @@ A corpus item's `replay: N` (default 1, #53) runs each pass over the capture
 looped N times: the runner builds the looped pcap once per batch on the
 tmpfs, shifts every loop's timestamps so they stay monotonic with a gap
 longer than every tool's flow/session timeout — each loop is scored from
-fresh flow state — and never touches addresses, ports or payloads. Expected
+fresh flow state — and moves loop *k*'s L3 endpoints by
+k·`LOOP_TUPLE_SHIFT` (checksums recomputed) so no two loops share a
+5-tuple; ports and payloads are never touched. Expected
 packets, the declared unreported gap and the ground truth scale by N; the
 run record keeps N, the base corpus's sha256 and the looped capture's
 sha256. A measured pass should last about 2 s: the report flags every cell
@@ -98,9 +100,50 @@ P2 campaigns score detection on the imported/mixed corpus entries
 (`corpus/manifest.yaml`, rebuilt per its README): `c-attack` (mmt-security
 `check/pcap` with `check/expect` truth), the benign `c-l7`, and the three
 `c-mix-*` tiers (`c-attack` units injected into `c-small` at ~0.1 %/1 %/10 %
-real packet share). No committed P2 campaign file yet — those run when the
-corpora are exercised for real; the pipeline check stays local
-(`local/c82-corpora.yaml`).
+real packet share).
+
+## The P2 campaigns (#103)
+
+Four campaigns answer the issue's cost question, all mmt-probe-only at
+`recommended`, thread-nb 1 on `core:x925@1`, `repeats: 5`,
+`quiet_host: true`:
+
+- `p2-sets.yaml` — the rule-set ladder over `c-small` and `c-l7`: the
+  r0/r0b controls, the layer sets (`r-l23`, `r-l4`, `r-l7-web`,
+  `r-l7-dicom`, `r-l7-5g`), the class sets (`r-single`, `r-temporal`,
+  `r-embedded-state`) and `r-all` — 22 cells. The report deltas each
+  set against r0b on the same corpus.
+- `p2-rules.yaml` — `r0b` and all 94 generated `r-rule-<id>` sets alone
+  on `c-small` — 95 cells, ranked against the R0b noise floor.
+- `p2-density.yaml` — `r-all` on `c-small` (k=0), `c-mix-0_1`,
+  `c-mix-1`, `c-mix-10` and `c-attack` — 5 cells; TP/FN/FP and the
+  detection rate per tier next to Mpps/Gbit/s.
+- `p2-nsweep.yaml` — the rule-count curve, run through `mbench sweep`
+  over the generated nested prefixes of r-all (7 cells, one run batch):
+
+  ```sh
+  uv run mbench sweep campaigns/p2-nsweep.yaml \
+    --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all
+  ```
+
+Expected fenced wall time with `repeats: 5` (six passes a cell,
+warm-up included), at this host's measured rates (P1 2026-12-17 and
+the P2 pilot): sets ~55–70 min, per-rule ~55–60 min, density ~5 min,
+sweep ~19–20 min — roughly 2.2–2.5 h in all, inside the issue's
+budget, so no split is needed.
+`replay:` on each corpus item is sized so the fastest cell's measured
+pass lasts ~2 s (#53); each file's header gives the sizing.
+
+The `p2-*-pilot.yaml` twins run the same matrices non-quiet at
+`repeats: 1` and `replay: 2` — a pipeline check under
+`local/p2-pilot/`, never a result. The N-sweep pilot goes through
+`mbench sweep` the same way (`--values` substitutes the ruleset list):
+
+```sh
+uv run mbench sweep campaigns/p2-nsweep-pilot.yaml \
+  --param ruleset --values r0b,r-1,r-5,r-10,r-25,r-50,r-all \
+  --results local/p2-pilot
+```
 
 ## p5-layers.yaml (#89)
 

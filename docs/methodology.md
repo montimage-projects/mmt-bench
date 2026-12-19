@@ -104,14 +104,19 @@ capture **looped N times**:
   defaults to 180 s, Zeek's inactivity timeouts are minutes — so a flow
   reappearing in a later loop is a **new** flow: no loop leaks flow state
   into the next.
-- **Addresses, ports and payloads are never changed** — the replayed
-  packets are byte-identical to the base capture's, so the bytes are a
-  real pass's input, not a rewired stream.
+- **Loop *k*'s L3 endpoints move by *k*** (a fixed address shift, checksums
+  recomputed) — no two loops share a 5-tuple. The gap clears the tool's
+  flow table, not its armed rule state: on identical tuples a
+  session-tracking engine does not re-fire a stateful rule (#103). Ports
+  and payloads are never changed.
 - The declared packet count, the unreported gap (B2) and the ground truth
   **scale by N**: a pass must count `N × packets`, and every attack fires
   once per loop — the truth rows the alerts answer to are the base attacks
-  re-id'd `<id>#r<k>` at the loop's offset, so detection stays exact and a
-  leaked or dropped loop reads as a wrong count, not a masked one.
+  re-id'd `<id>#r<k>` at the loop's offset, with the same address shift —
+  except endpoints flagged `src_fixed`/`dst_fixed` in the truth file (a
+  tunnel's inner pair, below), which stay verbatim on every loop — so
+  detection stays exact and a leaked or dropped loop reads as a wrong
+  count, not a masked one.
 - Throughput keeps its basis: Gbit/s and Mpps count the replayed packets
   over the pass's own interval — a replayed pass measures the same pipeline
   as a single pass, on N times the input.
@@ -338,7 +343,10 @@ An alert normalised by the adapter (`ts, rule_id, category, src, dst, proto`)
 1. `ts` is within `[start - tolerance_s, end + tolerance_s]`;
 2. its `src` and `dst` are the attack's two endpoints, in either direction (a
    tool may report the reply packet), each address within its endpoint's
-   network;
+   network. An alert naming a single endpoint (`src` = `dst`) matches when
+   that address is either endpoint; an alert naming none (`src`/`dst`
+   unset — a verdict with no network endpoints) leaves the endpoint check
+   to the other conditions (#103);
 3. its `proto` equals the attack's `proto`, when the attack has one;
 4. its `rule_id` is in the attack's `rule_ids` for the scored tool, when
    there is such an entry.
@@ -384,7 +392,10 @@ capture) and its `attributes` (`proto.att` pairs).
   attributes in trace order; when a row carries none, `counter` resolves
   the endpoints from that packet's bytes. Both are then rewritten with the
   unit's packets, so the truth describes the corpus pcap, not the source
-  one.
+  one — except a tunnelled alert packet (IP protocol 4/41/47), whose alert
+  names the *inner* session the rewrite never moves: the truth keeps the
+  inner pair verbatim and flags them `src_fixed`/`dst_fixed` so a replay
+  loop's address shift does not move them either (`18.gre*`, #103).
 - `proto` comes from the committed rule classification
   (`rulesets/mmt-security.classification.yaml`, `id → protocols`, picked in
   plan-§B7 order), the same list the adapter trusts; a row naming a rule
@@ -398,6 +409,11 @@ capture) and its `attributes` (`proto.att` pairs).
 base rows pass through unchanged, each injected unit copy shifts and remaps
 its rows with its packets, and a repeated attack id gets a `#k` suffix.
 `--repeat N` likewise re-times and re-ids each pass (`<unit>#r<k>:<rule>:<n>`).
+A unit `--skip`ped at mix time drops its rows with it — a rule whose
+counting domain is the whole stream rather than one flow (a global
+per-window counter, `96.http2_dos`) cannot carry a per-copy expectation
+under interleaving: a window yields one crossing alert, attributed to one
+session (#103).
 
 One consequence for scoring runs on such an entry: some captures carry
 records the probe never attributes to a session or protocol row — IPv4/IPv6
@@ -762,6 +778,65 @@ every tool (Luong's decision 3).
   `p5-layers.yaml` run, on a night Luong names — the tool-comparison
   report stays under `local/` until the licence and fairness review
   (decision 1, [Duration and safety](#duration-and-safety)).
+
+## The P2 rule-cost campaigns (issue #103)
+
+P2 asks: what do the mmt-security rules cost mmt-probe — per set, per
+rule count, per rule — and does detection hold as the attack share
+grows? Four campaigns (`campaigns/p2-*.yaml`, the sweep command in
+`campaigns/README.md`), all mmt-probe-only at `recommended`, thread-nb
+1 on `core:x925@1`, `repeats: 5`, `quiet_host: true` on the fenced
+slice. mmt-probe only, because the rule sets are its XML→`.so`
+compile — a cross-tool reading is P5's axis, not P2's.
+
+- **The controls decompose the cost.** r0 (`security.enable: false`,
+  probe only) and r0b (engine on, zero rules — the baseline every delta
+  subtracts, as in P5) run on every corpus; the report reads a set's
+  cost as its median Mpps/Gbit/s subtracted from r0b's on the same
+  corpus, tool, profile, thread count and cpuset — never across hosts
+  or axes.
+- **The layer and class sets** (`r-l23`, `r-l4`, `r-l7-web`,
+  `r-l7-dicom`, `r-l7-5g`, `r-single`, `r-temporal`,
+  `r-embedded-state`, generated per the [rule
+  classification](#the-rule-classification-issue-80)) and r-all run
+  over `c-small` and `c-l7`: the L7 protocol sets only exercise their
+  match path where that protocol actually flows.
+- **The N-sweep** runs `r0b, r-1, r-5, r-10, r-25, r-50, r-all` —
+  nested prefixes of r-all — through `mbench sweep --param ruleset`,
+  so the curve is rule-count cost on one corpus, not a ranking of
+  particular rules.
+- **Per-rule cost** ranks every `r-rule-<id>` cell's median against
+  r0b, with the interval the two medians' order-statistic intervals
+  propagate ([Statistics](#statistics)) and the rule's layer and class
+  from the committed classification. The **noise floor** is the r0b
+  cell's own repeat spread — the width of its interval over the
+  measured passes. A rule whose |cost| stays inside it is marked
+  `≤ noise`, never ranked: at t1 most single rules cost less than run
+  noise can separate, and a rank table that pretends otherwise invents
+  order. An r0b cell with one pass has no spread — the report says the
+  floor is unmeasured and shows the costs unranked.
+- **Attack density** runs r-all over `c-small` (k=0), `c-mix-0_1`,
+  `c-mix-1`, `c-mix-10` and `c-attack`: the truth-scored TP/FN/FP and
+  detection rate per tier next to its throughput. The k=0 corpus has
+  no truth — every alert it raises is a false positive by
+  construction, and the report marks it so.
+- **Pass length**: each corpus item's `replay` count is sized so the
+  fastest cell's measured pass lasts ~2 s ([Replay passes
+  (#53)](#replay-passes-53)); the report flags a shorter median pass.
+  One value serves the whole campaign file — a cell thirty times
+  slower than r0b simply loops longer, and the timeout absorbs it.
+- **The wall-time budget**: at this host's measured rates the full
+  fenced run is ~2.2–2.5 h — sets ~55–70 min, the 94 per-rule cells
+  ~55–60 min, density ~5 min, the sweep ~19–20 min — at the top of the
+  issue's ~2.5 h quiet window; if a window is shorter, run the per-rule
+  file on its own. Each
+  campaign header carries the sizing arithmetic.
+- **The pilots are not results.** The `p2-*-pilot.yaml` twins run the
+  same matrices non-quiet at `repeats: 1` under `local/p2-pilot/` as
+  the pipeline check the issue asks for: every cell must end `ok`, and
+  the truth must hold exactly on `c-attack` and `c-mix-*`, before the
+  quiet-window run is scheduled. Numbers come only from the fenced
+  run, and none go into git.
 
 ## Duration and safety
 
