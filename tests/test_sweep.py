@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from campaignfiles import campaign_doc, layout
+import yaml
+from campaignfiles import campaign_doc, layout, make_pcap, manifest_entry
 from fakeadapter import FakeAdapter
 from sutfixtures import replay
 
@@ -343,6 +344,29 @@ def test_a_sweep_over_ruleset_ids(tmp_path: Path, fake_tool: None) -> None:
         record = _record(outcome.directory, step["runs"][0])
         assert record["cell"]["ruleset"]["id"] == step["value"]
         assert record["status"] == "ok"
+
+
+def test_a_corpus_sweep_keeps_the_declared_items_replay(tmp_path: Path, fake_tool: None) -> None:
+    """A ``--param corpus`` value is a label: one the file's corpus list
+    declares keeps the declared item — its ``replay`` rides along (#106)."""
+    doc = campaign_doc([{"label": "x", "replay": 2}, {"label": "y"}], repeats=1)
+    parts = layout(tmp_path, doc)
+    # A label in the manifest that the campaign file does not declare.
+    z_path = make_pcap(parts["manifest"].parent / "data", "z.pcap")
+    manifest = yaml.safe_load(parts["manifest"].read_text(encoding="utf-8"))
+    manifest["entries"].append(manifest_entry("z", z_path, parts["manifest"].parent))
+    parts["manifest"].write_text(yaml.safe_dump(manifest), encoding="utf-8")
+
+    outcome, _, _ = _run(
+        parts["campaign_path"], parts["manifest"], tmp_path, param="corpus", values="x,y,z"
+    )
+    assert [s["value"] for s in outcome.summary["steps"]] == ["x", "y", "z"]
+    expected = {"x": 2, "y": 1, "z": 1}
+    for step in outcome.summary["steps"]:
+        assert len(step["runs"]) == 1
+        record = _record(outcome.directory, step["runs"][0])
+        assert record["cell"]["corpus"]["label"] == step["value"]
+        assert record["cell"]["corpus"]["replay"] == expected[step["value"]]
 
 
 def test_runner_accepts_a_pinned_directory(tmp_path: Path, fake_tool: None) -> None:

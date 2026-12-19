@@ -1,0 +1,72 @@
+# P3 — the flow-count sweep (issue #106).
+#
+#     What do N concurrently open flows cost mmt-probe — memory and
+#     throughput?
+#
+# This file is the sweep's *shape*: run it through `mbench sweep`, which
+# replaces `corpus:` with the labels on the command line — a label the
+# file's own corpus list declares keeps its item, so `replay` rides
+# along:
+#
+#     uv run mbench sweep campaigns/p3-flows.yaml \
+#       --param corpus --values c-flows-1k,c-flows-10k,c-flows-100k,c-flows-1m
+#
+# r0b (engine on, zero rules — the floor) and r-all (the image's 94) at
+# thread-nb 1 on `core:x925@1`, over the c-flows ladder: 1k, 10k, 100k
+# and 1M flows interleaved round-robin, all open at once (corpus/README
+# §c-flows). The report's P3 section reads peak RSS, Mpps and Gbit/s
+# per flow count against the r0b floor.
+#
+# replay (#53) is sized like p2-sets, so the fastest cell's pass is
+# ~2 s on this host: r0b does 1M 64-B packets in ~0.2 s — replay 12 on
+# the 1M-packet corpora, 6 on the 2M-packet c-flows-1m (~2.4 s either
+# way). The slow end is r-all: on c-small it does ~6 s per 1M-packet
+# loop (P2 pilot) and the session table grows with the flow count —
+# that growth is the measurement; the timeout bounds a hang, not a
+# slow pass.
+#
+# Run alone (no sweep) the file measures the whole declared list — the
+# same cells as the full sweep command.
+#
+# Expected fenced wall time (6 passes/cell incl. warm-up): ~40–60 min —
+# dominated by r-all on the looped corpora.
+#
+# Needs Luong's root-only steps first — the runner prints them
+# (quiet_host model units, perf access, the mbench.slice cgroup).
+schema_version: 1
+name: p3-flows
+question: >-
+  What do N concurrently open flows cost mmt-probe — memory and
+  throughput?
+description: >-
+  The P3 flow-count sweep (#106): r0b and r-all at thread-nb 1 on one
+  X925 core over c-flows-1k/10k/100k/1m — generated corpora holding N
+  flows concurrently open, round-robin interleaved. The report's P3
+  section reads peak RSS, Mpps and Gbit/s per flow count against the
+  r0b floor.
+mode: offline
+quiet_host: true
+# The fenced-window slice (methodology "Fenced cores"): unfenced it is a no-op.
+cgroup_parent: mbench.slice
+perf: true
+tools: [mmt-probe]
+rulesets:
+  - {id: r0b}
+  - {id: r-all}
+corpus:
+  # The sweep's --values names labels of this list; each step keeps the
+  # declared item — replay (#53) sized for a ~2 s fastest (r0b) pass on
+  # this host (~0.2 s per 1M-packet loop, ~0.4 s on the 2M-packet 1m).
+  - {label: c-flows-1k, replay: 12}
+  - {label: c-flows-10k, replay: 12}
+  - {label: c-flows-100k, replay: 12}
+  - {label: c-flows-1m, replay: 6}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 5
+timeout_s: 2400  # the 1M-flow r-all pass is the slow end; the cap catches hangs, not real passes
+verdict_cell:
+  ruleset: r-all
+  corpus: c-flows-1m
+  threads: 1
+  cpuset: "core:x925@1"

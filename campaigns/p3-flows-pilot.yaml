@@ -1,0 +1,42 @@
+# The P3 flow-count pilot (issue #106): the p3-flows.yaml sweep run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: does every c-flows corpus stage, replay and
+#     run clean through the sweep path?
+#
+# Run through `mbench sweep` like the real file — the command line's
+# values replace `corpus:` with this file's declared items:
+#
+#     uv run mbench sweep campaigns/p3-flows-pilot.yaml \
+#       --param corpus --values c-flows-1k,c-flows-10k,c-flows-100k,c-flows-1m \
+#       --results local/p3-pilot
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window; its files land under the git-ignored local/p3-pilot/, and its
+# name and description mark every run and the report as a pilot.
+# replay 2 is the shortest loop that still exercises the replay path.
+schema_version: 1
+name: p3-flows-pilot
+question: >-
+  PILOT — not a result. Does the P3 flow-count sweep run clean through
+  mbench sweep?
+description: >-
+  The P3 flow-count pilot (#106): the steps of campaigns/p3-flows.yaml,
+  repeats 1, non-quiet. A pipeline check whose numbers are never a
+  result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  - {id: r0b}
+  - {id: r-all}
+corpus:
+  - {label: c-flows-1k, replay: 2}
+  - {label: c-flows-10k, replay: 2}
+  - {label: c-flows-100k, replay: 2}
+  - {label: c-flows-1m, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

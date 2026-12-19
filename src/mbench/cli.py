@@ -887,7 +887,9 @@ def _configure_sweep(p: argparse.ArgumentParser) -> None:
         "--values",
         metavar="V1,V2,...",
         help="a list sweep: one step per value (a one-axis matrix over "
-        "the campaign's other dimensions)",
+        "the campaign's other dimensions); for --param corpus a value is "
+        "a label — one the file's corpus list declares keeps its item "
+        "fields (replay)",
     )
     kind.add_argument(
         "--search",

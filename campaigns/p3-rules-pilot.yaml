@@ -1,0 +1,37 @@
+# The P3 rule-set-size pilot (issue #106): the p3-rules.yaml matrix run
+# non-quiet, once — a pipeline check, NOT a result.
+#
+#     Same question, pilot: do the generated r-syn sets stage, load and
+#     fire through the harness?
+#
+# repeats: 1 and quiet_host: false — the pilot never asks for the quiet
+# window. Run with --results local/p3-pilot so its files land under the
+# git-ignored local/, and its name and description mark every run and
+# the report as a pilot. replay 2 is the shortest loop that still
+# exercises the replay path.
+#
+#     uv run mbench run campaigns/p3-rules-pilot.yaml --results local/p3-pilot
+schema_version: 1
+name: p3-rules-pilot
+question: >-
+  PILOT — not a result. Do the generated r-syn sets stage, load and fire
+  on c-attack?
+description: >-
+  The P3 rule-set-size pilot (#106): the cells of
+  campaigns/p3-rules.yaml, repeats 1, non-quiet. A pipeline check whose
+  numbers are never a result — the quiet-window run decides.
+mode: offline
+quiet_host: false
+perf: false
+tools: [mmt-probe]
+rulesets:
+  - {id: r0b}
+  - {id: r-all}
+  - {id: r-syn-1k}
+  - {id: r-syn-10k}
+corpus:
+  - {label: c-attack, replay: 2}
+threads: [1]
+cpusets: ["core:x925@1"]
+repeats: 1
+timeout_s: 600

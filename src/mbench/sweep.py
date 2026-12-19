@@ -256,10 +256,23 @@ def parse_values(param: str, text: str | Sequence[Any]) -> list[Any]:
     return [_coerce(param, v) for v in items]
 
 
-def _doc_items(param: str, values: Sequence[Any]) -> list[Any]:
-    """The ``values`` as items of the parameter's campaign-file dimension."""
+def _doc_items(param: str, values: Sequence[Any], doc: Any = None) -> list[Any]:
+    """The ``values`` as items of the parameter's campaign-file dimension.
+
+    A ``corpus`` value is a label: one the campaign file's own ``corpus``
+    list declares keeps the declared item — its ``replay`` (#53) is a
+    sizing a bare label cannot carry — and one it does not becomes
+    ``{"label": v}`` (#106).
+    """
     if param == "corpus":
-        return [{"label": v} for v in values]
+        declared: dict[Any, dict[str, Any]] = {}
+        if isinstance(doc, dict):
+            declared = {
+                item["label"]: item
+                for item in doc.get("corpus") or ()
+                if isinstance(item, dict) and "label" in item
+            }
+        return [dict(declared[v]) if v in declared else {"label": v} for v in values]
     return list(values)
 
 
@@ -602,7 +615,7 @@ def run_sweep(
         name=name,
         path=path,
         param=param,
-        doc_values=_doc_items(param, vals) if mode == "list" and param != "rate" else None,
+        doc_values=_doc_items(param, vals, data) if mode == "list" and param != "rate" else None,
         manifest_path=manifest_path,
         topology=topology,
     )
